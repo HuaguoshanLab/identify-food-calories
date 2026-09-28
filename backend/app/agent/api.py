@@ -11,7 +11,10 @@ from app.core.logging import current_request_id, observed
 import asyncio
 import hashlib
 import uuid
-from collections.abc import AsyncIterator, Generator
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from functools import partial
+from app.agent.session_worker import SessionWorker
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, cast
 
@@ -81,14 +84,33 @@ def _runtime(request: Request) -> AgentRuntime:
     return runtime
 
 
-def get_agent_service(request: Request) -> Generator[AgentService, None, None]:
-    """Use the lifecycle-selected DB target; test mode never falls back to DATABASE_URL."""
+@asynccontextmanager
+async def _service_scope(runtime: AgentRuntime) -> AsyncIterator[AgentService]:
+    worker = SessionWorker()
+    sessions: list[Any] = []
 
-    session = cast(Any, _runtime(request).session_factory())
+    def open_session() -> Any:
+        session = runtime.session_factory()
+        sessions.append(session)
+        return session
+
     try:
-        yield _build_agent_service(session)
+        session = await worker.run(open_session)
+        service = await worker.run(partial(_build_agent_service, session))
+        service.sync_runner = worker.run
+        yield service
     finally:
-        session.close()
+        try:
+            if sessions:
+                await worker.run(sessions[0].close)
+        finally:
+            worker.close()
+
+
+async def get_agent_service(request: Request) -> AsyncIterator[AgentService]:
+    """Create, use and close this request's Session on the same worker."""
+    async with _service_scope(_runtime(request)) as service:
+        yield service
 
 
 def _build_agent_service(session: Any) -> AgentService:
@@ -248,35 +270,33 @@ async def _execute_detached(
 ) -> None:
     """Execute with a fresh transaction boundary after the HTTP request has returned."""
 
-    session = cast(Any, runtime.session_factory())
-    service = _build_agent_service(session)
-    try:
+    async with _service_scope(runtime) as service:
         try:
-            await _execute(service=service, runtime=runtime, **command)
-        except AgentLeaseUnavailable:
-            # A duplicate dispatch found the original attempt still running. It must not
-            # overwrite that attempt's eventual result with a synthetic failure.
-            return
-        except Exception:
-            await service.fail_dispatched_run(
-                run_id=cast(uuid.UUID, command["run_id"]),
-                user_id=cast(uuid.UUID, command["user_id"]),
-                code="DISPATCH_EXECUTION_FAILED",
-            )
-            raise
-    finally:
-        if cleanup_reference is not None and cleanup_image_id is not None:
-            safety = cast(ImageSafetyService, runtime.image_safety)
             try:
-                safety.delete(cleanup_reference)
-                service.mark_image_deleted(
-                    image_id=cleanup_image_id, user_id=cast(uuid.UUID, command["user_id"])
-                )
+                await _execute(service=service, runtime=runtime, **command)
+            except AgentLeaseUnavailable:
+                # A duplicate dispatch found the original attempt still running. It must not
+                # overwrite that attempt's eventual result with a synthetic failure.
+                return
             except Exception:
-                service.mark_image_deletion_failed(
-                    image_id=cleanup_image_id, user_id=cast(uuid.UUID, command["user_id"])
-                )
-        session.close()
+                await service.run_sync(partial(service.fail_dispatched_run,
+                    run_id=cast(uuid.UUID, command["run_id"]),
+                    user_id=cast(uuid.UUID, command["user_id"]),
+                    code="DISPATCH_EXECUTION_FAILED",
+                ))
+                raise
+        finally:
+            if cleanup_reference is not None and cleanup_image_id is not None:
+                safety = cast(ImageSafetyService, runtime.image_safety)
+                try:
+                    await asyncio.to_thread(safety.delete, cleanup_reference)
+                    await service.run_sync(partial(service.mark_image_deleted,
+                        image_id=cleanup_image_id, user_id=cast(uuid.UUID, command["user_id"])
+                    ))
+                except Exception:
+                    await service.run_sync(partial(service.mark_image_deletion_failed,
+                        image_id=cleanup_image_id, user_id=cast(uuid.UUID, command["user_id"])
+                    ))
 
 
 def _dispatch(runtime: AgentRuntime, **command: Any) -> None:
@@ -303,9 +323,9 @@ async def _start_execution(
 
 @router.post("/threads", operation_id="createAgentThread", response_model=AgentThreadSnapshot, status_code=status.HTTP_201_CREATED, responses=_ERROR_RESPONSES)
 async def create_agent_thread(payload: AgentThreadCreateRequest, request: Request, principal: AgentPrincipal, service: AgentService = Depends(get_agent_service)) -> AgentThreadSnapshot | JSONResponse:
-    thread = service.create_thread(user_id=principal)
+    thread = await service.run_sync(partial(service.create_thread, user_id=principal))
     try:
-        run = service.create_or_reuse_run(thread_id=thread.id, user_id=principal, command_key=f"initial-{uuid.uuid4()}", canonical_command=_command_hash(payload.input_text))
+        run = await service.run_sync(partial(service.create_or_reuse_run, thread_id=thread.id, user_id=principal, command_key=f"initial-{uuid.uuid4()}", canonical_command=_command_hash(payload.input_text)))
     except AgentRuntimeAdmissionDenied:
         return _runtime_admission_rejected()
     runtime = _runtime(request)
@@ -313,7 +333,7 @@ async def create_agent_thread(payload: AgentThreadCreateRequest, request: Reques
         request=request, service=service, runtime=runtime,
         run_id=run.id, user_id=principal, text=payload.input_text,
     )
-    return _snapshot(service, thread_id=thread.id, user_id=principal)
+    return await service.run_sync(partial(_snapshot, service, thread_id=thread.id, user_id=principal))
 
 
 @router.post(
@@ -334,14 +354,14 @@ async def create_diet_planning_thread(
 
     thread_id = uuid.uuid5(uuid.NAMESPACE_URL, f"food-agent:diet-planning:{principal}:{command_key}")
     try:
-        thread = service.create_thread(user_id=principal, thread_id=thread_id)
-        run = service.create_or_reuse_run(
+        thread = await service.run_sync(partial(service.create_thread, user_id=principal, thread_id=thread_id))
+        run = await service.run_sync(partial(service.create_or_reuse_run,
             thread_id=thread.id,
             user_id=principal,
             command_key=command_key,
             canonical_command={"kind": "diet_planning", "command": payload.model_dump(mode="json")},
             graph_kind=AgentGraphKind.DIET_PLANNING,
-        )
+        ))
         if run.status != "completed":
             runtime = _runtime(request)
             await _start_execution(
@@ -357,7 +377,7 @@ async def create_diet_planning_thread(
         return _error(status.HTTP_409_CONFLICT, "COMMAND_KEY_CONFLICT", "该请求标识已用于不同计划命令。")
     except AgentRuntimeAdmissionDenied:
         return _runtime_admission_rejected()
-    return _snapshot(service, thread_id=thread.id, user_id=principal)
+    return await service.run_sync(partial(_snapshot, service, thread_id=thread.id, user_id=principal))
 
 
 @router.post(
@@ -372,8 +392,8 @@ async def create_agent_image_thread(
 ) -> AgentThreadSnapshot:
     """Create an owned empty thread so image upload never needs a fabricated text command."""
 
-    thread = service.create_thread(user_id=principal)
-    return _snapshot(service, thread_id=thread.id, user_id=principal)
+    thread = await service.run_sync(partial(service.create_thread, user_id=principal))
+    return await service.run_sync(partial(_snapshot, service, thread_id=thread.id, user_id=principal))
 
 
 @router.post(
@@ -394,7 +414,7 @@ async def upload_agent_meal_image(
     """Validate a bounded multipart image after ownership, then erase its temporary handle."""
 
     try:
-        service.get_thread(thread_id=thread_id, user_id=principal)
+        await service.run_sync(partial(service.get_thread, thread_id=thread_id, user_id=principal))
     except AgentThreadUnavailable:
         raise _unavailable() from None
     runtime = _runtime(request)
@@ -403,40 +423,40 @@ async def upload_agent_meal_image(
         # Read one byte beyond the declared limit; never materialize an unbounded request body.
         content = await image.read(settings.image_max_bytes + 1)
         safety = cast(ImageSafetyService, runtime.image_safety)
-        reference = safety.validate_and_store(content=content, declared_mime=image.content_type)
+        reference = await safety.validate_and_store_async(content=content, declared_mime=image.content_type)
     except ImageValidationError as error:
         return _error(status.HTTP_422_UNPROCESSABLE_ENTITY, error.code, error.safe_message)
     finally:
         await image.close()
 
     try:
-        run = service.create_or_reuse_run(
+        run = await service.run_sync(partial(service.create_or_reuse_run,
             thread_id=thread_id,
             user_id=principal,
             command_key=command_key,
             canonical_command=_image_command_hash(reference),
-        )
-        existing_image = service.get_image_for_run(run_id=run.id, user_id=principal)
+        ))
+        existing_image = await service.run_sync(partial(service.get_image_for_run, run_id=run.id, user_id=principal))
         if existing_image is not None:
             # The caller retried an accepted command. Its newly normalized temporary file is
             # unnecessary and must not create a second paid invocation or durable image row.
-            safety.delete(reference)
+            await asyncio.to_thread(safety.delete, reference)
             return AgentImageAcceptedResponse(
                 thread_id=thread_id,
                 image_id=existing_image.id,
                 status=_status(run.status),
             )
-        image_record = service.record_validated_image(
+        image_record = await service.run_sync(partial(service.record_validated_image,
             thread_id=thread_id, run_id=run.id, user_id=principal, reference=reference
-        )
+        ))
         image_state = _image_state(image_id=image_record.id, reference=reference)
-        service.prepare_vision_invocation(
+        await service.run_sync(partial(service.prepare_vision_invocation,
             image_id=image_record.id,
             run_id=run.id,
             user_id=principal,
             request_key=f"{run.id.hex}-{image_record.id.hex}",
             model_alias=settings.qwen_model or "fake-vision-v1",
-        )
+        ))
         if "respond-async" in request.headers.get("prefer", "").casefold():
             _dispatch(
                 runtime, run_id=run.id, user_id=principal,
@@ -449,22 +469,22 @@ async def upload_agent_meal_image(
                 user_id=principal, image_reference=image_state,
             )
             try:
-                safety.delete(reference)
-                service.mark_image_deleted(image_id=image_record.id, user_id=principal)
+                await asyncio.to_thread(safety.delete, reference)
+                await service.run_sync(partial(service.mark_image_deleted, image_id=image_record.id, user_id=principal))
             except Exception:
-                service.mark_image_deletion_failed(
+                await service.run_sync(partial(service.mark_image_deletion_failed,
                     image_id=image_record.id, user_id=principal
-                )
+                ))
     except PlanArchiveConflict as error:
         return _error(status.HTTP_409_CONFLICT, "PLAN_ARCHIVE_CONFLICT", str(error))
     except AgentCommandConflict:
-        safety.delete(reference)
+        await asyncio.to_thread(safety.delete, reference)
         return _error(status.HTTP_409_CONFLICT, "COMMAND_KEY_CONFLICT", "该请求标识已用于不同图片。")
     except AgentRuntimeAdmissionDenied:
-        safety.delete(reference)
+        await asyncio.to_thread(safety.delete, reference)
         return _runtime_admission_rejected()
-    except Exception:
-        safety.delete(reference)
+    except BaseException:
+        await asyncio.to_thread(safety.delete, reference)
         raise
     return AgentImageAcceptedResponse(
         thread_id=thread_id,
@@ -483,7 +503,7 @@ async def submit_agent_input(
     service: AgentService = Depends(get_agent_service),
 ) -> AgentCommandAcceptedResponse | JSONResponse:
     try:
-        _thread, latest, _events = service.latest_run_and_events(thread_id=thread_id, user_id=principal)
+        _thread, latest, _events = await service.run_sync(partial(service.latest_run_and_events, thread_id=thread_id, user_id=principal))
     except AgentThreadUnavailable:
         raise _unavailable() from None
     runtime = _runtime(request)
@@ -497,10 +517,10 @@ async def submit_agent_input(
     )
     if planning_thread:
         try:
-            existing = service.find_reusable_run(
+            existing = await service.run_sync(partial(service.find_reusable_run,
                 thread_id=thread_id, user_id=principal, command_key=planning_key,
                 canonical_command={"kind": "planning_adjustment", "input_hash": hashlib.sha256(payload.text.encode("utf-8")).hexdigest()},
-            )
+            ))
         except AgentCommandConflict:
             return _error(status.HTTP_409_CONFLICT, "COMMAND_KEY_CONFLICT", "该请求标识已用于不同调整，请刷新计划后重新提交。")
         except AgentThreadUnavailable:
@@ -557,13 +577,13 @@ async def _submit_agent_input_after_admission(
         assert latest is not None
         if resume_payload is None:
             return AgentCommandAcceptedResponse(thread_id=thread_id, status=_status(latest.status))
-        run = service.create_or_reuse_run(
+        run = await service.run_sync(partial(service.create_or_reuse_run,
             thread_id=thread_id,
             user_id=principal,
             command_key=planning_key,
             canonical_command={"kind": "planning_adjustment", "input_hash": hashlib.sha256(payload.text.encode("utf-8")).hexdigest()},
             graph_kind=AgentGraphKind.DIET_PLANNING,
-        )
+        ))
         if run.status == "accepted":
             await _start_execution(
                 request=request, service=service, runtime=runtime,
@@ -591,12 +611,12 @@ async def _submit_agent_input_after_admission(
                 "CORRECTION_REQUIRES_TARGET",
                 "已完成分析只能提交针对既有项目的修正；新餐请创建新会话。",
             )
-        run = service.create_or_reuse_run(
+        run = await service.run_sync(partial(service.create_or_reuse_run,
             thread_id=thread_id,
             user_id=principal,
             command_key=f"correction-{uuid.uuid4()}",
             canonical_command=_command_hash(payload.text),
-        )
+        ))
         await _start_execution(
             request=request, service=service, runtime=runtime,
             run_id=run.id,
@@ -604,12 +624,12 @@ async def _submit_agent_input_after_admission(
             resume_payload=resume_payload,
         )
         return AgentCommandAcceptedResponse(thread_id=thread_id, status=_status(run.status))
-    run = service.create_or_reuse_run(
+    run = await service.run_sync(partial(service.create_or_reuse_run,
         thread_id=thread_id,
         user_id=principal,
         command_key=f"input-{uuid.uuid4()}",
         canonical_command=_command_hash(payload.text),
-    )
+    ))
     await _start_execution(
         request=request, service=service, runtime=runtime,
         run_id=run.id, user_id=principal, text=payload.text,
@@ -618,18 +638,18 @@ async def _submit_agent_input_after_admission(
 
 
 @router.get("/threads/{thread_id}", operation_id="getAgentThread", response_model=AgentThreadSnapshot, responses=_ERROR_RESPONSES)
-def get_agent_thread(thread_id: uuid.UUID, principal: AgentPrincipal, service: AgentService = Depends(get_agent_service)) -> AgentThreadSnapshot:
+async def get_agent_thread(thread_id: uuid.UUID, principal: AgentPrincipal, service: AgentService = Depends(get_agent_service)) -> AgentThreadSnapshot:
     try:
-        return _snapshot(service, thread_id=thread_id, user_id=principal)
+        return await service.run_sync(partial(_snapshot, service, thread_id=thread_id, user_id=principal))
     except AgentThreadUnavailable:
         raise _unavailable() from None
 
 
 @router.get("/threads/{thread_id}/events", operation_id="streamAgentEvents", response_model=None, responses={status.HTTP_200_OK: {"description": "Server-sent Agent events.", "content": {"text/event-stream": {"schema": {"type": "string"}}}}, **_ERROR_RESPONSES})
-def stream_agent_events(thread_id: uuid.UUID, request: Request, principal: AgentPrincipal, service: AgentService = Depends(get_agent_service)) -> StreamingResponse:
+async def stream_agent_events(thread_id: uuid.UUID, request: Request, principal: AgentPrincipal, service: AgentService = Depends(get_agent_service)) -> StreamingResponse:
     try:
         after_seq = max(int(request.headers.get("last-event-id", "0")), 0)
-        _thread, _run, events = service.latest_run_and_events(thread_id=thread_id, user_id=principal, after_seq=after_seq)
+        _thread, _run, events = await service.run_sync(partial(service.latest_run_and_events, thread_id=thread_id, user_id=principal, after_seq=after_seq))
     except (AgentThreadUnavailable, ValueError):
         raise _unavailable() from None
 
@@ -675,20 +695,20 @@ def stream_agent_events(thread_id: uuid.UUID, request: Request, principal: Agent
 
 
 @router.post("/threads/{thread_id}/retry", operation_id="retryAgentRun", response_model=AgentCommandAcceptedResponse, status_code=status.HTTP_202_ACCEPTED, responses=_ERROR_RESPONSES)
-def retry_agent_run(
+async def retry_agent_run(
     thread_id: uuid.UUID,
     principal: AgentPrincipal,
     service: AgentService = Depends(get_agent_service),
 ) -> JSONResponse:
     try:
-        service.get_thread(thread_id=thread_id, user_id=principal)
+        await service.run_sync(partial(service.get_thread, thread_id=thread_id, user_id=principal))
     except AgentThreadUnavailable:
         raise _unavailable() from None
     return _error(status.HTTP_409_CONFLICT, "RETRY_REQUIRES_INPUT", "请重新提交餐食描述。")
 
 
 @router.delete("/threads/{thread_id}", operation_id="deleteAgentThread", response_model=AgentDeletionAcceptedResponse, status_code=status.HTTP_202_ACCEPTED, responses=_ERROR_RESPONSES)
-def delete_agent_thread(
+async def delete_agent_thread(
     thread_id: uuid.UUID,
     request: Request,
     principal: AgentPrincipal,
@@ -698,7 +718,7 @@ def delete_agent_thread(
 
     settings = request.app.state.settings
     try:
-        intent = service.request_thread_deletion(
+        intent = await service.run_sync(partial(service.request_thread_deletion,
             thread_id=thread_id,
             user_id=principal,
             policy=RetentionPolicy(
@@ -707,7 +727,7 @@ def delete_agent_thread(
                 deletion_due_delta=settings.retention_deletion_due_delta,
                 poll_interval=timedelta(seconds=settings.retention_poll_interval_seconds),
             ),
-        )
+        ))
     except AgentThreadUnavailable:
         raise _unavailable() from None
     worker = cast(PostgresLeaseSupervisor, _runtime(request).supervisor).retention_worker

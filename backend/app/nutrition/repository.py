@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, func, or_, select, tuple_
 from sqlalchemy.orm import Session, aliased, selectinload
 
 from app.nutrition.models import (
@@ -61,6 +61,26 @@ class SqlAlchemyNutritionRepository:
             self.current_qualified_publication_statement().where(CatalogPublication.id == food_id)
         )
         return self._to_published_food(publication) if publication is not None else None
+
+    def get_qualified_foods(self, identities: tuple[tuple[uuid.UUID, str], ...]) -> dict[tuple[uuid.UUID, str], QualifiedFood]:
+        result: dict[tuple[uuid.UUID, str], QualifiedFood] = {}
+        imported = tuple(identity for identity in identities if identity[1] != ADMIN_PUBLICATION_VERSION)
+        published = tuple(identity[0] for identity in identities if identity[1] == ADMIN_PUBLICATION_VERSION)
+        if imported:
+            rows = self._session.scalars(self._qualified_statement().where(
+                tuple_(FoodCatalogItem.id, NutritionCatalogVersion.version).in_(imported)
+            ))
+            for row in rows:
+                food = self._to_qualified_food(row)
+                result[(food.id, food.catalog_version)] = food
+        if published:
+            publications = self._session.scalars(self.current_qualified_publication_statement().where(
+                CatalogPublication.id.in_(published)
+            ))
+            for publication in publications:
+                food = self._to_published_food(publication)
+                result[(food.id, food.catalog_version)] = food
+        return result
 
     @staticmethod
     def _qualified_statement() -> Select[tuple[FoodCatalogItem]]:

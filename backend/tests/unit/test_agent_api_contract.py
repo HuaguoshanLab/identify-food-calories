@@ -63,7 +63,10 @@ def test_reused_waiting_adjustment_does_not_resume_a_newer_checkpoint(monkeypatc
     monkeypatch.setattr(api, "_execute", execute)
     for state in ("running", "waiting_input", "completed", "failed", "limit_reached"):
         run = SimpleNamespace(status=state)
-        service = SimpleNamespace(create_or_reuse_run=Mock(return_value=run))
+        service = SimpleNamespace(
+            create_or_reuse_run=Mock(return_value=run),
+            run_sync=AsyncMock(side_effect=lambda operation: operation()),
+        )
         response = asyncio.run(api._submit_agent_input_after_admission(
             thread_id=uuid4(), payload=AgentInputRequest(kind="description", text="午餐换一份"),
             request=Request({"type": "http", "headers": []}),

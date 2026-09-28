@@ -4,6 +4,16 @@
 
 根据本次确认的目标和偏好选择早餐、午餐、晚餐，必要时含加餐，并检查整日约束。当前核心组合由后端规则完成，不是模型自由创作一份菜单。
 
+### 同一轮筛选怎样复用营养数据（2026-09-28）
+
+**能力与背景。** 同一道菜尝试多个克数时，基础营养数据相同。原来逐项重复查库，现在按 `(food_id, catalog_version)` 批量读取，在一次扫描内复用；营养乘法和校验仍由确定性工具完成。
+
+**流程。** 读取一页候选 → 去重并预取营养引用（每批最多 128 项）→ 计算不同份量 → 组合筛选 → 重新读取已使用引用并比较 → 一致才返回，变化则提示重新生成 → 清理缓存。缓存不跨请求保留；目录被停用、资格或数值变化时不能继续采用旧快照。
+
+**关键代码与语法。** [agent/tools.py](../../backend/app/agent/tools.py) 装配 [NutritionScanSnapshot](../../backend/app/nutrition/snapshot.py)，[planning/service.py](../../backend/app/planning/service.py) 通过窄 Port 调用 `prefetch`、`is_current` 与 `clear`。[nutrition/repository.py](../../backend/app/nutrition/repository.py) 实际批量查询 PostgreSQL。`dict.fromkeys` 保序去重，`Protocol` 描述服务所需能力而不依赖具体数据库类，`finally` 确保提前返回和异常也清理缓存。
+
+**验证与边界。** `tests/planning/test_nutrition_scan_snapshot.py` 检查复用和变更拒绝；`tests/integration/test_nutrition_scan_snapshot.py` 在真实 PostgreSQL 中确认多个食物及份量只需一次批量读取，再以一次查询复核，并验证停用后失效。它减少查询次数，不是全库延迟或成功率评测，也不是阻止并发目录修改的锁。结果见[本轮验收](../verification/2026-09-28-runtime-optimization.md)。
+
 ## 1. 先看一个实际例子
 
 小林确认资料和忌口，希望得到一日三餐。假设候选池有足够合格菜品，我们看系统怎样先组合，再决定能否接受，而不是只要凑出三道菜就成功。

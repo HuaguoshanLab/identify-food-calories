@@ -13,7 +13,6 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
 
 from app.planning.selection import MealSelectionPolicy, PlanningSearchBudget
 from app.core.logging import configure_logging, current_request_id, RequestLoggingMiddleware
@@ -36,6 +35,7 @@ from app.accounts.api import router as account_recovery_router
 from app.core.config import Settings, get_settings
 from app.core.config import runtime_database_url
 from app.core.database import create_session_factory
+from app.core.provision import verify_runtime_schema
 from app.providers.reasoning.factory import create_reasoning_provider
 from app.providers.embedding.factory import create_embedding_provider
 from app.providers.vision.factory import create_vision_provider
@@ -304,7 +304,7 @@ def create_app(
 
         def probe_database() -> None:
             with cast(Any, runtime.session_factory)() as session:
-                session.execute(text("SELECT 1"))
+                verify_runtime_schema(session)
 
         try:
             await asyncio.to_thread(probe_database)

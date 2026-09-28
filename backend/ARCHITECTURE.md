@@ -18,6 +18,10 @@ Provider SDK → app/providers/<kind>/（DTO + Port + Factory + Adapter）
 
 `app/main.py` 只负责应用工厂、路由注册、生命周期和运行时资源装配；它不是业务模块。`app/core/` 只放跨模块基础设施，绝不吸收业务规则。
 
+Agent 请求和后台执行通过 `agent/api.py` 的 `_service_scope` 各自拥有独立 Session；`SessionWorker` 将其创建、同步账本操作和关闭串行放在同一工作线程。图的异步 Provider/Checkpointer 调用留在事件循环；领域工具自身创建的 Session 仍在工具工作线程内关闭。取消请求需等待已经开始的同步操作完成，不能一边查询一边关闭 Session。
+
+`admin/service.py` 保留稳定的 `AdminService` 装配入口。能力实现分属 access（账号与角色）、catalog（目录与生命周期）、recipes（候选菜谱）、runtime（配置与准入）、reporting（运行与审计读取）、vectors（向量构建与重试）；公共 RBAC、审计和事务约定位于 `service_base.py`，异常在 `errors.py`。这些能力共用一个 repository/事务边界；拆文件不新增跨服务提交，也不改变 API 合同。
+
 ## 当前模块与责任
 
 | 位置 | 责任 | 新代码落点 |

@@ -5,11 +5,12 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Protocol
+from typing import Any, Protocol, TypeVar
+from functools import partial
 
 from app.agent.models import (
     AgentDeletionIntent,
@@ -124,6 +125,9 @@ def canonical_command_hash(command: dict[str, object]) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+T = TypeVar("T")
+
+
 class AgentService:
     """Coordinates durable Agent state while keeping graph and ORM concerns separate."""
 
@@ -138,6 +142,7 @@ class AgentService:
         planning_archive_writer: PlanArchiveWriter | None = None,
         runtime_config_admitter: RuntimeConfigAdmitter | None = None,
     ) -> None:
+        self.sync_runner: Callable[[Callable[[], Any]], Awaitable[Any]] | None = None
         self._repository = repository
         self._now = now or (lambda: datetime.now(UTC))
         self._commit = commit or (lambda: None)
@@ -145,6 +150,11 @@ class AgentService:
         self._planning_completion_writer = planning_completion_writer
         self._planning_archive_writer = planning_archive_writer
         self._runtime_config_admitter = runtime_config_admitter
+
+    async def run_sync(self, action: Callable[[], T]) -> T:
+        if self.sync_runner is None:
+            return action()
+        return await self.sync_runner(action)
 
     def create_thread(self, *, user_id: uuid.UUID, thread_id: uuid.UUID | None = None) -> AgentThread:
         if thread_id is not None:
@@ -275,36 +285,22 @@ class AgentService:
         deterministic report.  Provider request text and state messages never enter the ledger.
         """
 
-        run = self._repository.get_run_for_user(run_id=run_id, user_id=user_id, for_update=True)
-        if run is None:
-            raise AgentThreadUnavailable("agent run is unavailable")
+        run = await self.run_sync(partial(self._prepare_run, run_id=run_id, user_id=user_id,
+                                          resume_payload=resume_payload, graph_kind=graph_kind))
         if run.status == "completed" and resume_payload is None:
-            self._commit_or_rollback()
             return run
-        self.get_thread(thread_id=run.thread_id, user_id=user_id)
-        run.status = "running"
-        run.updated_at = self._now()
-        self._commit_or_rollback()
-        self.append_safe_event(
-            thread_id=run.thread_id,
-            user_id=user_id,
-            run_id=run.id,
-            event_type=(DietPlanningAction.READ_CONTEXT.value if graph_kind is AgentGraphKind.DIET_PLANNING else "running"),
-            payload={},
-            safe_summary=("正在读取本次资料与饮食偏好。" if graph_kind is AgentGraphKind.DIET_PLANNING else "分析任务正在运行。"),
-        )
         try:
             try:
                 previous = await graph.aget_state(run.thread_id)
             except Exception as error:
-                return await self._fail_run(
+                return await self.run_sync(partial(self._fail_run,
                     run=run, user_id=user_id, code="RUNTIME_FAILURE",
                     stage="checkpoint_load", error_class=type(error).__name__[:80],
-                )
+                ))
             if resume_payload is None and input_text is None and image_reference is None and planning_command is None:
-                return await self._fail_run(
+                return await self.run_sync(partial(self._fail_run,
                     run=run, user_id=user_id, code="MISSING_AGENT_COMMAND"
-                )
+                ))
             if resume_payload is not None and previous is not None:
                 # Command is intentionally constructed at the API/service recovery boundary.  The
                 # graph consumes only its validated JSON body and therefore never needs HTTP or ORM.
@@ -358,24 +354,53 @@ class AgentService:
                 )
                 finished = await graph.ainvoke(state)
             else:
-                return await self._fail_run(
+                return await self.run_sync(partial(self._fail_run,
                     run=run, user_id=user_id, code="CHECKPOINT_UNAVAILABLE"
-                )
+                ))
         except GraphRecursionError:
-            return await self._fail_run(run=run, user_id=user_id, code="GRAPH_RECURSION_LIMIT")
+            return await self.run_sync(partial(self._fail_run,run=run, user_id=user_id, code="GRAPH_RECURSION_LIMIT"))
         except AgentRuntimeStageError as error:
-            return await self._fail_run(
+            return await self.run_sync(partial(self._fail_run,
                 run=run, user_id=user_id, code="RUNTIME_FAILURE",
                 stage=error.stage, error_class=error.error_class,
-            )
+            ))
         except Exception as error:
             # A failed provider/checkpoint call must never strand a run in "running".
-            return await self._fail_run(
+            return await self.run_sync(partial(self._fail_run,
                 run=run, user_id=user_id, code="RUNTIME_FAILURE",
                 stage="graph_execution", error_class=type(error).__name__[:80],
-            )
-        run = self._repository.get_run_for_user(run_id=run.id, user_id=user_id, for_update=True)
-        assert run is not None
+            ))
+        return await self.run_sync(partial(self._finish_run, run=run, user_id=user_id,
+                                          previous=previous, finished=finished, graph_kind=graph_kind))
+
+    def _prepare_run(self, *, run_id: uuid.UUID, user_id: uuid.UUID,
+                     resume_payload: dict[str, object] | None, graph_kind: AgentGraphKind) -> AgentRun:
+        run = self._repository.get_run_for_user(run_id=run_id, user_id=user_id, for_update=True)
+        if run is None:
+            raise AgentThreadUnavailable("agent run is unavailable")
+        if run.status == "completed" and resume_payload is None:
+            self._commit_or_rollback()
+            return run
+        self.get_thread(thread_id=run.thread_id, user_id=user_id)
+        run.status = "running"
+        run.updated_at = self._now()
+        self._commit_or_rollback()
+        self.append_safe_event(
+            thread_id=run.thread_id,
+            user_id=user_id,
+            run_id=run.id,
+            event_type=(DietPlanningAction.READ_CONTEXT.value if graph_kind is AgentGraphKind.DIET_PLANNING else "running"),
+            payload={},
+            safe_summary=("正在读取本次资料与饮食偏好。" if graph_kind is AgentGraphKind.DIET_PLANNING else "分析任务正在运行。"),
+        )
+        return run
+
+    def _finish_run(self, *, run: AgentRun, user_id: uuid.UUID,
+                    previous: MealAgentState | DietPlanningState | None,
+                    finished: MealAgentState | DietPlanningState, graph_kind: AgentGraphKind) -> AgentRun:
+        refreshed_run = self._repository.get_run_for_user(run_id=run.id, user_id=user_id, for_update=True)
+        assert refreshed_run is not None
+        run = refreshed_run
         if isinstance(finished, MealAgentState):
             self._sync_vision_invocation(state=finished, user_id=user_id)
         # A correction may create a new ledger run from an old thread checkpoint.  The state
@@ -436,13 +461,13 @@ class AgentService:
         if finished.status is AgentRuntimeStatus.COMPLETED and finished.report is not None:
             if graph_kind is AgentGraphKind.DIET_PLANNING and isinstance(finished, DietPlanningState):
                 if not isinstance(finished, DietPlanningState) or finished.target is None:
-                    return await self._fail_run(
+                    return self._fail_run(
                         run=run, user_id=user_id, code="PLANNING_COMPLETION_INVALID"
                     )
                 if self._planning_completion_writer is None:
                     # A completed planning run without a durable projection would let a later
                     # consumer guess from profile data, so this execution must fail closed.
-                    return await self._fail_run(
+                    return self._fail_run(
                         run=run, user_id=user_id, code="PLANNING_PROJECTION_UNAVAILABLE"
                     )
                 try:
@@ -459,7 +484,7 @@ class AgentService:
                         run_id=run.id, user_id=user_id, for_update=True
                     )
                     assert reloaded is not None
-                    return await self._fail_run(
+                    return self._fail_run(
                         run=reloaded, user_id=user_id, code="PLANNING_PROJECTION_FAILED"
                     )
             if isinstance(finished, DietPlanningState) and self._planning_archive_writer is not None:
@@ -484,7 +509,7 @@ class AgentService:
                     self._rollback()
                     reloaded = self._repository.get_run_for_user(run_id=run.id, user_id=user_id, for_update=True)
                     assert reloaded is not None
-                    return await self._fail_run(run=reloaded, user_id=user_id, code="PLAN_ARCHIVE_FAILED")
+                    return self._fail_run(run=reloaded, user_id=user_id, code="PLAN_ARCHIVE_FAILED")
             run.status = "completed"
             run.finished_at = run.updated_at
             self._commit_or_rollback()
@@ -517,7 +542,7 @@ class AgentService:
         )
         return run
 
-    async def fail_dispatched_run(
+    def fail_dispatched_run(
         self, *, run_id: uuid.UUID, user_id: uuid.UUID, code: str
     ) -> AgentRun | None:
         """Ensure a detached infrastructure failure cannot strand an accepted run."""
@@ -528,12 +553,12 @@ class AgentService:
         if run is None or run.status in {"completed", "waiting_input", "limit_reached"}:
             self._commit_or_rollback()
             return run
-        return await self._fail_run(
+        return self._fail_run(
             run=run, user_id=user_id, code=code,
             stage="dispatch", error_class="DetachedExecutionFailure",
         )
 
-    async def _fail_run(
+    def _fail_run(
         self, *, run: AgentRun, user_id: uuid.UUID, code: str,
         stage: str | None = None, error_class: str | None = None,
     ) -> AgentRun:

@@ -7,6 +7,8 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
+import asyncio
+import threading
 from PIL import Image
 from pydantic import ValidationError
 
@@ -31,6 +33,35 @@ def _service(directory: Path, now: datetime | None = None) -> ImageSafetyService
         ttl_seconds=60,
         now=(lambda: now) if now else None,
     )
+
+
+def test_cancelled_async_normalization_removes_worker_result(tmp_path, monkeypatch):
+    service = _service(tmp_path / "private")
+    original = service.validate_and_store
+    entered, release = threading.Event(), threading.Event()
+
+    def delayed(**kwargs):
+        reference = original(**kwargs)
+        entered.set()
+        assert release.wait(2), "image encoding blocked the event loop"
+        return reference
+
+    monkeypatch.setattr(service, "validate_and_store", delayed)
+
+    async def scenario():
+        task = asyncio.create_task(service.validate_and_store_async(content=_image_bytes(), declared_mime="image/jpeg"))
+        try:
+            while not entered.is_set():
+                await asyncio.sleep(0)
+            task.cancel()
+            await asyncio.sleep(0)
+        finally:
+            release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert list((tmp_path / "private").iterdir()) == []
+
+    asyncio.run(scenario())
 
 
 def test_normalizes_metadata_into_private_file_and_returns_minimal_reference(tmp_path: Path) -> None:

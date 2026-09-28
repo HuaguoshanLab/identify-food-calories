@@ -20,5 +20,6 @@
 | [2026-09-06-h5-restyle-baseline.md](2026-09-06-h5-restyle-baseline.md) | 历史基线 | 保留 H5 视觉改版前的路由、交互和未验证项；不代表当前 UI。 |
 | [2026-09-12-recipe-selection.md](2026-09-12-recipe-selection.md) | 本地验收 | 指定菜谱、份量选择、恢复与计划版本的当时证据。 |
 | [2026-09-15-planning-optimization.md](2026-09-15-planning-optimization.md) | 本地验收 | 餐单生成与调整、公开后台权限流程和质量门禁的当时证据。 |
+| [2026-09-28-runtime-optimization.md](2026-09-28-runtime-optimization.md) | 本地门禁通过；发布评测待复审 | 部署就绪、异步线程隔离、营养批量查询、后台拆分及两端错误恢复；保留真实模型与生产验收边界。 |
 
 当前变更的验收结果优先写入提交、PR 或交付说明，不为每次小改动新建验证报告。只有需要长期引用的发布门禁或跨系统验收才新增文件。

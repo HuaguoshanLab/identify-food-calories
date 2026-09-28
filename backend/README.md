@@ -30,7 +30,15 @@ uv run python scripts/setup_local_checkpointer.py
 uv run python -m app.core.run
 ```
 
-运行后可访问 `http://127.0.0.1:8000/api/v1/health`；部署就绪探针使用 `http://127.0.0.1:8000/api/v1/ready`，它同时检查 Agent 运行时和数据库连接。用户 H5 由 `frontend` 的 5178 端口代理公开 `/api/v1`；独立后台由 `admin-frontend` 的 5179 端口代理公开 `/api/v1/admin/*` 以及登录必要的公开认证路径。不要将两个 SPA 的端口、开发代理或管理员 access token 当作生产授权边界。
+运行后可访问 `http://127.0.0.1:8000/api/v1/health`；部署就绪探针使用 `http://127.0.0.1:8000/api/v1/ready`，它检查 Agent 运行时、Alembic 当前版本、Checkpointer 迁移版本及必要表列。缺表或版本不匹配返回 503，探针不自动建表。用户 H5 由 `frontend` 的 5178 端口代理公开 `/api/v1`；独立后台由 `admin-frontend` 的 5179 端口代理公开 `/api/v1/admin/*` 以及登录必要的公开认证路径。不要将两个 SPA 的端口、开发代理或管理员 access token 当作生产授权边界。
+
+### 部署初始化与就绪
+
+在已配置目标环境的 `backend/` 执行 `uv run python -m app.core.provision --expected-database <目标数据库名>`。该命令先核对数据库名，再执行 Alembic 与原生 Checkpointer setup；可重复运行，不 reset 业务数据。`APP_ENV=test` 仍必须通过测试数据库 guard。初始化账号应有 DDL 权限，应用启动与探针不承担迁移职责。
+
+根目录 `docker-compose.app.yml` 的 migrate 服务执行上述完整初始化，backend 等待其成功后启动。迁移部分成功、Checkpointer 初始化失败时，修复配置后重跑 migrate，不能绕过失败启动服务。就绪不代表目录、菜谱和模型运行配置已准备好，部署后仍需通过正常管理流程配置业务数据并验收用户路径；本地种子脚本只允许开发库。
+
+本次没有新增业务 migration。回滚应用前核对其依赖的 Alembic 与 Checkpointer 版本，不删除 checkpoint 表来绕过版本检查。真实 PostgreSQL 的重复初始化、缺表和旧迁移版本验证见 `tests/integration/test_deployment_readiness.py`。
 
 ### 运行日志与查询
 
@@ -40,7 +48,7 @@ uv run python -m app.core.run
 
 常用事件：`http_failed`、`agent_start/complete/failed`、`tool_start/complete/failed`、`planning_search`、`planning_validation`、`deepseek_call_complete`、`qwen_vision_complete`。模型指标中的 cost 由 Provider 已有价格快照计算；DeepSeek 为 USD、Qwen 为 CNY。日志不记录饮食和身体资料、用户身份、请求/响应正文、查询参数、密钥或完整模型思维链。异常只保留类型与不含源代码/局部变量的堆栈位置。
 
-当前根 Docker Compose 没有后端服务，不能用 `docker compose logs backend` 查本项目应用日志。将来容器化时由 Docker 收集标准输出，建议配置 `max-size: "10m"`、`max-file: "3"`；跨重启留存与集中搜索需要运行环境另行提供。管理员审计仍在 PostgreSQL，不能用尽力输出的运行日志代替。输出失败不会中断业务，但日志可能丢失。
+开发依赖使用根 `docker-compose.yml`；应用容器日志使用 `docker compose -f docker-compose.app.yml logs backend`。Docker 镜像同样经 `app.core.run` 启用安全日志。建议配置 `max-size: "10m"`、`max-file: "3"`；跨重启留存与集中搜索需要运行环境另行提供。管理员审计仍在 PostgreSQL，不能用尽力输出的运行日志代替。输出失败不会中断业务，但日志可能丢失。
 
 验证：`uv run pytest tests/unit/test_operational_logging.py tests/planning/test_search_diagnostics.py -q`。回滚恢复日志基础设施、编号处理和匹配的启动入口，无数据库迁移；管理员审计不变。
 
@@ -62,6 +70,8 @@ PLANNING_COMBINATION_SECONDS=2
 时间限制在查询、计算之间检查，不能中断正在执行的同步数据库查询，因此不是严格的请求总耗时保证。提高预算会增加查询量和延迟；有限搜索可能错过扫描范围外的合适菜谱，也不保证全库最优。配置在启动时校验，零、负值和超出安全配置范围的数值会被拒绝。只回滚代码及上述配置即可撤销本次算法调整，无需数据库迁移。
 
 筛选诊断默认输出到后端标准日志：搜索 `planning_search` 查看各餐扫描量、淘汰数量、耗时和停止原因；搜索 `planning_validation` 查看最终校验规则及目标调整状态。日志只记录版本、枚举原因和数值计数，不包含用户身份、偏好原文、菜名或身体资料。候选失败不再原样重试三次，允许的目标范围调整只复用餐单校验一次。无需数据库迁移，回滚时同时恢复 planning 和 Agent 工具/图代码。
+
+一次组合扫描按 `(food_id, catalog_version)` 分批预取目录，同一食物的不同份量复用营养基础值；每批最多 128 个引用。返回结果前重新查询已使用引用的资格和数值，变化时要求重新生成。缓存只存在于本次扫描，结束即清理，不跨请求复用。它减少重复查询，不保证扫描期间目录永不变化，也不替代保存与最终校验。
 
 ### 候选适用多餐次（迁移 0032）
 
@@ -181,7 +191,7 @@ uv run python scripts/bootstrap_local_admin.py
 
 使用 `admin@admin.com` 和自己设置的密码登录；重复执行不会重置已有管理员密码。
 
-`bootstrap_local_admin.py` 只会在 `APP_ENV=local`、loopback 主机和固定 `food_agent_dev` 数据库上幂等创建 `admin@admin.com` 管理员，并保留角色审计记录。它要求在每台电脑未提交的 `backend/.env` 设置 `LOCAL_BOOTSTRAP_ADMIN_PASSWORD`；仓库和 `.env.example` 不保存密码。`bootstrap_local_planning_data.py` 只会在同一受保护范围内幂等导入受控食材与三餐种子；它不会 reset 数据库或写入用户资料。缺少这一步时，饮食规划没有合格候选，不能生成餐单。`setup_local_checkpointer.py` 只会在同一受保护的本地范围内幂等创建 LangGraph 的短期 State 表；它不会 reset、迁移或写入业务数据。缺少这一步时，健康检查仍会通过，但首次 Agent 分析会失败。
+`bootstrap_local_admin.py` 只会在 `APP_ENV=local`、loopback 主机和固定 `food_agent_dev` 数据库上幂等创建 `admin@admin.com` 管理员，并保留角色审计记录。它要求在每台电脑未提交的 `backend/.env` 设置 `LOCAL_BOOTSTRAP_ADMIN_PASSWORD`；仓库和 `.env.example` 不保存密码。`bootstrap_local_planning_data.py` 只会在同一受保护范围内幂等导入受控食材与三餐种子；它不会 reset 数据库或写入用户资料。缺少这一步时，饮食规划没有合格候选，不能生成餐单。`setup_local_checkpointer.py` 只会在同一受保护的本地范围内幂等创建 LangGraph 的短期 State 表；它不会 reset、迁移或写入业务数据。缺少这一步时，存活检查仍可通过，就绪探针返回 503，Agent 分析不可用。
 
 健康检查位于 `GET /api/v1/health`。从仓库根目录启动数据库和 Mailpit：
 

@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { App } from './App'
+import { ApplicationErrorBoundary } from './components/ApplicationErrorBoundary'
 import { AuthProvider } from './auth/AuthProvider'
 import './styles.css'
 
@@ -16,6 +17,7 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
+    <ApplicationErrorBoundary>
     <BrowserRouter>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
@@ -23,5 +25,6 @@ createRoot(rootElement).render(
         </AuthProvider>
       </QueryClientProvider>
     </BrowserRouter>
+    </ApplicationErrorBoundary>
   </StrictMode>,
 )

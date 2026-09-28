@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import hashlib
 import io
 import secrets
@@ -91,6 +93,23 @@ class ImageSafetyService:
         )
         self._repository.write(locator=reference.locator, content=normalized)
         return reference
+
+    async def validate_and_store_async(self, *, content: bytes, declared_mime: str | None) -> ValidatedImageReference:
+        task = asyncio.create_task(asyncio.to_thread(
+            self.validate_and_store, content=content, declared_mime=declared_mime
+        ))
+        try:
+            return await asyncio.shield(task)
+        except asyncio.CancelledError:
+            # A cancelled upload may still finish encoding in its worker. Reclaim the
+            # resulting file before propagating cancellation, rather than losing its handle.
+            try:
+                reference = await asyncio.shield(task)
+            except Exception:
+                pass
+            else:
+                await asyncio.to_thread(self.delete, reference)
+            raise
 
     def delete(self, reference: ValidatedImageReference) -> None:
         self._repository.delete(reference)

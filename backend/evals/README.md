@@ -4,6 +4,17 @@
 
 `evals/` 保存不含真实用户数据的版本化 Agent 冻结案例、机器证据和发布输入合同。冻结集校验本身不调用 Provider；`evaluate_phase2.py run-code-eval` 则只在受 `tests/run_pg.py` 保护的 `food_agent_test` 上，以 Fake Provider 实际运行 Graph、确定性工具与 PostgreSQL Checkpointer。
 
+2026-09-28 的[当前机器证据](phase2-code-eval-20260928.json)已适配原生 StateGraph，并通过 `verify-code-eval`；[Judge 离线预检](promptfoo-preflight-20260928.json)没有发出付费请求。[本轮复审表](expert-signoff-phase2-20260928.template.md)全部待审核。历史 `phase2-release.json` 仍为 FAIL，不能将流程通过或旧签署移植为新版本的发布结论。复验边界见[验收记录](../../docs/verification/2026-09-28-runtime-optimization.md)。
+
+只读校验当前机器证据（在 backend/）：
+
+```bash
+uv run python evals/evaluate_phase2.py verify-code-eval \
+  --dataset evals/phase02-cases.jsonl --result evals/phase2-code-eval-20260928.json
+```
+
+重新生成机器证据后文件哈希会变化；应同步生成空白复审材料，不能复制旧评分。实际 Judge 执行需要当次明确授权，并使用已经由真实审核人完成的新表；本轮未执行该步骤。
+
 ## 允许依赖
 
 - Python 标准库、版本化 JSONL 夹具、Agent State 与受控工具合同。

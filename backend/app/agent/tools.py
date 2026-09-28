@@ -304,15 +304,18 @@ class SessionNutritionToolAdapter:
         from app.nutrition.service import NutritionService
         from app.planning.repository import SqlAlchemyPlanningProfileRepository
         from app.planning.service import PlanningService
+        from app.nutrition.snapshot import NutritionScanSnapshot
 
         session = self._session_factory()
         repository = SqlAlchemyPlanningProfileRepository(session)
+        nutrition_snapshot = NutritionScanSnapshot(SqlAlchemyNutritionRepository(session))
         return session, PlanningService(
             repository=repository,
             search_budget=self._planning_search_budget,
             selection_policy=self._planning_selection_policy,
+            nutrition_snapshot=nutrition_snapshot,
             nutrition_port=NutritionService(
-                repository=SqlAlchemyNutritionRepository(session),
+                repository=nutrition_snapshot,
                 tracing=self._tracing,
             ),
         )

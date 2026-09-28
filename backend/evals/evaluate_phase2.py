@@ -25,7 +25,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
 from app.agent.graph import GRAPH_VERSION, MealAnalysisGraph
-from app.agent.service import AgentService, PROMPT_VERSION, TOOL_VERSION
+from app.agent.service import PROMPT_VERSION, TOOL_VERSION
 from app.agent.state import AgentBudget, AgentRuntimeStatus, MealAgentState
 from app.agent.tools import SessionNutritionToolAdapter
 from app.core.config import Settings, validate_test_database_configuration
@@ -195,7 +195,7 @@ async def _run_case(
 ) -> dict[str, object]:
     provider = _script_provider(case)
     tools = _ObservedTools(session_factory=session_factory)
-    graph = MealAnalysisGraph(provider=provider, tools=tools)
+    graph = MealAnalysisGraph(provider=provider, tools=tools, checkpointer=checkpointer)
     user_id, thread_id, run_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     tags = set(case["semantic_tags"])
     initial = MealAgentState(
@@ -209,8 +209,10 @@ async def _run_case(
         budget=AgentBudget(model_calls=4) if "model_call_limit" in tags else AgentBudget(),
     )
     state = await graph.ainvoke(initial)
-    await AgentService._persist_checkpoint(checkpointer=checkpointer, state=state)
-    reopened = await AgentService._load_checkpoint(checkpointer=checkpointer, thread_id=thread_id)
+    # Reopen through a new compiled graph, proving the native saver rather than
+    # copying the final state into a parallel evaluator-owned checkpoint format.
+    graph = MealAnalysisGraph(provider=provider, tools=tools, checkpointer=checkpointer)
+    reopened = await graph.aget_state(thread_id)
     if reopened is None:
         raise EvaluationContractError("real checkpointer did not return persisted state")
 
@@ -219,8 +221,7 @@ async def _run_case(
         # Resume only after a durable read.  The response is graph-observed, not an expected
         # fixture copied into evidence.
         state = await graph.ainvoke(reopened, resume=resume)
-        await AgentService._persist_checkpoint(checkpointer=checkpointer, state=state)
-        reopened = await AgentService._load_checkpoint(checkpointer=checkpointer, thread_id=thread_id)
+        reopened = await graph.aget_state(thread_id)
         if reopened is None:
             raise EvaluationContractError("resumed checkpoint could not be reopened")
 

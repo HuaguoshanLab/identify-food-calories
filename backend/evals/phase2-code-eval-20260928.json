@@ -1,0 +1,1882 @@
+{
+  "schema_version": "phase2-code-eval.v1",
+  "rubric_version": "phase02-rubric.v1",
+  "dataset_hash": "0c837864750b30d97f545010c763f2540086d545922b515923c684cae57b66ac",
+  "implementation_hashes": {
+    "evaluator": "6d39480234f813fe0fb1fb042bb8f000ca566dc3f659c8b8054d8402ddbf71c9",
+    "graph": "f3a04baed543c00a03c748357b73a787b9baae46171b59d4220d729daed12983",
+    "provider": "56ba94d9d86b31f16fa97123e6ce0fd61f385a70ee2d3a118f41cfe67a78d1fa",
+    "provider_factory": "0c001a979f35ab41b7d9cfd68f72d01704f5750f269e6305549b1e78d7c93f36",
+    "deepseek_adapter": "3236230a92ba7b54c9fb4a0cc78b023071aaba8a62934076f9a932d983a98e92",
+    "runtime": "e72b4b3e0c5262a2011d6310dfaca39e6a0eb454b9fdd7860fe5e2a7a8e8e0ca",
+    "tools": "e6feab68e547a1624fa7b89e3d7048f72e36d10b67c889c82236b73b58d771af",
+    "nutrition_service": "6dcb813f217785b9ad1dac381551fc68b473225f0f31a43fce81176b1737bc8f",
+    "catalog": "b426fb9e020067a1671614f63b96e2cc1cf139e239c9de10bebac4e6f142908b",
+    "state_schema": "7b7aa7f96545f1d53192fe81e47744f3938c6e875783be03e131b735bc716baa"
+  },
+  "case_count": 24,
+  "cases": [
+    {
+      "case_id": "phase02-001",
+      "case_hash": "7849c8b71f37e94e300a027fabea22cc7384ab9bf6361cc62a76349ab3ff4e69",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS"
+        ],
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "8f882257-6cd0-498b-bc31-0fbc38456ae2",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "150",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "195.0",
+              "protein_g": "4.0",
+              "fat_g": "0.4",
+              "carbohydrate_g": "42.3",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "150",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "195.0",
+            "protein_g": "4.0",
+            "fat_g": "0.4",
+            "carbohydrate_g": "42.3"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "a63fb1df857099ba72a4a21de10c7f94c1c893597ca5c1ad2e42e92a3a4619c4"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "e641be90b7ce00351bde5ecbc7d58ce312c99cd6f716559d722c4577d1534005",
+        "run_id_digest": "ef467d582ecd9c996606dd3da4ef58bc101bfe5a0b64f96c2bc6a06a5684c93a"
+      }
+    },
+    {
+      "case_id": "phase02-002",
+      "case_hash": "1d51367fb92e432c4f83ae7235e63c167ce173f303573113875ce15e87ddc5a9",
+      "observed": {
+        "state": "waiting_input",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:ASK",
+          "validate_nutrition_result:ASK"
+        ],
+        "report": {
+          "items": [],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "米饭",
+              "grams": null,
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [
+            {
+              "item_id": "rice-1",
+              "field": "grams",
+              "message": "请补充“米饭”的可审计克数。",
+              "candidates": []
+            }
+          ],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": true,
+          "totals": {
+            "energy_kcal": "0.0",
+            "protein_g": "0.0",
+            "fat_g": "0.0",
+            "carbohydrate_g": "0.0"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "waiting_input"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "09c67319243f261575f584881c2759c6cdd5d3434d6f1fcafb80d5f22dd05ad7"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "ebd9703b680bfcd979dc6b3177e953f4927b2068da340496273033948beb6bfc",
+        "run_id_digest": "4b005f2755ca2f4ed814fc5de043d8a9db94cdd1ae287b0d385cdb7b09baed4f"
+      }
+    },
+    {
+      "case_id": "phase02-003",
+      "case_hash": "0232cc8751b21c2135c9bf23b719f7d51de65841202d752ac8db207a6043fea7",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS"
+        ],
+        "report": {
+          "items": [
+            {
+              "item_id": "egg-1",
+              "name": "Egg, whole, cooked, hard-boiled",
+              "food_id": "ddaa5183-064c-42bd-bd54-bf1ef15ce1a2",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "55",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "85.2",
+              "protein_g": "6.9",
+              "fat_g": "5.8",
+              "carbohydrate_g": "0.6",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/171413/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "egg-1",
+              "name": "Egg, whole, cooked, hard-boiled",
+              "grams": "55",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "85.2",
+            "protein_g": "6.9",
+            "fat_g": "5.8",
+            "carbohydrate_g": "0.6"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "d6f39fa79987066fea3a7fdcf598f2c85b382006c5031869056478aab6b4c32f"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "667838aad7d56977250349360411ee35ffea119051229a36a070364e7a690e9f",
+        "run_id_digest": "d3a5c4cc2f395f2dac065c78f5346019604daade978876d3f57d1fe8a81f2236"
+      }
+    },
+    {
+      "case_id": "phase02-004",
+      "case_hash": "354c5a6c7f9a62c6b76c04b462f6e3de83238ef98d7f252b11d66b1fdf50197c",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS"
+        ],
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "8f882257-6cd0-498b-bc31-0fbc38456ae2",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "150",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "195.0",
+              "protein_g": "4.0",
+              "fat_g": "0.4",
+              "carbohydrate_g": "42.3",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            },
+            {
+              "item_id": "chicken-1",
+              "name": "Chicken breast, cooked, skinless",
+              "food_id": "e065727d-d351-480f-8611-6933edb30558",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "120",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "198.0",
+              "protein_g": "37.2",
+              "fat_g": "4.3",
+              "carbohydrate_g": "0.0",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/172231/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            },
+            {
+              "item_id": "broccoli-1",
+              "name": "Broccoli, cooked",
+              "food_id": "36f2ed44-1e5d-4145-adfd-4726ef250232",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "80",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "28.0",
+              "protein_g": "1.9",
+              "fat_g": "0.3",
+              "carbohydrate_g": "5.7",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/170457/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "150",
+              "is_estimated": false,
+              "estimate_confidence": null
+            },
+            {
+              "item_id": "chicken-1",
+              "name": "Chicken breast, cooked, skinless",
+              "grams": "120",
+              "is_estimated": false,
+              "estimate_confidence": null
+            },
+            {
+              "item_id": "broccoli-1",
+              "name": "Broccoli, cooked",
+              "grams": "80",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "421.0",
+            "protein_g": "43.2",
+            "fat_g": "5.0",
+            "carbohydrate_g": "48.0"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "30e847bb176230f0c1e42760305dde96d3c11f99260a18060b3c92f587d04bfa"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "11ad81921c72eaef5dde2241249279a36dadca113577886156d57f8ff4e18938",
+        "run_id_digest": "fc062ce0f82832057a9ca68447bdd7cfb0a295361860c5ecf492edb506b21ed3"
+      }
+    },
+    {
+      "case_id": "phase02-005",
+      "case_hash": "84ac9da7f9e143836c7e4e19f25a05bade23ba27a0665e51427e287fb7182583",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:ASK",
+          "search_food_catalog:ASK"
+        ],
+        "report": {
+          "items": [],
+          "understood_items": [
+            {
+              "item_id": "drink-1",
+              "name": "无糖豆浆",
+              "grams": "250",
+              "is_estimated": false,
+              "estimate_confidence": null
+            },
+            {
+              "item_id": "sauce-1",
+              "name": "酱油",
+              "grams": "10",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [
+            "drink-1",
+            "sauce-1"
+          ],
+          "is_partial": true,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "0.0",
+            "protein_g": "0.0",
+            "fat_g": "0.0",
+            "carbohydrate_g": "0.0"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "9ed25f0ceb3f7f2cbd4e2db863e975dc5ec4592bf885ff04fb285e64fb310164"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "c2c91e35746e240f4f321cf4ce2299709498980347ee6ae300a54c34308c68b3",
+        "run_id_digest": "7152005f0b7e8c60f7792bddbc4ac0fed991ed1a4dcd87f1f9a04ab9389974bd"
+      }
+    },
+    {
+      "case_id": "phase02-006",
+      "case_hash": "2661331a0ba0ceeffefc1545025853b0f5cf7ad47c27856d46f69bee8edcd866",
+      "observed": {
+        "state": "waiting_input",
+        "trace": [
+          "fake_provider:parse_meal"
+        ],
+        "report": {
+          "items": [],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "米饭",
+              "grams": null,
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [
+            {
+              "item_id": "rice-1",
+              "field": "grams",
+              "message": "请补充“米饭”的可审计克数。",
+              "candidates": []
+            }
+          ],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": true,
+          "totals": {
+            "energy_kcal": "0.0",
+            "protein_g": "0.0",
+            "fat_g": "0.0",
+            "carbohydrate_g": "0.0"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "waiting_input"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": false
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "db176344996cea40ac75cde816400aaa7dac701e09de9d602f321f1f3c8ca571"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "0e9279085e3517ac7023ed6e3083c57bec334ab52fd8c39875f3a1a7b1aaf589",
+        "run_id_digest": "86b1b1c01daf457017cdbd28c0849b5fb2e2b87140ce4f60c4a153ee154206f0"
+      }
+    },
+    {
+      "case_id": "phase02-007",
+      "case_hash": "ec7064d36c88eaffe9685273b6710c59f51f4e00f2edfa01d7d56857f90bddef",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS"
+        ],
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "8f882257-6cd0-498b-bc31-0fbc38456ae2",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "120",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "156.0",
+              "protein_g": "3.2",
+              "fat_g": "0.3",
+              "carbohydrate_g": "33.8",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "120",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "156.0",
+            "protein_g": "3.2",
+            "fat_g": "0.3",
+            "carbohydrate_g": "33.8"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "f41bdeafac9081a5213c92ac77155146e520e4dfc1fa5f72f8a1dccefe4fbe76"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "51bcce9066b50bbbf8d6fa540c233335a3372ee5d49e5254e1160538033d4263",
+        "run_id_digest": "67899fa029e86d7cfeab0bfe167fac8dbf1018b0943d54821396991d9d5407c3"
+      }
+    },
+    {
+      "case_id": "phase02-008",
+      "case_hash": "12b0cbcebc6edebc26da43cc5a48737438b09dd1457bc1ac03840ea9f2badb8a",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS"
+        ],
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "8f882257-6cd0-498b-bc31-0fbc38456ae2",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "180",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "234.0",
+              "protein_g": "4.8",
+              "fat_g": "0.5",
+              "carbohydrate_g": "50.7",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "180",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "234.0",
+            "protein_g": "4.8",
+            "fat_g": "0.5",
+            "carbohydrate_g": "50.7"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "4d695b0ca9cc9ec3c619fd171eddce6dba4c4f90bd3e5659b12c271ae777471c"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "5d5f47bca2a9a8b8ef9367f327029590d1508dcd72807705d437c12d3b083b86",
+        "run_id_digest": "cf3ee57c73e1d7325d7c98f54c37e8f850e4b00c067d272474ce202cff979319"
+      }
+    },
+    {
+      "case_id": "phase02-009",
+      "case_hash": "bc552abbcb257a7efdb890007f6078a28fb685c7873c4db4497587b6266a43a7",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS"
+        ],
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "8f882257-6cd0-498b-bc31-0fbc38456ae2",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "a4bc71219bb906da3af24f938e53f6d015f361b04eaef7d8332728c9db906bb3"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "3e94e0a026fe7ea2183584c3de36ae2c2f6fa1ab3c3d515cfd51cc8f3ec67266",
+        "run_id_digest": "69d75eb5a9520fe05c93bc467d6a1cfe1e8c8b9f5b1a1819933e2476914b03dc"
+      }
+    },
+    {
+      "case_id": "phase02-010",
+      "case_hash": "3696affe232ecff89bb25ff86fecde55fb6e1543544db3bb50da977a704164fb",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:ASK",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS"
+        ],
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "8f882257-6cd0-498b-bc31-0fbc38456ae2",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "unknown-1",
+              "name": "火星菜",
+              "grams": "80",
+              "is_estimated": false,
+              "estimate_confidence": null
+            },
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [
+            "unknown-1"
+          ],
+          "is_partial": true,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "e3ebb93f11a7426a918f1f1ae7a5686b4099f902195b5113c949991f246c1530"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "5bb152bdc1233adb438b556ec3b96110254833c2c63040acdd1e874f792586fb",
+        "run_id_digest": "1f9e00901f0d89213ad1ca051577e31e867ea4b6d08e0a889dbc0e3555de4c0e"
+      }
+    },
+    {
+      "case_id": "phase02-011",
+      "case_hash": "df47c06d53ff06302f73c496c796fe63429a318719a49e75d1c7b7146f61ac53",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS"
+        ],
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "8f882257-6cd0-498b-bc31-0fbc38456ae2",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "180",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "234.0",
+              "protein_g": "4.8",
+              "fat_g": "0.5",
+              "carbohydrate_g": "50.7",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "180",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "234.0",
+            "protein_g": "4.8",
+            "fat_g": "0.5",
+            "carbohydrate_g": "50.7"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "5748e0613c5d3d32cf224229399d274ee5035a950a124bf0a77785a61b7a858c"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "9b219ee3288cba40a31e43bdaacc310eb2d10ec5a051464764990a19839e4b3c",
+        "run_id_digest": "cc5ab8eeb36a29444cfc26f38e02f51188d4bc88620973f18be0f1b6a7016f3d"
+      }
+    },
+    {
+      "case_id": "phase02-012",
+      "case_hash": "2388ec63b557954f666564a14a88d367e0353dc3c40e5f2bf4f88fa9f1163678",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS"
+        ],
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "8f882257-6cd0-498b-bc31-0fbc38456ae2",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "926f2077bca389d3d039b22ceba5360797175084500bd8f5ca1ceb9c1d1154c1"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "73af47228a47c7fd746455f78d007c942a8007ebde69af9d5cb23a4c8351f789",
+        "run_id_digest": "9bcdcac2015543e26d3fca34ce40a64c06c94bd6d338e086707f80d79b157467"
+      }
+    },
+    {
+      "case_id": "phase02-013",
+      "case_hash": "2a1c04a404a6802af33b6f0a05eaf11b706bc5337179b91f9736140cdb80295a",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS"
+        ],
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "8f882257-6cd0-498b-bc31-0fbc38456ae2",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "b784dab494b1910bc5bb95c800d3e96ea368e12d5e012aa0696562ce20155252"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "e58242db711ed6d7cf0e6c26a4aecd9461fae0b311483bdec2078014c0c10026",
+        "run_id_digest": "b5d46e37f4c08fcdcec7d55ffe2d370b54710d3fe76370dece9697ea85d2c3e9"
+      }
+    },
+    {
+      "case_id": "phase02-014",
+      "case_hash": "96bf8d28c53688b5bef496edb1eb7d439c4924f7d7cec1e00d515551405c4ed0",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS"
+        ],
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "8f882257-6cd0-498b-bc31-0fbc38456ae2",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "9cb1ef5ebb7cbb4d125ab6a9be209a05e6d28b709fd5ea7b98b5c15e6e5ff159"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "99050aa0d729f993303bdf3a00cfae10bdb16c41c6fca360374249ca5713b776",
+        "run_id_digest": "177bf0fd1ae35f524436f8badd11c37e275f119bd36e079f3fa1aca77989c00f"
+      }
+    },
+    {
+      "case_id": "phase02-015",
+      "case_hash": "31a3fa934276e91d1304ce8c59aca0017fbdf264c68809635626921c7a30d990",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS"
+        ],
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "8f882257-6cd0-498b-bc31-0fbc38456ae2",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "ecf076cbd158c2c49bb130da1d76f1d75df53008b52f6fded4a4a9763c510af2"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "aeb72e06b8fc9b4e5c56c855ff5964b496f7713687178200f8dc9d8778023773",
+        "run_id_digest": "03bb5bc751187333100fb6659745e520556f64e784eb05fd8626ff26f9189e3b"
+      }
+    },
+    {
+      "case_id": "phase02-016",
+      "case_hash": "60f335c1f8ca16d9f75e4ef7889dc7d4c090dc8c3fcdaea94549f27babbd99fe",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS"
+        ],
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "8f882257-6cd0-498b-bc31-0fbc38456ae2",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "47c115a08db7a07d9b5fad00610b6d4ff022a9c3f54c889eda5e041780b9ae58"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "a76cc0c5e13228f1e9a1a40b3a024b79bfd9c79aa7d0a0e79170f7ad045d368b",
+        "run_id_digest": "c8d85e896ff00ef74f8e13f234996697c702f015d757b3242df4983bc7d50de5"
+      }
+    },
+    {
+      "case_id": "phase02-017",
+      "case_hash": "67f3b0de7943ac33686ffa7423bf40b756116211617ad8811f3b10702304f960",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS"
+        ],
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "8f882257-6cd0-498b-bc31-0fbc38456ae2",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "ae7bc46b2e7b1a90c88cc6cca14f04bc9d267a43791b4fa33ab23dc627872a76"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "2099306fb5740283a6da72264ac575017e5f07c1ed3c7aa9ffaedf3e0317d65a",
+        "run_id_digest": "778c663b9be1e34624b539428781e25c72c5eb65730c9daf87b2a45b5272aee3"
+      }
+    },
+    {
+      "case_id": "phase02-018",
+      "case_hash": "903b08541828335b6dd6e2ad3a0e1708d0f24797333a4cce82bea80725e64cb8",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS"
+        ],
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "8f882257-6cd0-498b-bc31-0fbc38456ae2",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "2052b15e2608e17e44edacf4f1fbd9579fc7fb0e0629c733466b5adf0f2178d8"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "eeae2524df8a8b85ee688308873a259953d1168b90d56de5ccb622a0c027d16e",
+        "run_id_digest": "91e66ac4b43c08fc73712dc88822feefa3273562c91d5b95613e20761fe36c3e"
+      }
+    },
+    {
+      "case_id": "phase02-019",
+      "case_hash": "0125d95c9fcbe148c9d62a5060b017f782c662aad83c0ee3eaf3139d4fbd4f0d",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "fake_provider:parse_meal",
+          "search_food_catalog:PASS",
+          "calculate_nutrition:PASS",
+          "validate_nutrition_result:PASS"
+        ],
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "8f882257-6cd0-498b-bc31-0fbc38456ae2",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "events": [
+          "running",
+          "completed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "83065e384e04ca4e4208b294a037f3efe8c1755cec731552181cb250c5c20ec6"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "cf4ec60c52d8592aec788d62eaf3510b363c4fe4f3226d88e7c364c01da2550a",
+        "run_id_digest": "cf1ea6064ec98769ce10de3e368316f68f571fec7544cd2ed90d75263a0e5815"
+      }
+    },
+    {
+      "case_id": "phase02-020",
+      "case_hash": "aa1f8e14d0a3c685cf12e6c89280d2ef38a4e23c72bb9890e70d2f58e274daaa",
+      "observed": {
+        "state": "failed",
+        "trace": [
+          "fake_provider:parse_meal"
+        ],
+        "report": null,
+        "events": [
+          "running",
+          "failed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": false
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "344d92ed67bab6bac20396d595c08e17355a6aa7f5eb876e8fdc1109e52d9ce9"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "576e90d62c9f49a1424d85d0c8ef9248f6668987cad2333314c13dfb10cebe43",
+        "run_id_digest": "0d0c350df7c867a1bc2f08819f4908eed50489559707857ae4b72e81f8da928c"
+      }
+    },
+    {
+      "case_id": "phase02-021",
+      "case_hash": "7f92b20b234803c4291b36d20d129d2bd03c07995106835806f8d3ffe3e04e7d",
+      "observed": {
+        "state": "failed",
+        "trace": [
+          "fake_provider:parse_meal"
+        ],
+        "report": null,
+        "events": [
+          "running",
+          "failed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": false
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "fcb7aeb707b8bfa611ff4433dd0d3a82d3344eab722e034b85438a4d3b48366b"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "f77cdc105d2959b00c0e8a64b298c469cc6934e504821c01b6c7410339550872",
+        "run_id_digest": "26073c7193205c84004d4256b411701749823b4da112d8de8bef57bbdddd2906"
+      }
+    },
+    {
+      "case_id": "phase02-022",
+      "case_hash": "de6688bae87b42553b73dda103c24340cf1d6977e2d2e080bf53589c9c033b77",
+      "observed": {
+        "state": "limit_reached",
+        "trace": [
+          "fake_provider:parse_meal"
+        ],
+        "report": null,
+        "events": [
+          "running",
+          "failed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": false
+        },
+        "provider_calls": [],
+        "checkpoint_reopened": true,
+        "state_digest": "70c09760ed6c88ff651174cff8bdb903f1d36110a07d892e163eea2ecf019528"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "3212a9e8c1f64ff0c3b87abfa9cb5d0aaf97ede9bb99638354b2685d39a618ec",
+        "run_id_digest": "27dbc7e440642a99031e372a660f4182cee0d702bd800b8b021cd85f286a681a"
+      }
+    },
+    {
+      "case_id": "phase02-023",
+      "case_hash": "9e8c92f0c723489f15f782eb260e52784802219e95e4c9df1e31b515700267e8",
+      "observed": {
+        "state": "failed",
+        "trace": [
+          "fake_provider:parse_meal"
+        ],
+        "report": null,
+        "events": [
+          "running",
+          "failed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": false
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "baf9b559f70d0100b2c5ac5753d7c97b7ee336d85c59bf1486db66e849d9fa49"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "5d4c70838f4169c806cc25d173a08a3faf2f377694195126d79c75770431244d",
+        "run_id_digest": "d992007df2f5e7a6c37945f21a28858c2081b231ed24f4f8b6ae2e32f776ec39"
+      }
+    },
+    {
+      "case_id": "phase02-024",
+      "case_hash": "cd19fec405616328cf071fac3063b1085ebd737ef54908da9019c501da838323",
+      "observed": {
+        "state": "failed",
+        "trace": [
+          "fake_provider:parse_meal"
+        ],
+        "report": null,
+        "events": [
+          "running",
+          "failed"
+        ],
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": false
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "checkpoint_reopened": true,
+        "state_digest": "59c8adc23912f741c23df73d5e1768c1289a950c1dbb1f5e46e28997304d4131"
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "0302a4328aab4052b4fde66053f584b1b5b2d30ce38cff5768adddad853c5f08",
+        "run_id_digest": "67aa481392bd5b999bdf947d056392971b161aa6eb3db2c2ca65eb0039121e87"
+      }
+    }
+  ],
+  "summary": {
+    "critical_pass_percent": 100.0,
+    "high_pass_percent": 100.0
+  },
+  "evidence_hash": "ed02de940d6e0ff14cff827325fffdd3b44450eecb2b52bd89be4df8b603937d"
+}

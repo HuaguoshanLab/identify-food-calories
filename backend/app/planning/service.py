@@ -16,6 +16,7 @@ from app.planning.models import PlanningCompletionProjection, PlanningProfile
 from app.planning.ports import (
     PlanningCompletionProjectionRepository,
     PlanningNutritionPort,
+    PlanningNutritionSnapshot,
     PlanningProfileRepository,
     PlanningRepository,
 )
@@ -96,9 +97,11 @@ class PlanningService:
         search_budget: PlanningSearchBudget | None = None,
         selection_policy: MealSelectionPolicy | None = None,
         clock: Callable[[], float] = monotonic,
+        nutrition_snapshot: PlanningNutritionSnapshot | None = None,
     ) -> None:
         self._repository = repository
         self._nutrition_port = nutrition_port
+        self._nutrition_snapshot = nutrition_snapshot
         self._search_budget = search_budget or PlanningSearchBudget()
         self._selection_policy = selection_policy or MealSelectionPolicy()
         self._clock = clock
@@ -265,6 +268,8 @@ class PlanningService:
         started = self._clock()
         action = "error"
         reason: str | None = "internal_error"
+        if self._nutrition_snapshot is not None:
+            self._nutrition_snapshot.clear()
         try:
             result = self._compose_daily_meals(
                 diagnostics=diagnostics,
@@ -282,10 +287,17 @@ class PlanningService:
                 fixed_meals=fixed_meals,
                 feedback_intent=feedback_intent,
             )
+            if result.meals and self._nutrition_snapshot is not None and not self._nutrition_snapshot.is_current():
+                result = MealCompositionResult(
+                    action=PlanValidationAction.NEEDS_INPUT,
+                    safe_message="筛选期间营养目录已变更，请重新生成餐单。",
+                )
             action = result.action.value
             reason = result.failure_reason.value if result.failure_reason is not None else None
             return result
         finally:
+            if self._nutrition_snapshot is not None:
+                self._nutrition_snapshot.clear()
             diagnostics.elapsed_ms = max(0, int((self._clock() - started) * 1000))
             diagnostics.emit(action=action, reason=reason, policy=SELECTION_POLICY_VERSION)
 
@@ -420,6 +432,17 @@ class PlanningService:
                 if not page:
                     stats.stop = ScanStop.EXHAUSTED
                     return
+                if self._nutrition_snapshot is not None:
+                    identities = tuple(
+                        identity
+                        for recipe in page
+                        for identity in (
+                            ((recipe.nutrition_item_id, recipe.catalog_version),)
+                            if isinstance(recipe, ManagedRecipeCandidate)
+                            else tuple((item.food_id, item.catalog_version) for item in recipe.ingredients)
+                        )
+                    )
+                    self._nutrition_snapshot.prefetch(identities)
                 for recipe in page:
                     if self._clock() >= deadline:
                         stats.stop = ScanStop.TIME

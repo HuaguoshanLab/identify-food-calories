@@ -109,7 +109,7 @@ jobs:
           - app: frontend
             spec: records-dashboard.spec.ts
           - app: frontend
-            spec: plans.spec.ts
+            spec: plans.spec.ts error-recovery.spec.ts
           - app: admin-frontend
             spec: runtime-policy.spec.ts
     env:

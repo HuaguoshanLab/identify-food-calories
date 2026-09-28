@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { readdir, rename } from 'node:fs/promises'
+import { join } from 'node:path'
 import { bootstrapFirstAdmin, registerAndVerify } from './auth-helpers'
 
 test('a verified administrator configures future runs; ordinary accounts remain forbidden', async ({ browser, page, request }) => {
@@ -27,7 +29,19 @@ test('a verified administrator configures future runs; ordinary accounts remain 
   await expect(page.getByText('当前运行策略：第 1 版')).toBeVisible()
   await page.reload()
   await expect(page.getByText('当前运行策略：第 1 版')).toBeVisible()
-  await page.getByRole('link', { name: '操作审计' }).click()
+  // Reproduce a missing deployment asset on the actual server, without mocking API responses.
+  const assets = join(process.cwd(), 'dist/assets')
+  const chunk = (await readdir(assets)).find(name => /^AuditPage-.*\.js$/.test(name))
+  expect(chunk).toBeTruthy()
+  const chunkPath = join(assets, chunk!)
+  await rename(chunkPath, `${chunkPath}.unavailable`)
+  try {
+    await page.getByRole('link', { name: '操作审计' }).click()
+    await expect(page.getByRole('heading', { name: '页面暂时无法显示' })).toBeVisible()
+  } finally {
+    await rename(`${chunkPath}.unavailable`, chunkPath)
+  }
+  await page.getByRole('button', { name: '重新加载页面' }).click()
   await expect(page.getByRole('table')).toBeVisible()
 
   const ordinaryContext = await browser.newContext()

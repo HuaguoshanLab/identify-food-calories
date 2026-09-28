@@ -1176,7 +1176,7 @@ class DietPlanningGraph:
         state = _planning_state(flow)
         if state.budget.tool_calls >= 12:
             return {"state": self._budget_limit(state)}
-        return {"state": self._call_profile_upsert(state)}
+        return {"state": await asyncio.to_thread(self._call_profile_upsert, state)}
 
     async def _planning_compose(self, flow: _PlanningGraphState) -> _PlanningGraphState:
         state = _planning_state(flow)
@@ -1199,7 +1199,7 @@ class DietPlanningGraph:
     async def _planning_validate(self, flow: _PlanningGraphState) -> _PlanningGraphState:
         state = _planning_state(flow)
         assert state.target is not None
-        current, validation = self._validate_composed_meals(state, state.target, state.meals)
+        current, validation = await asyncio.to_thread(self._validate_composed_meals, state, state.target, state.meals)
         if validation is None:
             return {"state": current}
         if validation.action in {PlanValidationAction.PASS, PlanValidationAction.RELAX}:
@@ -1315,7 +1315,7 @@ class DietPlanningGraph:
             intent = "lighter" if "清淡" in feedback else "replace"
             slot = _slot_from_feedback(feedback)
             food_query = _food_query_from_feedback(feedback)
-            current = self._capture_adjustment_preferences(current, feedback)
+            current = await asyncio.to_thread(self._capture_adjustment_preferences, current, feedback)
             current = current.model_copy(
                 update={
                     "pending_adjustment_intent": intent,
@@ -1367,7 +1367,7 @@ class DietPlanningGraph:
                             and item.revision == resume.get("recipe_revision")), None)
             if offered is None:
                 return current
-            options = self._recipe_options(current, offered.food_id, offered.catalog_version, slot, current_meal.recipe_id)
+            options = await asyncio.to_thread(self._recipe_options, current, offered.food_id, offered.catalog_version, slot, current_meal.recipe_id)
             fresh = next((item for item in options if item.recipe_id == offered.recipe_id), None)
             if fresh != offered:
                 return self._recipe_clarification(current, options, "菜谱已变更或停用，请重新选择。")
@@ -1400,7 +1400,7 @@ class DietPlanningGraph:
                         "report": {"stage": "needs_input", "message": "所选菜品已不再可用，请重新输入菜名。"},
                     }
                 )
-            eligible_identities = self._tools.keep_replaceable_food_identities(
+            eligible_identities = await asyncio.to_thread(self._tools.keep_replaceable_food_identities,
                 identities=((candidate.food_id, candidate.catalog_version),),
                 affected_slot=slot,
                 current_recipe_id=current_meal.recipe_id,
@@ -1422,7 +1422,7 @@ class DietPlanningGraph:
         elif current.pending_food_query:
             search = await self._tools.search_food_catalog(FoodSearchInput(query=current.pending_food_query))
             if search.selected_food is not None:
-                eligible_identities = self._tools.keep_replaceable_food_identities(
+                eligible_identities = await asyncio.to_thread(self._tools.keep_replaceable_food_identities,
                     identities=((search.selected_food.id, search.selected_food.catalog_version),),
                     affected_slot=slot,
                     current_recipe_id=current_meal.recipe_id,
@@ -1441,7 +1441,7 @@ class DietPlanningGraph:
                 current = current.model_copy(update={"pending_food_query": None})
             elif search.candidates:
                 eligible_identity_set = set(
-                    self._tools.keep_replaceable_food_identities(
+                    await asyncio.to_thread(self._tools.keep_replaceable_food_identities,
                         identities=tuple((food.food_id, food.catalog_version) for food in search.candidates),
                         affected_slot=slot,
                         current_recipe_id=current_meal.recipe_id,
@@ -1497,14 +1497,14 @@ class DietPlanningGraph:
                     }
                 )
         if selected_food_id is not None and selected_recipe_id is None:
-            options = self._recipe_options(current, selected_food_id, selected_catalog_version, slot, current_meal.recipe_id)
+            options = await asyncio.to_thread(self._recipe_options, current, selected_food_id, selected_catalog_version, slot, current_meal.recipe_id)
             if len(options) != 1:
                 return self._recipe_clarification(current, options, "同一菜品有多种菜谱，请确认份量和做法。")
             selected_recipe_id, selected_recipe_revision = options[0].recipe_id, options[0].revision
         current = current.model_copy(update={"pending_recipe_candidates": ()})
         if current.budget.tool_calls >= 12:
             return self._budget_limit(current)
-        composition = self._tools.replace_planning_slot(
+        composition = await asyncio.to_thread(self._tools.replace_planning_slot,
             user_id=current.user_id,
             target=target,
             preferences=current.preferences,
@@ -1520,7 +1520,7 @@ class DietPlanningGraph:
         current = self._record_tool(current, "replace_planning_slot", composition.action.value, composition)
         if composition.action is not PlanValidationAction.PASS:
             return self._safe_terminal(current, composition.action, composition.safe_message)
-        current, validation = self._validate_composed_meals(current, target, composition.meals)
+        current, validation = await asyncio.to_thread(self._validate_composed_meals, current, target, composition.meals)
         if validation is None:
             return current
         if validation.action is PlanValidationAction.BLOCK_HEALTH_SCOPE:

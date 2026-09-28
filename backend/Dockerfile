@@ -10,4 +10,4 @@ COPY migrations ./migrations
 COPY app ./app
 USER 65532:65532
 EXPOSE 8000
-CMD ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uv", "run", "--no-sync", "python", "-m", "app.core.run", "--host", "0.0.0.0", "--port", "8000"]

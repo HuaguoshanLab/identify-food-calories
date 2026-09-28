@@ -9,6 +9,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=3)"]
       interval: 10s
@@ -18,7 +20,7 @@ services:
 
   migrate:
     build: ./backend
-    command: ["uv", "run", "--no-sync", "alembic", "upgrade", "head"]
+    command: ["uv", "run", "--no-sync", "python", "-m", "app.core.provision", "--expected-database", "food_agent"]
     env_file: ./backend/.env
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/food_agent

@@ -179,4 +179,16 @@ cd backend
 
 源码阅读顺序：[agent/graph.py](../../backend/app/agent/graph.py)。先跟本例函数走一遍，再展开旁支。
 
-当前 MealAnalysisGraph 是自定义状态机，应用服务手动使用 LangGraph Checkpoint；不是用 StateGraph.add_node 编译的节点图。
+当前 `MealAnalysisGraph` 使用原生 `StateGraph`；图通过 PostgreSQL Checkpointer 持久化，追问由 `interrupt()` 暂停，回复由 `Command(resume=...)` 恢复。应用服务负责业务账本，不再手动伪造图 checkpoint。
+
+## 8. 同步数据库操作怎样避免阻塞分析（2026-09-28）
+
+**能力与背景。** 模型请求、图状态保存和 SSE 依赖异步事件循环；同步数据库查询或图片解码如果直接在其中执行，会让其他请求一起等待。现在将同步工作移到工作线程，同时保持每个 SQLAlchemy Session 的创建、使用和关闭在同一线程，避免只包住某一条查询却让 Session 跨线程游走。
+
+**流程。** 请求 → `_service_scope` 创建专用 `SessionWorker` 与 Session → `AgentService.run_sync` 串行执行账本操作 → 异步图调用 Provider/Checkpointer → 工作线程保存账本 → 关闭 Session。后台执行单独拥有作用域。图片由 `validate_and_store_async` 解码并存储；取消时若临时文件已经生成，会等待结果并删除它。
+
+**关键代码。** 依次看 [api.py 的 `_service_scope`](../../backend/app/agent/api.py)、[session_worker.py 的 `run`](../../backend/app/agent/session_worker.py)、[service.py 的 `execute_run`](../../backend/app/agent/service.py) 和 [images/service.py](../../backend/app/images/service.py)。图仍只调用受控工具，模型不计算权威营养数值；线程安排不改变 PostgreSQL 业务数据和 Checkpointer 短期状态的边界。
+
+**难懂语法。** `partial` 先绑定函数参数，交给线程执行；`copy_context()` 传递请求日志关联信息；`asyncio.shield` 防止外层取消丢掉正在运行的同步操作。取消不会强行中断数据库驱动，必须等操作收尾后再关闭 Session，因此不承诺立即取消或固定请求总耗时。
+
+**验证。** `tests/unit/test_agent_session_worker.py` 验证线程归属、事件循环仍可运行和取消时等待查询；`tests/unit/test_image_safety.py` 验证取消后文件清理。真实 PostgreSQL 的 Agent 流程、全部后端测试和浏览器分析保存路径已验证，范围与结果见[本轮验收](../verification/2026-09-28-runtime-optimization.md)。尚未做高并发容量压测，不能将线程隔离描述为吞吐提升指标。
