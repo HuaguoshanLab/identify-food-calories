@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.core.tracing import current_tracing, traced
+
 import uuid
 from dataclasses import dataclass
 from typing import Any, cast
@@ -23,11 +25,13 @@ class FakeMemoryProvider:
     """Deterministic, network-free provider used by tests and local development."""
 
     def __init__(self) -> None:
+        self._tracing = current_tracing()
         self._memories: dict[str, tuple[uuid.UUID, str, str]] = {}
         self._direct_records: dict[str, tuple[uuid.UUID, str, str, bool]] = {}
         self.calls: list[FakeMemoryProviderCall] = []
         self.fail_next_delete = False
 
+    @traced("mem0.create")
     def create(self, *, user_id: uuid.UUID, category: str, canonical_text: str) -> str:
         # IDs may be persisted beyond this fake instance or process lifetime.
         external_id = f"fake-memory-{uuid.uuid4()}"
@@ -39,6 +43,7 @@ class FakeMemoryProvider:
     def direct_records(self) -> dict[str, tuple[uuid.UUID, str, str, bool]]:
         return dict(self._direct_records)
 
+    @traced("mem0.resolve")
     def resolve_direct_by_request_key(
         self, *, user_id: uuid.UUID, request_key: str
     ) -> str | None:
@@ -50,6 +55,7 @@ class FakeMemoryProvider:
             raise LookupError("memory is unavailable")
         return f"fake-direct-{request_key}"
 
+    @traced("mem0.create")
     def create_direct(
         self,
         *,
@@ -71,6 +77,7 @@ class FakeMemoryProvider:
         )
         return external_id
 
+    @traced("mem0.update")
     def update(self, *, user_id: uuid.UUID, external_id: str, category: str, canonical_text: str) -> None:
         owner = self._memories.get(external_id)
         if owner is None:
@@ -80,6 +87,7 @@ class FakeMemoryProvider:
         self._memories[external_id] = (user_id, category, canonical_text)
         self.calls.append(FakeMemoryProviderCall("update", user_id, external_id))
 
+    @traced("mem0.delete")
     def delete(self, *, user_id: uuid.UUID, external_id: str) -> None:
         self.calls.append(FakeMemoryProviderCall("delete", user_id, external_id))
         if self.fail_next_delete:
@@ -95,6 +103,7 @@ class FakeMemoryProvider:
             if f"fake-direct-{request_key}" != external_id
         }
 
+    @traced("mem0.search")
     def search(self, *, user_id: uuid.UUID, query: str, limit: int) -> list[MemorySearchHit]:
         normalized = query.casefold()
         self.calls.append(FakeMemoryProviderCall("search", user_id, None))
@@ -105,10 +114,12 @@ class Mem0MemoryProvider:
     """Thin SDK adapter. Application-local ledger authorization always happens before this code."""
 
     def __init__(self, *, api_key: str, endpoint: str) -> None:
+        self._tracing = current_tracing()
         from mem0 import MemoryClient  # type: ignore[import-untyped]
 
         self._client: Any = MemoryClient(api_key=api_key, host=endpoint)
 
+    @traced("mem0.create")
     def create(self, *, user_id: uuid.UUID, category: str, canonical_text: str) -> str:
         result = self._client.add(
             messages=[{"role": "user", "content": canonical_text}],
@@ -122,6 +133,7 @@ class Mem0MemoryProvider:
             raise RuntimeError("Mem0 create must return exactly one id")
         return cast(str, ids[0])
 
+    @traced("mem0.resolve")
     def resolve_direct_by_request_key(
         self, *, user_id: uuid.UUID, request_key: str
     ) -> str | None:
@@ -141,6 +153,7 @@ class Mem0MemoryProvider:
             raise RuntimeError("Mem0 direct request-key resolve must return exactly one id")
         return cast(str, matches[0]["id"])
 
+    @traced("mem0.create")
     def create_direct(
         self,
         *,
@@ -165,16 +178,19 @@ class Mem0MemoryProvider:
             raise RuntimeError("Mem0 direct create must return exactly one id")
         return cast(str, ids[0])
 
+    @traced("mem0.update")
     def update(self, *, user_id: uuid.UUID, external_id: str, category: str, canonical_text: str) -> None:
         # Preserve the immutable request key used to resolve uncertain writes.
         # Category and ownership cannot be changed by the local edit endpoint.
         del user_id, category
         self._client.update(external_id, text=canonical_text)
 
+    @traced("mem0.delete")
     def delete(self, *, user_id: uuid.UUID, external_id: str) -> None:
         del user_id  # The ledger checked it before this opaque external ID reaches the adapter.
         self._client.delete(external_id)
 
+    @traced("mem0.search")
     def search(self, *, user_id: uuid.UUID, query: str, limit: int) -> list[MemorySearchHit]:
         result = self._client.search(query, filters={"user_id": str(user_id)}, top_k=limit)
         entries = result.get("results", result) if isinstance(result, dict) else result

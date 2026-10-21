@@ -6,7 +6,7 @@ import asyncio
 import time
 from decimal import Decimal
 
-from app.core.tracing import DisabledTracingRuntime, TracingRuntime
+from app.core.tracing import TracingRuntime, TracingSpan, current_tracing, traced
 from app.nutrition.ports import HybridFoodSearchRepository, NutritionRepository
 from app.nutrition.search import fuse_food_search_evidence
 from app.nutrition.schemas import (
@@ -57,18 +57,27 @@ class NutritionService:
         self._repository = repository
         self._search_repository = search_repository
         self._embedding_provider = embedding_provider
-        self._tracing = tracing or DisabledTracingRuntime()
+        self._tracing = tracing or current_tracing()
 
     async def search_food_catalog(self, request: FoodSearchInput) -> FoodSearchResult:
-        """Resolve one exact authority or return ASK-only hybrid candidates.
+        # Start before normalization and database lookup, including exact/legacy/failure paths.
+        with self._tracing.span(
+            "nutrition.hybrid_search",
+            {"retrieval.version": "hybrid-food-retrieval-v1", "tool.name": "search_food_catalog",
+             "tool.version": "nutrition-tools-v1"},
+        ) as trace_span:
+            return await self._search_food_catalog(request, trace_span=trace_span)
 
-        Query text and its vector are deliberately local variables: neither the
-        repository, provider Fake trace nor Phoenix receives a reusable payload.
-        """
-
+    async def _search_food_catalog(
+        self, request: FoodSearchInput, *, trace_span: TracingSpan | None,
+    ) -> FoodSearchResult:
+        started_at = time.monotonic()
         normalized_query = normalize_food_name(request.query)
         if self._search_repository is None or self._embedding_provider is None:
-            return self._legacy_search(request, normalized_query)
+            return self._trace_result(
+                self._legacy_search(request, normalized_query), channel="legacy",
+                fallback_code="none", started_at=started_at, trace_span=trace_span,
+            )
 
         exact_matches = self._search_repository.find_current_qualified_exact(
             normalized_query=normalized_query
@@ -78,7 +87,7 @@ class NutritionService:
                 self._pass_exact(request, exact_matches[0]),
                 channel="exact",
                 fallback_code="none",
-                started_at=time.monotonic(),
+                started_at=started_at, trace_span=trace_span,
             )
         if len(exact_matches) > 1:
             return self._trace_result(
@@ -87,10 +96,9 @@ class NutritionService:
                     candidates=tuple(self._legacy_candidate(food) for food in exact_matches[:MAX_CATALOG_CANDIDATES]),
                     safe_message="存在多个合格的同名条目，请确认使用的来源。",
                 ),
-                channel="exact", fallback_code="none", started_at=time.monotonic(),
+                channel="exact", fallback_code="none", started_at=started_at, trace_span=trace_span,
             )
 
-        started_at = time.monotonic()
         fallback_code = "none"
         text_evidence = self._search_repository.find_text_candidates(
             normalized_query=normalized_query, limit=SEMANTIC_RECALL_LIMIT
@@ -153,7 +161,7 @@ class NutritionService:
             result,
             channel="text" if fallback_code != "none" else "text+vector",
             fallback_code=fallback_code,
-            started_at=started_at,
+            started_at=started_at, trace_span=trace_span,
         )
 
     def _legacy_search(self, request: FoodSearchInput, normalized_query: str) -> FoodSearchResult:
@@ -225,41 +233,29 @@ class NutritionService:
         )
 
     def _trace_result(
-        self,
-        result: FoodSearchResult,
-        *,
-        channel: str,
-        fallback_code: str,
-        started_at: float,
+        self, result: FoodSearchResult, *, channel: str, fallback_code: str,
+        started_at: float, trace_span: TracingSpan | None,
     ) -> FoodSearchResult:
         elapsed_ms = int((time.monotonic() - started_at) * 1000)
-        with self._tracing.span(
-            "nutrition.hybrid_search",
-            {
-                "retrieval.version": "hybrid-food-retrieval-v1",
-                "match.channel": channel,
-                "fallback.code": fallback_code,
-                "latency.bucket": "under_2s" if elapsed_ms < 2000 else "over_2s",
-                "index.health": "degraded" if fallback_code != "none" else "ready",
-                "index.version": "active",
-                "status.code": result.action.value,
-                "tool.name": "search_food_catalog",
-                "tool.version": "nutrition-tools-v1",
-            },
-        ) as trace_span:
-            if trace_span is not None:
-                trace_span.update(
-                    input={"query": result.query},
-                    output={
-                        "action": result.action.value,
-                        "selected_food": (
-                            result.selected_food.canonical_name if result.selected_food else None
-                        ),
-                        "candidates": [candidate.canonical_name for candidate in result.candidates],
-                    },
-                )
-            return result
+        if trace_span is not None:
+            trace_span.update(
+                attributes={
+                    "match.channel": channel, "fallback.code": fallback_code,
+                    "latency.ms": elapsed_ms,
+                    "latency.bucket": "under_2s" if elapsed_ms < 2000 else "over_2s",
+                    "index.health": "degraded" if fallback_code != "none" else "ready",
+                    "index.version": "active", "status.code": result.action.value,
+                },
+                input={"query": result.query},
+                output={
+                    "action": result.action.value,
+                    "selected_food": result.selected_food.canonical_name if result.selected_food else None,
+                    "candidates": [candidate.canonical_name for candidate in result.candidates],
+                },
+            )
+        return result
 
+    @traced("nutrition.calculate_nutrition")
     def calculate_nutrition(
         self, request: NutritionCalculationInput
     ) -> NutritionCalculationResult:
@@ -313,6 +309,7 @@ class NutritionService:
             safe_message="营养值已按目录每 100 克基准确定性计算。",
         )
 
+    @traced("nutrition.validate_nutrition_result")
     def validate_nutrition_result(
         self, request: NutritionValidationInput
     ) -> NutritionValidationResult:

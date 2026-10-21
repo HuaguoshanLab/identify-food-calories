@@ -8,6 +8,7 @@
 
 - 仅可依赖规划模块公开的、最小化资格 Port 和运行时 DTO；可通过只读 Port 查询 records 所有的、一次确认统计时区。SQL 只读取本用户未软删且已有持久化 `consumed_local_date` 的餐食快照。
 - 不得导入 `PlanningProfile` ORM，也不得通过 profile 推导目标。
+- Agent 保留清理只对 `WeeklyReviewResult.agent_run_id` 做外键存在性检查，避免清理仍有业务引用的运行记录；不读取复盘建议或用户事实。
 
 ## 文件索引
 

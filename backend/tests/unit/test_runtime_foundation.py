@@ -425,13 +425,24 @@ def test_real_agent_provider_tool_spans_are_allowlisted_and_parented() -> None:
         "nutrition.search_food_catalog",
         "nutrition.calculate_nutrition",
         "nutrition.validate_nutrition_result",
+        "graph.meal.prepare_input",
+        "graph.meal.personal_context",
+        "graph.meal.text_parsing",
+        "graph.meal.catalog_and_nutrition",
+        "graph.meal.deterministic_validation",
+        "graph.meal.report",
     }
     run = by_name["agent.run"]
     for name, span in by_name.items():
         if name == "agent.run":
             continue
         assert span.context.trace_id == run.context.trace_id
-        assert span.parent is not None and span.parent.span_id == run.context.span_id
+        parent_name = (
+            "graph.meal.text_parsing" if name == "agent.provider"
+            else "graph.meal.catalog_and_nutrition" if name.startswith("nutrition.")
+            else "agent.run"
+        )
+        assert span.parent is not None and span.parent.span_id == by_name[parent_name].context.span_id
     forbidden = {"meal.text", "user.id", "prompt", "chain_of_thought", "input", "output"}
     for span in spans:
         attributes = dict(span.attributes or {})
@@ -863,12 +874,13 @@ def test_langfuse_tracing_uses_only_safe_metadata_and_closes_client() -> None:
 
     assert client.observations == [
         {
-            "name": "agent.provider",
+            "name": "模型调用",
             "as_type": "generation",
             "metadata": {
                 "service.name": "food-agent",
                 "service.version": "dev",
                 "provider.model": "deepseek-v4-flash",
+                "span.name": "agent.provider",
             },
             "model": "deepseek-v4-flash",
         }

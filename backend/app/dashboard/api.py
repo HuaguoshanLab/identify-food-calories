@@ -28,6 +28,7 @@ from app.dashboard.weekly_review_dto import WeeklyReviewFacts
 from app.dashboard.weekly_review_graph import WeeklyReviewGraph, WeeklyReviewGraphConfig
 from app.planning.repository import SqlAlchemyPlanningProfileRepository
 from app.providers.reasoning.factory import create_reasoning_provider
+from app.core.tracing import current_tracing
 
 
 router = APIRouter(prefix="/api/v1/dashboard", tags=["dashboard"])
@@ -49,7 +50,7 @@ ServiceDependency = Annotated[DashboardService, Depends(get_dashboard_service)]
 def get_weekly_review_service(session: SessionDependency) -> Generator[WeeklyReviewService, None, None]:
     """Compose facts cache and bounded graph below the HTTP boundary."""
     settings = get_settings()
-    provider = create_reasoning_provider(settings)
+    provider = create_reasoning_provider(settings, tracing=current_tracing())
     graph = WeeklyReviewGraph(
         provider=provider,
         config=WeeklyReviewGraphConfig(

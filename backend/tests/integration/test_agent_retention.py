@@ -16,6 +16,9 @@ from sqlalchemy.orm import Session
 
 from app.agent.supervisor import PostgresLeaseSupervisor
 from app.agent.retention import _RETENTION_ADVISORY_LOCK_KEY
+from app.agent.service import AgentService, RetentionPolicy
+from app.agent.repository import SqlAlchemyAgentRepository
+from app.agent.models import AgentThread
 from app.auth.api import get_authentication_service
 from app.auth.models import AuthSession, User, UserRole
 from app.auth.repository import SqlAlchemyAuthRepository
@@ -248,6 +251,16 @@ def test_lifespan_retention_enforces_exact_boundaries_and_tenant_isolation() -> 
                     {"thread_id": str(other_thread)},
                 ).scalar_one() == 0
 
+                # A fresh service models another worker/process: cleanup completion must
+                # survive restart and cannot be inferred from in-memory scheduler state.
+                with Session(engine) as observer:
+                    policy = RetentionPolicy(7, 30, timedelta(hours=23, minutes=55), timedelta(minutes=5))
+                    after_cleanup = AgentService(
+                        repository=SqlAlchemyAgentRepository(observer), now=clock.now,
+                    ).retention_sweep(policy=policy)
+                    assert after_cleanup.inactive_threads == ()
+                    assert after_cleanup.next_eligible_at is None or after_cleanup.next_eligible_at > clock.now()
+
                 run_id = session.execute(
                     text("SELECT id FROM agent_runs WHERE thread_id = :thread_id"),
                     {"thread_id": other_thread},
@@ -286,6 +299,150 @@ def cast_worker(application: object):
     worker = supervisor.retention_worker
     assert worker is not None
     return worker
+
+
+def test_checkpoint_cleanup_completion_survives_restart_and_new_activity_reenables_retention() -> None:
+    if os.environ.get("APP_ENV") != "test":
+        return
+    settings = _settings()
+    subprocess.run(
+        [sys.executable, "scripts/run_initialized_app.py", "--prepare-only"],
+        cwd=BACKEND_ROOT, env=os.environ.copy(), check=True,
+    )
+    engine = create_engine(validate_test_database_configuration(settings))
+    now = datetime.now(UTC)
+    old = now - timedelta(days=7)
+    policy = RetentionPolicy(7, 30, timedelta(hours=23, minutes=55), timedelta(minutes=5))
+    try:
+        with Session(engine) as session:
+            owner, _ = _create_user(session, label="cleanup-owner")
+            other, _ = _create_user(session, label="cleanup-other")
+            thread = AgentThread(
+                id=uuid.uuid4(), user_id=owner.id, status="completed", revision=3,
+                created_at=old, last_activity_at=old,
+            )
+            session.add(thread)
+            session.commit()
+            thread_id, owner_id, other_id = thread.id, owner.id, other.id
+
+        def select_sweep():
+            with Session(engine) as session:
+                return AgentService(repository=SqlAlchemyAgentRepository(session), now=lambda: now).retention_sweep(policy=policy)
+
+        # Empty events are not evidence of completion: a crashed execution can still
+        # have checkpoint state. A migrated NULL marker must remain eligible once.
+        assert select_sweep().inactive_threads == ((thread_id, owner_id, 3),)
+        with Session(engine) as session:
+            service = AgentService(
+                repository=SqlAlchemyAgentRepository(session), now=lambda: now,
+                commit=session.commit, rollback=session.rollback,
+            )
+            assert not service.prepare_checkpoint_cleanup(thread_id=thread_id, user_id=other_id, revision=3, cutoff=old)
+            assert not service.prepare_checkpoint_cleanup(thread_id=thread_id, user_id=owner_id, revision=2, cutoff=old)
+            assert service.prepare_checkpoint_cleanup(thread_id=thread_id, user_id=owner_id, revision=3, cutoff=old)
+            # The worker calls this only after saver deletion succeeds.
+            assert service.purge_expired_thread_events(thread_id=thread_id, user_id=owner_id, revision=3) == 0
+        assert select_sweep().inactive_threads == ()
+        assert select_sweep().next_eligible_at is None
+
+        # Revision admission is the existing new-command contract; cleanup must not
+        # modify last_activity_at to manufacture a new retention period.
+        with Session(engine) as session:
+            thread = session.get(AgentThread, thread_id)
+            assert thread is not None
+            assert thread.last_activity_at == old
+            assert thread.checkpoint_cleared_revision == 3
+            thread.revision = 4
+            thread.last_activity_at = now
+            session.commit()
+        assert select_sweep().inactive_threads == ()
+        assert select_sweep().next_eligible_at == now + timedelta(days=7)
+        now += timedelta(days=7)
+        assert select_sweep().inactive_threads == ((thread_id, owner_id, 4),)
+        for action, target in (("downgrade", "0032"), ("upgrade", "head")):
+            subprocess.run(
+                [sys.executable, "-m", "alembic", action, target],
+                cwd=BACKEND_ROOT, env=os.environ.copy(), check=True,
+            )
+        with Session(engine) as session:
+            thread = session.get(AgentThread, thread_id)
+            assert thread is not None and thread.revision == 4
+            assert thread.last_activity_at == now - timedelta(days=7)
+            assert thread.checkpoint_cleared_revision is None
+    finally:
+        engine.dispose()
+
+
+def test_audit_cleanup_keeps_business_references_and_only_schedules_prunable_runs() -> None:
+    from app.dashboard.models import WeeklyReviewResult
+    from app.planning.models import PlanningCompletionProjection, PlanningProfile
+    from app.records.models import MealRecord
+
+    if os.environ.get("APP_ENV") != "test":
+        return
+    settings = _settings()
+    subprocess.run(
+        [sys.executable, "scripts/run_initialized_app.py", "--prepare-only"],
+        cwd=BACKEND_ROOT, env=os.environ.copy(), check=True,
+    )
+    engine = create_engine(validate_test_database_configuration(settings))
+    now = datetime.now(UTC)
+    old = now - timedelta(days=31)
+    try:
+        with Session(engine) as session:
+            owner, _ = _create_user(session, label="audit-refs")
+            repo = SqlAlchemyAgentRepository(session)
+            service = AgentService(repository=repo, now=lambda: old, commit=session.commit)
+            runs = []
+            for index in range(5):
+                thread = service.create_thread(user_id=owner.id)
+                runs.append(service.create_or_reuse_run(
+                    thread_id=thread.id, user_id=owner.id, command_key=f"audit-{index}",
+                    canonical_command={"kind": "synthetic-test"},
+                ))
+            # Different source/analysis references must both pin their parent run.
+            meal = MealRecord(
+                id=uuid.uuid4(), user_id=owner.id, source_run_id=runs[0].id,
+                agent_thread_id=runs[0].thread_id, agent_run_id=runs[1].id,
+                command_key="audit-refs-meal", consumed_at=old, created_at=old, updated_at=old,
+                nutrition_catalog_version="test", calculation_version="test",
+                energy_kcal=130, protein_g=3, fat_g=1, carbohydrate_g=28,
+                deleted_at=old,  # A soft delete does not release the RESTRICT FK.
+            )
+            profile = PlanningProfile(
+                id=uuid.uuid4(), user_id=owner.id, height_cm=170, weight_kg=65, age_years=30,
+                formula_variant="mifflin_st_jeor_female", activity_level="moderate",
+                goal="maintain", goal_speed="maintain", target_policy_version="test",
+                formula_version="test", revision=1, created_at=old, updated_at=old,
+            )
+            session.add_all([meal, profile])
+            session.flush()
+            projection = PlanningCompletionProjection(
+                id=uuid.uuid4(), user_id=owner.id, profile_id=profile.id, profile_revision=1,
+                completed_thread_id=runs[2].thread_id, completed_run_id=runs[2].id,
+                target_version="test", completed_at=old,
+                energy_kcal_lower=1, energy_kcal_upper=2, protein_g_lower=1, protein_g_upper=2,
+                fat_g_lower=1, fat_g_upper=2, carbohydrate_g_lower=1, carbohydrate_g_upper=2,
+            )
+            review = WeeklyReviewResult(
+                id=uuid.uuid4(), user_id=owner.id, week_start=old.date(), facts_digest="a" * 64,
+                graph_version="test", prompt_version="test", schema_version="test",
+                runtime_config_version="test", status="abstained", abstention_code="TEST",
+                result_digest="b" * 64, agent_run_id=runs[3].id, created_at=old, updated_at=old,
+            )
+            session.add_all([projection, review])
+            session.commit()
+            assert [run.id for run in repo.list_runs_updated_before(cutoff=now)] == [runs[4].id]
+            assert repo.earliest_run_updated_at() == old
+            for run in runs[:4]:
+                assert not service.purge_expired_run(run_id=run.id, user_id=owner.id)
+            assert service.purge_expired_run(run_id=runs[4].id, user_id=owner.id)
+            assert repo.list_runs_updated_before(cutoff=now) == []
+            assert repo.earliest_run_updated_at() is None
+            for retained in (meal, projection, review):
+                assert session.get(type(retained), retained.id) is not None
+    finally:
+        engine.dispose()
 
 
 def test_postgres_retention_lease_allows_one_worker_and_recovers_after_connection_loss() -> None:

@@ -9,6 +9,7 @@ import asyncio
 from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
@@ -72,9 +73,16 @@ class _SpyTracingRuntime:
         self.shutdowns = 0
 
     @contextmanager
-    def span(self, _name: str, attributes: dict[str, object]):
-        self.spans.append(dict(attributes))
-        yield
+    def span(self, _name: str, attributes: dict[str, object], *, end_on_exit: bool = True):
+        recorded = dict(attributes)
+        self.spans.append(recorded)
+
+        def update(*, attributes: dict[str, object] | None = None, **_payload: object) -> None:
+            if attributes is not None:
+                recorded.update(attributes)
+
+        # Retrieval timing and channel are known at completion, not at span creation.
+        yield SimpleNamespace(update=update, end=lambda: None)
 
     def scoped_hmac(self, _value: str) -> str:
         return "test-fingerprint"

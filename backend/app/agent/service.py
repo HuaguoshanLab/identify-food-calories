@@ -112,7 +112,7 @@ class RetentionSweep:
     """Tenant-bound work selected by Service before the worker touches the saver."""
 
     due_deletions: tuple[tuple[uuid.UUID, uuid.UUID], ...]
-    inactive_threads: tuple[tuple[uuid.UUID, uuid.UUID], ...]
+    inactive_threads: tuple[tuple[uuid.UUID, uuid.UUID, int], ...]
     expired_runs: tuple[tuple[uuid.UUID, uuid.UUID], ...]
     expired_images: tuple[tuple[uuid.UUID, uuid.UUID], ...]
     next_eligible_at: datetime | None
@@ -1105,7 +1105,7 @@ class AgentService:
             for intent in self._repository.list_due_deletion_intents(due_at=now)
         )
         inactive_threads = tuple(
-            (thread.id, thread.user_id)
+            (thread.id, thread.user_id, thread.revision)
             for thread in self._repository.list_threads_inactive_before(
                 cutoff=now - timedelta(days=policy.checkpoint_event_days)
             )
@@ -1141,10 +1141,32 @@ class AgentService:
         self._commit_or_rollback()
         return deleted
 
-    def purge_expired_thread_events(self, *, thread_id: uuid.UUID, user_id: uuid.UUID) -> int:
+    def prepare_checkpoint_cleanup(
+        self, *, thread_id: uuid.UUID, user_id: uuid.UUID, revision: int, cutoff: datetime,
+    ) -> bool:
+        # Keep the row lock through saver deletion and ledger commit. A new command
+        # must not advance the revision while its previous checkpoint is removed.
+        thread = self._repository.get_thread_for_user(
+            thread_id=thread_id, user_id=user_id, for_update=True,
+        )
+        return bool(
+            thread is not None and thread.deleted_at is None
+            and thread.revision == revision and thread.last_activity_at <= cutoff
+            and (thread.checkpoint_cleared_revision is None or thread.checkpoint_cleared_revision < revision)
+        )
+
+    def purge_expired_thread_events(
+        self, *, thread_id: uuid.UUID, user_id: uuid.UUID, revision: int,
+    ) -> int:
+        thread = self._repository.get_thread_for_user(
+            thread_id=thread_id, user_id=user_id, for_update=True,
+        )
+        if thread is None or thread.revision != revision:
+            raise AgentCommandConflict("checkpoint cleanup revision changed")
         deleted = self._repository.delete_events_for_thread_for_user(
             thread_id=thread_id, user_id=user_id
         )
+        thread.checkpoint_cleared_revision = revision
         self._commit_or_rollback()
         return deleted
 

@@ -172,6 +172,7 @@ class PostgresLeaseSupervisor:
                 memory_provider_work=memory_provider_work,
                 memory_cleanup=memory_cleanup,
                 now=now,
+                tracing=self._tracing,
             )
             await self._retention_worker.start()
         return self._retention_worker

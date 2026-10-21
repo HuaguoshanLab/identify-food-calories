@@ -1,3 +1,6 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+
 import { expect, test } from '@playwright/test'
 
 import { clearMailbox, login, registerAndActivate, type E2eAccount } from './auth-helpers'
@@ -6,6 +9,34 @@ const account: E2eAccount = {
   email: 'agent-direct-grams@example.test',
   password: 'correct-horse-battery-staple',
 }
+
+// Runtime admission applies to Fake Providers too; prepare it before any analysis test.
+test.beforeAll(async ({ browser, request }) => {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const administrator = { email: 'agent-runtime-admin@example.test', password: 'Agent-runtime-admin-2026!' }
+  await clearMailbox(request)
+  const existingLogin = await page.request.post('/api/v1/auth/login', { data: administrator })
+  let administratorExists = false
+  if (existingLogin.ok()) {
+    const session = await existingLogin.json() as { access_token: string }
+    const user = await page.request.get('/api/v1/users/me', { headers: { Authorization: `Bearer ${session.access_token}` } })
+    expect(user.ok()).toBeTruthy()
+    administratorExists = (await user.json() as { role: string }).role === 'admin'
+  } else {
+    expect(existingLogin.status()).toBe(401)
+    await page.goto('/register')
+    await registerAndActivate(page, request, administrator)
+  }
+  const commands = [
+    ...(!administratorExists ? [['bootstrap', '--email', administrator.email, '--reason', 'Agent E2E first-admin fixture']] : []),
+    ['runtime-config', '--actor-email', administrator.email, '--reason', 'Agent E2E Fake Provider runtime policy', '--idempotency-key', 'agent-e2e-runtime-policy'],
+  ]
+  for (const command of commands) {
+    await promisify(execFile)('.venv/bin/python', ['tests/run_pg.py', '--env-file', '.env.test.example', '--', '.venv/bin/python', '-m', 'app.admin.cli', ...command], { cwd: '../backend' })
+  }
+  await context.close()
+})
 
 test.describe('phase 2 direct grams contract', () => {
   test('a normally registered user receives the controlled rice snapshot', async ({ page, request }) => {
@@ -18,11 +49,13 @@ test.describe('phase 2 direct grams contract', () => {
     await page.getByLabel('餐食描述').fill('米饭 100 克')
     await page.getByRole('button', { name: '开始分析' }).click()
 
-    await expect(page.getByRole('heading', { name: '营养分析报告' })).toBeVisible()
+    await expect(page.getByLabel('估算总热量', { exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: '米饭' })).toBeVisible()
-    await expect(page.getByText('100g · 130.0 kcal')).toBeVisible()
-    await expect(page.getByText('合计 130.0 kcal')).toBeVisible()
-    await expect(page.getByText('蛋白质 2.7g · 脂肪 0.3g · 碳水 28.2g')).toBeVisible()
+    await expect(page.getByText(/100\s*g\s*·\s*130\.0\s*kcal/)).toBeVisible()
+    await expect(page.getByLabel('估算总热量', { exact: true })).toContainText(/130\.0\s*kcal/)
+    await expect(page.getByLabel('营养素构成', { exact: true })).toContainText(/蛋白质\s*2\.7\s*g/)
+    await expect(page.getByLabel('营养素构成', { exact: true })).toContainText(/脂肪\s*0\.3\s*g/)
+    await expect(page.getByLabel('营养素构成', { exact: true })).toContainText(/碳水\s*28\.2\s*g/)
     await expect(page.getByText('普通饮食参考，不替代医疗建议。')).toBeVisible()
   })
 
@@ -41,7 +74,7 @@ test.describe('phase 2 direct grams contract', () => {
     await page.getByRole('button', { name: '改为文字描述这餐' }).click()
     await page.getByLabel('餐食描述').fill('米饭 100 克')
     await page.getByRole('button', { name: '开始分析' }).click()
-    await expect(page.getByRole('heading', { name: '营养分析报告' })).toBeVisible()
+    await expect(page.getByLabel('估算总热量', { exact: true })).toBeVisible()
     let followupCommands = 0
     page.on('request', (candidate) => {
       if (candidate.method() === 'POST' && /\/api\/v1\/agent\/threads(?:\?|$)/.test(candidate.url())) {
@@ -51,8 +84,8 @@ test.describe('phase 2 direct grams contract', () => {
 
     await page.reload()
 
-    await expect(page.getByRole('heading', { name: '营养分析报告' })).toBeVisible()
-    await expect(page.getByText('合计 130.0 kcal')).toBeVisible()
+    await expect(page.getByLabel('估算总热量', { exact: true })).toBeVisible()
+    await expect(page.getByLabel('估算总热量', { exact: true })).toContainText(/130\.0\s*kcal/)
     expect(followupCommands).toBe(0)
   })
 
@@ -66,17 +99,17 @@ test.describe('phase 2 direct grams contract', () => {
     await page.getByRole('button', { name: '改为文字描述这餐' }).click()
     await page.getByLabel('餐食描述').fill('米饭')
     await page.getByRole('button', { name: '开始分析' }).click()
-    await expect(page.getByRole('region', { name: '集中补充信息' })).toBeVisible()
-    await page.getByLabel('rice-1 克数').fill('100')
+    await expect(page.getByRole('heading', { name: '需要补充的信息', exact: true })).toBeVisible()
+    await page.getByRole('textbox', { name: '克数', exact: true }).fill('100')
     await page.getByRole('button', { name: '提交补充信息' }).click()
-    await expect(page.getByRole('heading', { name: '营养分析报告' })).toBeVisible()
+    await expect(page.getByLabel('估算总热量', { exact: true })).toBeVisible()
     const threadId = new URL(page.url()).searchParams.get('thread')
     expect(threadId).toBeTruthy()
 
     await page.getByLabel('修正或排除项目').fill('米饭改为 150 克')
     await page.getByRole('button', { name: '应用修正' }).click()
-    await expect(page.getByText('150g · 195.0 kcal')).toBeVisible()
-    await expect(page.getByText('合计 195.0 kcal')).toBeVisible()
+    await expect(page.getByText(/150\s*g\s*·\s*195\.0\s*kcal/)).toBeVisible()
+    await expect(page.getByLabel('估算总热量', { exact: true })).toContainText(/195\.0\s*kcal/)
 
     const foreignContext = await browser.newContext()
     const foreignPage = await foreignContext.newPage()
@@ -87,7 +120,7 @@ test.describe('phase 2 direct grams contract', () => {
     await foreignPage.goto(`/app/analyze?thread=${threadId}`)
     await expect(foreignPage).not.toHaveURL(/thread=/)
     await expect(foreignPage.getByRole('heading', { name: '分析这餐' })).toBeVisible()
-    await expect(foreignPage.getByRole('heading', { name: '营养分析报告' })).toBeHidden()
+    await expect(foreignPage.getByLabel('估算总热量', { exact: true })).toBeHidden()
     await foreignContext.close()
   })
 
@@ -100,18 +133,18 @@ test.describe('phase 2 direct grams contract', () => {
     await page.getByRole('button', { name: '改为文字描述这餐' }).click()
     await page.getByLabel('餐食描述').fill('米饭 100 克')
     await page.getByRole('button', { name: '开始分析' }).click()
-    await expect(page.getByRole('heading', { name: '营养分析报告' })).toBeVisible()
+    await expect(page.getByLabel('估算总热量', { exact: true })).toBeVisible()
     const threadId = new URL(page.url()).searchParams.get('thread')
     expect(threadId).toBeTruthy()
-    await page.getByRole('button', { name: '删除这次分析' }).click()
+    await page.getByRole('button', { name: '删除', exact: true }).click()
     await expect(page.getByRole('alertdialog')).toBeVisible()
     await page.getByRole('button', { name: '确认删除' }).click()
     await expect(page.getByText('删除请求已提交：分析、事件流和本地缓存已关闭，数据将在 24 小时内清理。')).toBeVisible()
     await expect(page).not.toHaveURL(/thread=/)
-    await expect(page.getByRole('heading', { name: '营养分析报告' })).toBeHidden()
+    await expect(page.getByLabel('估算总热量', { exact: true })).toBeHidden()
     await page.goto(`/app/analyze?thread=${threadId}`)
     await expect(page).not.toHaveURL(/thread=/)
-    await expect(page.getByRole('heading', { name: '营养分析报告' })).toBeHidden()
+    await expect(page.getByLabel('估算总热量', { exact: true })).toBeHidden()
   })
 })
 
@@ -133,7 +166,7 @@ test.describe('phase 3 multimodal image upload', () => {
       buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP8zwACTGCSAQANHQEDgslx/wAAAABJRU5ErkJggg==', 'base64'),
     })
 
-    await expect(page.getByRole('heading', { name: '营养分析报告' })).toBeVisible()
+    await expect(page.getByLabel('估算总热量', { exact: true })).toBeVisible()
     await expect(page.getByText('估算重量', { exact: true })).toBeVisible()
     await expect(page.getByText('估算重量，可能与实际份量存在偏差。')).toHaveCount(0)
     expect(uploadCount).toBe(1)
@@ -154,8 +187,8 @@ test.describe('phase 4 direct preference memory', () => {
     await page.getByRole('button', { name: '改为文字描述这餐' }).click()
     await page.getByLabel('餐食描述').fill('米饭 100 克，我不吃辣')
     await page.getByRole('button', { name: '开始分析' }).click()
-    await expect(page.getByRole('heading', { name: '营养分析报告' })).toBeVisible()
-    await expect(page.getByText('合计 130.0 kcal')).toBeVisible()
+    await expect(page.getByLabel('估算总热量', { exact: true })).toBeVisible()
+    await expect(page.getByLabel('估算总热量', { exact: true })).toContainText(/130\.0\s*kcal/)
 
     await page.getByRole('link', { name: '我的' }).click()
     await page.getByRole('link', { name: '饮食偏好与记忆' }).click()
@@ -168,6 +201,7 @@ test.describe('phase 4 direct preference memory', () => {
     await memoryLink.click()
     const memoryId = page.url().match(/\/app\/me\/memories\/([^/]+)\/edit/)?.[1]
     expect(memoryId).toBeTruthy()
+    await expect(page.getByLabel('偏好内容')).toHaveValue('不吃辣')
     await page.getByLabel('偏好内容').fill('不吃微辣')
     await page.getByRole('button', { name: '保存修改' }).click()
     await expect(page.getByText('忌口 · 不吃微辣')).toBeVisible()

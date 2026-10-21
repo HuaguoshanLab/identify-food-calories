@@ -32,6 +32,8 @@ uv run python -m app.core.run
 
 运行后可访问 `http://127.0.0.1:8000/api/v1/health`；部署就绪探针使用 `http://127.0.0.1:8000/api/v1/ready`，它检查 Agent 运行时、Alembic 当前版本、Checkpointer 迁移版本及必要表列。缺表或版本不匹配返回 503，探针不自动建表。用户 H5 由 `frontend` 的 5178 端口代理公开 `/api/v1`；独立后台由 `admin-frontend` 的 5179 端口代理公开 `/api/v1/admin/*` 以及登录必要的公开认证路径。不要将两个 SPA 的端口、开发代理或管理员 access token 当作生产授权边界。
 
+升级本次保留清理修复需先执行 `uv run alembic upgrade head` 到 0033，再启动后端。迁移仅增加可空的清理完成版本，不删除业务数据；旧会话会按原保留期限补清理一次。回滚代码前可降级到 0032；重新升级后完成标记重置，可能再执行一次幂等清理。
+
 ### 部署初始化与就绪
 
 在已配置目标环境的 `backend/` 执行 `uv run python -m app.core.provision --expected-database <目标数据库名>`。该命令先核对数据库名，再执行 Alembic 与原生 Checkpointer setup；可重复运行，不 reset 业务数据。`APP_ENV=test` 仍必须通过测试数据库 guard。初始化账号应有 DDL 权限，应用启动与探针不承担迁移职责。
@@ -164,7 +166,7 @@ LANGFUSE_BASE_URL=http://127.0.0.1:3001
 LANGFUSE_ENVIRONMENT=development
 ```
 
-重启 FastAPI 后配置才会生效。开发环境可选 Langfuse；生产环境仍只允许 Phoenix。两种后端共享同一字段白名单，禁止发送用户身份、饮食原文、健康信息、图片、完整 Prompt、模型原文或思维链。
+重启 FastAPI 后配置才会生效。开发环境可选 Langfuse；生产环境仍只允许 Phoenix。Phoenix 只发送白名单运行指标；开发 Langfuse 另有清洗后的文字分析和检索摘要。新增的图节点、营养/规划工具、记忆、图片安全、检查点、保存和归档只记录必要指标，不上传身份、健康档案、偏好原文、图片、向量、完整 Prompt 或思维链；周复盘不上传事实或建议正文。Qwen 和 Embedding 的人民币费用以 `cost.cny`、`cost.currency=CNY` 标记，不填入美元费用字段。详细覆盖范围和验收边界见上方教学文档。
 
 `.env.example` 当前开启 `REASONING_PROVIDER_MODE=deepseek`、`VISION_PROVIDER_MODE=qwen` 和 `EMBEDDING_PROVIDER_MODE=dashscope`，但不包含密钥。真实功能需要分别填写 `DEEPSEEK_API_KEY`、`QWEN_API_KEY` 和 `DASHSCOPE_API_KEY`，并确认对应模型、端点和价格快照适用于自己的服务配置。不能只填 DeepSeek Key 就认为图片识别和向量检索也可用。
 

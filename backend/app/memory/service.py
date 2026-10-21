@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.core.tracing import current_tracing, traced
+
 import uuid
 from hashlib import sha256
 from collections.abc import Callable
@@ -43,12 +45,14 @@ class MemoryService:
     ) -> None:
         self._repository = repository
         self._provider = provider
+        self._tracing = current_tracing(provider)
         self._now = now or (lambda: datetime.now(UTC))
         self._commit = commit or (lambda: None)
         self._rollback = rollback or (lambda: None)
         self._retry_max_attempts = retry_max_attempts
         self._retry_backoff_seconds = retry_backoff_seconds
 
+    @traced("memory.create")
     def create_direct(
         self,
         *,
@@ -84,6 +88,7 @@ class MemoryService:
         ledger = PreferenceMemoryLedger(id=uuid.uuid4(), user_id=user_id, category=category, source_kind="model_inference", canonical_text=canonical_text, external_memory_id=None, is_active=False, created_at=now, updated_at=now, deleted_at=None)
         return self._persist(lambda: self._repository.add_ledger(ledger))
 
+    @traced("memory.capture")
     def capture_explicit_preferences(
         self, *, user_id: uuid.UUID, source_run_id: uuid.UUID, statement: str
     ) -> list[ExplicitPreference]:
@@ -133,6 +138,7 @@ class MemoryService:
             raise MemoryUnavailable("memory is unavailable")
         return ledger
 
+    @traced("memory.update")
     def update_memory(self, *, memory_id: uuid.UUID, user_id: uuid.UUID, canonical_text: str) -> PreferenceMemoryLedger:
         ledger = self._repository.get_active_for_user(ledger_id=memory_id, user_id=user_id, for_update=True)
         if ledger is None:
@@ -159,6 +165,7 @@ class MemoryService:
         ledger.updated_at = self._now()
         return self._persist(lambda: ledger)
 
+    @traced("memory.delete")
     def delete_memory(self, *, memory_id: uuid.UUID, user_id: uuid.UUID) -> None:
         ledger = self._repository.get_active_for_user(ledger_id=memory_id, user_id=user_id, for_update=True)
         if ledger is None:
@@ -184,6 +191,7 @@ class MemoryService:
                 )
         self._persist(lambda: None)
 
+    @traced("memory.cleanup")
     def process_due_deletions(self) -> tuple[int, int]:
         """Run by the lifecycle worker. Local invisibility has already committed before this I/O."""
         succeeded = failed = 0
@@ -213,6 +221,7 @@ class MemoryService:
                 failed += 1
         return succeeded, failed
 
+    @traced("memory.provision")
     def process_due_provisioning(self) -> tuple[int, int]:
         """Perform durable provider work outside locks; a deleted ledger can never reactivate."""
         succeeded = failed = 0

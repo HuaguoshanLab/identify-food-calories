@@ -8,7 +8,7 @@
 
 - Pydantic Settings 用于运行时输入与环境校验。
 - SQLAlchemy 2 与 Psycopg 3 用于同步 PostgreSQL 连接。
-- Phoenix/OpenTelemetry 与开发环境 Langfuse 仅接收 allowlist 后的运行指标。
+- Phoenix/OpenTelemetry 仅接收 allowlist 后的运行指标；开发 Langfuse 另接收有界、清洗后的文字分析与检索摘要。其他步骤只导出必要指标，原图、向量、健康档案、偏好原文与周事实不能进入追踪。
 - 不依赖 API 路由、应用服务、领域模块或具体业务 Model。
 
 ## 文件索引

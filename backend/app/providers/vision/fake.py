@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.core.tracing import current_tracing, traced
+
 from collections import deque
 from dataclasses import dataclass
 from decimal import Decimal
@@ -35,6 +37,8 @@ class FakeVisionModelProvider:
     """Queue exact observations or failures without retaining inputs or raw responses."""
 
     def __init__(self, *, fallback_meal: bool = False) -> None:
+        self._tracing = current_tracing()
+        self._model = "fake-vision-v1"
         self._outcomes: deque[VisionOutcome] = deque()
         self._fallback_meal = fallback_meal
         self.calls: list[FakeVisionProviderCall] = []
@@ -57,6 +61,7 @@ class FakeVisionModelProvider:
     def queue_error(self, *, kind: ProviderFailureKind, code: str) -> None:
         self._outcomes.append(ProviderCallError(kind=kind, code=code, safe_message="Scripted vision provider failure."))
 
+    @traced("agent.vision", model_call=True)
     async def analyze_meal_image(self, request: VisionMealRequest) -> VisionMealResult:
         del request  # The fake trace is intentionally incapable of retaining image references.
         outcome = self._outcomes.popleft() if self._outcomes else (

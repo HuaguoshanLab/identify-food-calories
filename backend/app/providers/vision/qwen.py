@@ -1,6 +1,8 @@
 """Qwen-VL HTTP adapter: transient image bytes exist only inside one outbound request."""
 
 from __future__ import annotations
+
+from app.core.tracing import current_tracing, traced
 from app.core.logging import observed
 
 import base64
@@ -61,6 +63,7 @@ class QwenVisionModelProvider:
             raise ValueError("Qwen timeout and pixel budget are invalid")
         self._api_key = api_key
         self._model = model
+        self._tracing = current_tracing()
         self._endpoint = endpoint
         self._timeout_seconds = timeout_seconds
         self._max_pixels = max_pixels
@@ -90,6 +93,7 @@ class QwenVisionModelProvider:
         )
 
     @observed("provider")
+    @traced("agent.vision", model_call=True)
     async def analyze_meal_image(self, request: VisionMealRequest) -> VisionMealResult:
         if request.pixel_budget > self._max_pixels:
             raise ProviderCallError(kind=ProviderFailureKind.PERMANENT, code="VISION_PIXEL_BUDGET_EXCEEDED")

@@ -37,6 +37,7 @@ class AgentThread(Base):
     )
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="open")
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    checkpoint_cleared_revision: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

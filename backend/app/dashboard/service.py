@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.core.tracing import traced
+
 import base64
 import hashlib
 import hmac
@@ -188,6 +190,7 @@ class WeeklyReviewService:
             return WeeklyReviewResponse(facts=facts, cache_key=key, abstention_code="OUTCOME_UNKNOWN")
         return WeeklyReviewResponse(facts=facts, cache_key=key, advice=self._save_cached(key=key, advice=advice))
 
+    @traced("weekly.run")
     def get_public_weekly_review(
         self, *, user_id: uuid.UUID, week_start: date | None = None, refresh: bool = False
     ) -> WeeklyReviewPublicResponse:

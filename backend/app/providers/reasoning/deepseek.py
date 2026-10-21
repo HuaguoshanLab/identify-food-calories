@@ -152,11 +152,13 @@ class DeepSeekReasoningModelProvider:
                     {"provider.model": self._model, "node.name": operation},
                 ) as trace_span:
                     if trace_span is not None:
+                        trace_input: dict[str, object] = {"operation": operation}
+                        if operation == "generate_weekly_review":
+                            trace_input["facts"] = "[omitted]"
+                        else:
+                            trace_input["messages"] = [{"role": "user", "content": user_text}]
                         trace_span.update(
-                            input={
-                                "operation": operation,
-                                "messages": [{"role": "user", "content": user_text}],
-                            }
+                            input=trace_input,
                         )
                     async with httpx.AsyncClient(
                         timeout=httpx.Timeout(self._timeout_seconds), transport=self._transport
@@ -196,7 +198,7 @@ class DeepSeekReasoningModelProvider:
                         raise _schema_error(None) from error
                     if trace_span is not None:
                         trace_span.update(
-                            output=payload,
+                            output={"suggestion_count": len(payload["suggestions"]) if isinstance(payload.get("suggestions"), list) else 0} if operation == "generate_weekly_review" else payload,
                             usage_details={
                                 "input": metadata.usage.prompt_tokens,
                                 "output": metadata.usage.completion_tokens,

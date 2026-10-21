@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.core.tracing import traced
+
 import asyncio
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -148,6 +150,7 @@ class WeeklyReviewGraph:
         builder.add_edge("abstain", END)
         return builder.compile()
 
+    @traced("graph.weekly.validate_facts")
     def _validate_facts_node(self, state: _WeeklyReviewState) -> dict[str, object]:
         try:
             request = self._request_from_facts(state["facts"])
@@ -155,6 +158,7 @@ class WeeklyReviewGraph:
             return {"failure_code": "WEEKLY_REVIEW_FACTS_INVALID"}
         return {"request": request}
 
+    @traced("graph.weekly.admit")
     def _admission_node(self, state: _WeeklyReviewState) -> dict[str, object]:
         request = state["request"]
         if not request.facts.coverage_sufficient:
@@ -165,6 +169,7 @@ class WeeklyReviewGraph:
             return {"failure_code": "BUDGET_DENIED"}
         return {}
 
+    @traced("graph.weekly.call_provider")
     async def _provider_node(self, state: _WeeklyReviewState) -> dict[str, object]:
         calls = state["model_calls"]
         if calls >= self._config.call_cap or calls >= 2:
@@ -205,6 +210,7 @@ class WeeklyReviewGraph:
             update["failure_code"] = "BUDGET_DENIED"
         return update
 
+    @traced("graph.weekly.validate_semantics")
     def _semantic_validation_node(self, state: _WeeklyReviewState) -> dict[str, object]:
         try:
             validate_weekly_review_semantics(state["output"], state["request"].facts)
@@ -218,6 +224,7 @@ class WeeklyReviewGraph:
             }
         return {"failure_code": ""}
 
+    @traced("graph.weekly.prepare_retry")
     def _retry_node(self, state: _WeeklyReviewState) -> dict[str, object]:
         return {
             "request": state["request"].model_copy(
@@ -227,6 +234,7 @@ class WeeklyReviewGraph:
             "failure_code": "",
         }
 
+    @traced("graph.weekly.complete")
     def _complete_node(self, state: _WeeklyReviewState) -> dict[str, object]:
         calls = state["model_calls"]
         return {
@@ -239,6 +247,7 @@ class WeeklyReviewGraph:
             )
         }
 
+    @traced("graph.weekly.abstain")
     def _abstain_node(self, state: _WeeklyReviewState) -> dict[str, object]:
         return {
             "result": self._abstain(

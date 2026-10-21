@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.core.tracing import traced
+
 import uuid
 import logging
 from app.core.logging import observed
@@ -321,6 +323,7 @@ class SessionNutritionToolAdapter:
         )
 
     @observed("tool")
+    @traced("planning.target")
     def calculate_daily_target(
         self, *, profile: PlanningProfileInput, preferences: PreferenceReview
     ) -> TargetCalculationResult:
@@ -331,6 +334,7 @@ class SessionNutritionToolAdapter:
             session.close()
 
     @observed("tool")
+    @traced("planning.compose")
     def compose_daily_plan(
         self, *, user_id: uuid.UUID, target: DailyTarget, preferences: PreferenceReview, replan_count: int
     ) -> MealCompositionResult:
@@ -349,6 +353,7 @@ class SessionNutritionToolAdapter:
             session.close()
 
     @observed("tool")
+    @traced("planning.identities")
     def keep_replaceable_food_identities(
         self,
         *,
@@ -369,6 +374,7 @@ class SessionNutritionToolAdapter:
             session.close()
 
     @observed("tool")
+    @traced("planning.recipes")
     def list_replacement_recipes(
         self, *, food_id: uuid.UUID, catalog_version: str, affected_slot: MealSlot,
         current_recipe_id: uuid.UUID, preferences: PreferenceReview,
@@ -383,6 +389,7 @@ class SessionNutritionToolAdapter:
             session.close()
 
     @observed("tool")
+    @traced("planning.replace")
     def replace_planning_slot(
         self,
         *,
@@ -431,6 +438,7 @@ class SessionNutritionToolAdapter:
             session.close()
 
     @observed("tool")
+    @traced("planning.validate")
     def validate_daily_plan(
         self, *, target: DailyTarget, meals: tuple[PlannedMeal, ...], allow_target_relaxation: bool
     ) -> PlanValidationResult:
@@ -451,6 +459,7 @@ class SessionNutritionToolAdapter:
             session.close()
 
     @observed("tool")
+    @traced("planning.profile")
     def upsert_planning_profile(
         self, *, user_id: uuid.UUID, profile: PlanningProfileInput, command_key: str
     ) -> None:

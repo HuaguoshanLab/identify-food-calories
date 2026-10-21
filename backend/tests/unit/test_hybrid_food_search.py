@@ -258,9 +258,11 @@ class _RecordingTracingRuntime:
         self.spans: list[tuple[str, dict[str, object]]] = []
 
     @contextmanager
-    def span(self, name: str, attributes: Mapping[str, object]) -> Iterator[None]:
-        self.spans.append((name, dict(attributes)))
-        yield
+    def span(self, name: str, attributes: Mapping[str, object]) -> Iterator[object]:
+        from types import SimpleNamespace
+        recorded = dict(attributes)
+        self.spans.append((name, recorded))
+        yield SimpleNamespace(update=lambda **payload: recorded.update(payload.get("attributes") or {}))
 
     def scoped_hmac(self, value: str) -> str:
         del value

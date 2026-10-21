@@ -9,6 +9,7 @@
 - 可依赖 Pydantic、SQLAlchemy、`auth` 的 Base，以及 Agent/Nutrition 的窄 Port 或安全 DTO。
 - API 只调用 Service，并从 `auth.api.AuthenticatedPrincipal` 获取用户身份；Service 只通过 Repository Port 访问持久化数据。
 - 禁止 LangGraph、Provider、原图/base64、完整对话和 embedding 直接进入本模块。
+- Agent 保留清理只对 `MealRecord` 的两个运行外键做存在性检查，避免误删来源审计；包含软删除记录，不读取营养或餐食正文。
 
 ## 文件索引
 

@@ -20,6 +20,12 @@ Provider SDK → app/providers/<kind>/（DTO + Port + Factory + Adapter）
 
 Agent 请求和后台执行通过 `agent/api.py` 的 `_service_scope` 各自拥有独立 Session；`SessionWorker` 将其创建、同步账本操作和关闭串行放在同一工作线程。图的异步 Provider/Checkpointer 调用留在事件循环；领域工具自身创建的 Session 仍在工具工作线程内关闭。取消请求需等待已经开始的同步操作完成，不能一边查询一边关闭 Session。
 
+运行追踪由 `core/tracing.py` 提供请求/任务上下文和无载荷装饰器，图节点与领域操作只调用此窄基础设施接口。`agent/checkpoint_tracing.py` 在应用装配时包装真实 Checkpointer，委托原读写、版本和序列化，不让图层访问数据库或导出图状态；追踪故障不能替换业务结果或中断信号。
+
+补充输入的根追踪在解析恢复命令之前开始，预读检查点归入 `agent.input.prepare`。异步分发通过 `TraceOperation` 移交 Span 的结束责任：HTTP 任务在自身上下文退出，Supervisor 持有的任务在执行及资源释放后结束根 Span；不得跨任务退出同一个 SDK 上下文管理器，也不得额外建立第二个 `agent.run`。
+
+后台保留 Worker 在自身任务上下文抑制细粒度追踪，结束后仅导出有工作或失败的批次摘要；正常请求保持原追踪层级。清理完成版本属于 AgentThread ledger，Service 在检查点删除成功后提交；Repository 的保留候选和唤醒时间排除已完成版本，并仅通过跨域业务外键的存在性投影保留仍被引用的审计记录。
+
 `admin/service.py` 保留稳定的 `AdminService` 装配入口。能力实现分属 access（账号与角色）、catalog（目录与生命周期）、recipes（候选菜谱）、runtime（配置与准入）、reporting（运行与审计读取）、vectors（向量构建与重试）；公共 RBAC、审计和事务约定位于 `service_base.py`，异常在 `errors.py`。这些能力共用一个 repository/事务边界；拆文件不新增跨服务提交，也不改变 API 合同。
 
 ## 当前模块与责任

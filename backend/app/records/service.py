@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.core.tracing import traced
+
 import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime
@@ -70,6 +72,7 @@ class MealRecordService:
         self._rollback = rollback or (lambda: None)
         self._nutrition_calculator = nutrition_calculator
 
+    @traced("records.save")
     def confirm_from_completed_run(
         self,
         *,
@@ -168,6 +171,7 @@ class MealRecordService:
             raise MealRecordUnavailable("meal record is unavailable")
         return record
 
+    @traced("records.update")
     def update_record(
         self,
         *,
@@ -307,6 +311,7 @@ class MealRecordService:
             self._rollback()
             raise
 
+    @traced("records.delete")
     def delete_record(self, *, record_id: uuid.UUID, user_id: uuid.UUID) -> None:
         record = self._repository.get_record_for_user(
             record_id=record_id, user_id=user_id, for_update=True

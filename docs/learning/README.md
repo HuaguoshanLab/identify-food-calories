@@ -48,7 +48,7 @@
 | 19 | [向量索引构建与管理](feature-vector-index.md) | 菜品如何准备好供语义检索使用，失败后怎么办？ | 已按场景串联代码重写 |
 | 20 | [管理员权限与审计](feature-admin-permissions.md) | 谁能修改后台数据，操作如何留下记录？ | 已按场景串联代码重写 |
 | 21 | [模型配置与运行记录](feature-runtime-operations.md) | 如何查看模型运行和失败信息，管理运行配置？ | 已按场景串联代码重写 |
-| 22 | [Agent 可观测性与本地 Langfuse](feature-observability.md) | 如何在不泄露饮食和健康数据的前提下查看 Agent 调用轨迹？ | 已接入开发环境 |
+| 22 | [Agent 可观测性与本地 Langfuse](feature-observability.md) | 如何用中文节点、模型与工具追踪、完整检索耗时和后台清理批次摘要排查 Agent？ | 已接入开发环境 |
 | 23 | [后端运行日志与请求关联](feature-operational-logging.md) | 如何按请求编号排错，避免打印敏感数据？ | 标准输出与安全关联 |
 
 指定菜谱与份量的本地交互证据见[菜谱选择验收](../verification/2026-09-12-recipe-selection.md)。

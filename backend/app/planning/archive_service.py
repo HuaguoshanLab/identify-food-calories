@@ -1,5 +1,7 @@
 """Durable daily-plan use cases, independent of short-lived Agent storage."""
 
+from app.core.tracing import traced
+
 import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime
@@ -56,6 +58,7 @@ class PlanArchiveService:
                     "这份计划已删除或已被重新生成的计划替代，请打开当前计划。"
                 )
 
+    @traced("planning.archive")
     def record_completion(self, command: PlanArchiveWrite) -> None:
         """Flush only: archive and Agent completed state share the caller's transaction."""
         self.repo.lock_owner(command.user_id)

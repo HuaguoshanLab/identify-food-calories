@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.core.tracing import traced, current_tracing, TracingRuntime
+
 import asyncio
 
 import hashlib
@@ -38,15 +40,18 @@ class ImageSafetyService:
         max_pixels: int,
         ttl_seconds: int,
         now: Callable[[], datetime] | None = None,
+        tracing: TracingRuntime | None = None,
     ) -> None:
         if min(max_bytes, max_pixels, ttl_seconds) <= 0:
             raise ValueError("image safety limits must be positive")
         self._repository = repository
+        self._tracing = tracing or current_tracing()
         self._max_bytes = max_bytes
         self._max_pixels = max_pixels
         self._ttl = timedelta(seconds=ttl_seconds)
         self._now = now or (lambda: datetime.now(UTC))
 
+    @traced("image.validate")
     def validate_and_store(self, *, content: bytes, declared_mime: str | None) -> ValidatedImageReference:
         """Return only a metadata reference after bounded decode and metadata stripping."""
 
@@ -111,6 +116,7 @@ class ImageSafetyService:
                 await asyncio.to_thread(self.delete, reference)
             raise
 
+    @traced("image.delete")
     def delete(self, reference: ValidatedImageReference) -> None:
         self._repository.delete(reference)
 

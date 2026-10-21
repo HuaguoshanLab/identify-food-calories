@@ -12,7 +12,7 @@ import asyncio
 import hashlib
 import uuid
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from functools import partial
 from app.agent.session_worker import SessionWorker
 from datetime import UTC, datetime, timedelta
@@ -44,6 +44,7 @@ from app.admin.service import AdminService
 from app.agent.state import AgentGraphKind, StateImageReference
 from app.agent.supervisor import PostgresLeaseSupervisor
 from app.agent.weight import InvalidWeightInput
+from app.core.tracing import DisabledTracingRuntime, TraceOperation, trace_operation
 from app.images.schemas import ImageValidationError, ValidatedImageReference
 from app.images.service import ImageSafetyService
 from app.auth.api import AuthenticatedPrincipal
@@ -200,23 +201,46 @@ async def _execute(
     resume_payload: dict[str, object] | None = None,
     planning_command: DietPlanningStartCommand | None = None,
     graph_kind: AgentGraphKind = AgentGraphKind.MEAL_ANALYSIS,
+    operation_trace: TraceOperation | None = None,
 ) -> None:
-    from app.core.tracing import DisabledTracingRuntime
-
     tracing = getattr(runtime, "tracing", DisabledTracingRuntime())
-    with tracing.span(
+    if graph_kind == AgentGraphKind.DIET_PLANNING:
+        operation = (
+            "diet_planning.generate" if resume_payload is None
+            else "diet_planning.adjust" if "feedback" in resume_payload
+            else "diet_planning.resume"
+        )
+    elif text is not None:
+        operation = "meal_analysis.text"
+    elif image_reference is not None:
+        operation = "meal_analysis.image"
+    elif resume_payload is not None:
+        operation = "meal_analysis.correct" if "corrections" in resume_payload else "meal_analysis.resume"
+    else:
+        operation = "meal_analysis"
+    trace_context = nullcontext(operation_trace.span) if operation_trace is not None else tracing.span(
         "agent.run",
         {
             "node.name": graph_kind.value,
+            "operation.name": operation,
             "thread.fingerprint": tracing.scoped_hmac(str(run_id)),
         },
-    ) as trace_span:
+    )
+    with trace_context as trace_span:
+        if operation_trace is not None:
+            operation_trace.update(attributes={
+                "operation.name": operation,
+                "thread.fingerprint": tracing.scoped_hmac(str(run_id)),
+            })
         if trace_span is not None:
             trace_span.update(
                 input={
+                    "operation": operation,
                     "kind": (
                         "text" if text is not None else "image" if image_reference is not None
-                        else "resume" if resume_payload is not None else "diet_planning"
+                        else "resume" if resume_payload is not None
+                        else "diet_planning" if graph_kind == AgentGraphKind.DIET_PLANNING
+                        else "unknown"
                     ),
                 }
             )
@@ -264,6 +288,25 @@ async def _execute(
 async def _execute_detached(
     *,
     runtime: AgentRuntime,
+    operation_trace: TraceOperation | None = None,
+    **command: Any,
+) -> None:
+    # The HTTP task detaches its context; only this task owns the transferred span's end.
+    try:
+        await _execute_detached_in_scope(runtime=runtime, operation_trace=operation_trace, **command)
+    except BaseException:
+        if operation_trace is not None:
+            operation_trace.finish(failed=True)
+        raise
+    finally:
+        if operation_trace is not None:
+            operation_trace.finish()
+
+
+async def _execute_detached_in_scope(
+    *,
+    runtime: AgentRuntime,
+    operation_trace: TraceOperation | None = None,
     cleanup_reference: ValidatedImageReference | None = None,
     cleanup_image_id: uuid.UUID | None = None,
     **command: Any,
@@ -273,10 +316,12 @@ async def _execute_detached(
     async with _service_scope(runtime) as service:
         try:
             try:
-                await _execute(service=service, runtime=runtime, **command)
+                await _execute(service=service, runtime=runtime, operation_trace=operation_trace, **command)
             except AgentLeaseUnavailable:
                 # A duplicate dispatch found the original attempt still running. It must not
                 # overwrite that attempt's eventual result with a synthetic failure.
+                if operation_trace is not None:
+                    operation_trace.update(output={"status": "already_running"})
                 return
             except Exception:
                 await service.run_sync(partial(service.fail_dispatched_run,
@@ -300,13 +345,17 @@ async def _execute_detached(
 
 
 def _dispatch(runtime: AgentRuntime, **command: Any) -> None:
-    cast(PostgresLeaseSupervisor, runtime.supervisor).submit_execution(
-        _execute_detached(runtime=runtime, **command)
-    )
+    work = _execute_detached(runtime=runtime, **command)
+    try:
+        cast(PostgresLeaseSupervisor, runtime.supervisor).submit_execution(work)
+    except BaseException:
+        work.close()
+        raise
 
 
 async def _start_execution(
-    *, request: Request, service: AgentService, runtime: AgentRuntime, **command: Any
+    *, request: Request, service: AgentService, runtime: AgentRuntime,
+    operation_trace: TraceOperation | None = None, **command: Any
 ) -> None:
     """Honor the standard async preference while retaining a synchronous API fallback."""
 
@@ -316,9 +365,11 @@ async def _start_execution(
         if item.strip()
     }
     if "respond-async" in preferences:
-        _dispatch(runtime, **command)
+        _dispatch(runtime, operation_trace=operation_trace, **command)
+        if operation_trace is not None:
+            operation_trace.transfer()
         return
-    await _execute(service=service, runtime=runtime, **command)
+    await _execute(service=service, runtime=runtime, operation_trace=operation_trace, **command)
 
 
 @router.post("/threads", operation_id="createAgentThread", response_model=AgentThreadSnapshot, status_code=status.HTTP_201_CREATED, responses=_ERROR_RESPONSES)
@@ -527,35 +578,55 @@ async def submit_agent_input(
             raise _unavailable() from None
         if existing is not None:
             return AgentCommandAcceptedResponse(thread_id=thread_id, status=_status(existing.status))
-    try:
-        resume_payload = await service.resume_payload_for_text(
-            graph=cast(
-                PersistedAgentGraph,
-                runtime.graph.for_kind(
-                    AgentGraphKind.DIET_PLANNING
-                    if planning_thread
-                    else AgentGraphKind.MEAL_ANALYSIS
-                ),
-            ),
-            thread_id=thread_id,
-            text=payload.text,
-            graph_kind=AgentGraphKind.DIET_PLANNING if planning_thread else AgentGraphKind.MEAL_ANALYSIS,
-        )
-    except InvalidWeightInput as error:
-        return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "INVALID_WEIGHT", str(error))
-    try:
-        return await _submit_agent_input_after_admission(
-            thread_id=thread_id, payload=payload, request=request,
-            principal=principal, service=service,
-            runtime=runtime, latest=latest, planning_thread=planning_thread, resume_payload=resume_payload,
-            planning_key=planning_key,
-        )
-    except AgentCommandConflict:
-        return _error(status.HTTP_409_CONFLICT, "COMMAND_KEY_CONFLICT", "该请求标识已用于不同调整，请刷新计划后重新提交。")
-    except PlanArchiveConflict as error:
-        return _error(status.HTTP_409_CONFLICT, "PLAN_ARCHIVE_CONFLICT", str(error))
-    except AgentRuntimeAdmissionDenied:
-        return _runtime_admission_rejected()
+    tracing = getattr(runtime, "tracing", DisabledTracingRuntime())
+    graph_kind = AgentGraphKind.DIET_PLANNING if planning_thread else AgentGraphKind.MEAL_ANALYSIS
+    operation = (
+        "diet_planning.adjust" if latest is not None and latest.status == "completed" else "diet_planning.resume"
+    ) if planning_thread else (
+        "meal_analysis.correct" if latest is not None and latest.status == "completed"
+        else "meal_analysis.resume" if latest is not None and latest.status == "waiting_input"
+        else "meal_analysis.text"
+    )
+    with trace_operation(tracing, "agent.run", {
+        "node.name": graph_kind.value,
+        "operation.name": operation,
+        "thread.fingerprint": tracing.scoped_hmac(str(latest.id if latest is not None else thread_id)),
+    }) as operation_trace:
+        operation_trace.update(input={"operation": operation, "kind": "resume"}, output={"status": "not_executed"})
+        try:
+            with tracing.span("agent.input.prepare", {}):
+                resume_payload = await service.resume_payload_for_text(
+                    graph=cast(
+                        PersistedAgentGraph,
+                        runtime.graph.for_kind(
+                            AgentGraphKind.DIET_PLANNING
+                            if planning_thread
+                            else AgentGraphKind.MEAL_ANALYSIS
+                        ),
+                    ),
+                    thread_id=thread_id,
+                    text=payload.text,
+                    graph_kind=AgentGraphKind.DIET_PLANNING if planning_thread else AgentGraphKind.MEAL_ANALYSIS,
+                )
+        except InvalidWeightInput as error:
+            operation_trace.update(output={"status": "invalid_input"})
+            return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "INVALID_WEIGHT", str(error))
+        try:
+            return await _submit_agent_input_after_admission(
+                thread_id=thread_id, payload=payload, request=request,
+                principal=principal, service=service,
+                runtime=runtime, latest=latest, planning_thread=planning_thread, resume_payload=resume_payload,
+                planning_key=planning_key, operation_trace=operation_trace,
+            )
+        except AgentCommandConflict:
+            operation_trace.update(output={"status": "command_conflict"})
+            return _error(status.HTTP_409_CONFLICT, "COMMAND_KEY_CONFLICT", "该请求标识已用于不同调整，请刷新计划后重新提交。")
+        except PlanArchiveConflict as error:
+            operation_trace.update(output={"status": "archive_conflict"})
+            return _error(status.HTTP_409_CONFLICT, "PLAN_ARCHIVE_CONFLICT", str(error))
+        except AgentRuntimeAdmissionDenied:
+            operation_trace.update(output={"status": "admission_rejected"})
+            return _runtime_admission_rejected()
 
 
 async def _submit_agent_input_after_admission(
@@ -570,6 +641,7 @@ async def _submit_agent_input_after_admission(
     planning_thread: bool,
     resume_payload: dict[str, object] | None,
     planning_key: str,
+    operation_trace: TraceOperation | None = None,
 ) -> AgentCommandAcceptedResponse | JSONResponse:
     """Keep admission failures at the HTTP boundary while AgentService owns creation."""
 
@@ -586,7 +658,7 @@ async def _submit_agent_input_after_admission(
         ))
         if run.status == "accepted":
             await _start_execution(
-                request=request, service=service, runtime=runtime,
+                request=request, service=service, runtime=runtime, operation_trace=operation_trace,
                 run_id=run.id,
                 user_id=principal,
                 resume_payload=resume_payload,
@@ -598,7 +670,7 @@ async def _submit_agent_input_after_admission(
             return AgentCommandAcceptedResponse(thread_id=thread_id, status=AgentThreadStatus.WAITING)
         run = latest
         await _start_execution(
-            request=request, service=service, runtime=runtime,
+            request=request, service=service, runtime=runtime, operation_trace=operation_trace,
             run_id=run.id,
             user_id=principal,
             resume_payload=resume_payload,
@@ -618,7 +690,7 @@ async def _submit_agent_input_after_admission(
             canonical_command=_command_hash(payload.text),
         ))
         await _start_execution(
-            request=request, service=service, runtime=runtime,
+            request=request, service=service, runtime=runtime, operation_trace=operation_trace,
             run_id=run.id,
             user_id=principal,
             resume_payload=resume_payload,
@@ -631,7 +703,7 @@ async def _submit_agent_input_after_admission(
         canonical_command=_command_hash(payload.text),
     ))
     await _start_execution(
-        request=request, service=service, runtime=runtime,
+        request=request, service=service, runtime=runtime, operation_trace=operation_trace,
         run_id=run.id, user_id=principal, text=payload.text,
     )
     return AgentCommandAcceptedResponse(thread_id=thread_id, status=_status(run.status))

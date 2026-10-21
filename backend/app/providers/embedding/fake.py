@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.core.tracing import current_tracing, traced
+
 from collections import deque
 from dataclasses import dataclass
 from decimal import Decimal
@@ -26,6 +28,8 @@ class FakeEmbeddingProvider:
     """Replay prepared outcomes without network access or sensitive call retention."""
 
     def __init__(self) -> None:
+        self._tracing = current_tracing()
+        self._model = "fake-embedding-v1"
         self._outcomes: deque[EmbeddingOutcome] = deque()
         self.calls: list[FakeEmbeddingProviderCall] = []
 
@@ -51,6 +55,7 @@ class FakeEmbeddingProvider:
             else:
                 raise ValueError("unsupported test embedding outcome")
 
+    @traced("agent.embedding", model_call=True)
     async def embed(self, request: EmbeddingRequest) -> EmbeddingResult:
         input_count = len(request.names)
         text_type = request.text_type

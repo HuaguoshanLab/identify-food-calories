@@ -7,6 +7,8 @@ checkpointer after AgentService has already proved thread ownership.
 
 from __future__ import annotations
 
+from app.core.tracing import traced
+
 import asyncio
 import hashlib
 import logging
@@ -223,6 +225,7 @@ class MealAnalysisGraph:
                                     {"resolve": "catalog_and_nutrition", "stop": END})
         return cast(StateGraph[_MealGraphState], graph)
 
+    @traced("graph.meal.prepare_input")
     async def _meal_prepare_node(self, flow: _MealGraphState) -> _MealGraphState:
         state = self._capture_fresh_text_preferences(_meal_state(flow))
         resume = flow.get("resume")
@@ -236,6 +239,7 @@ class MealAnalysisGraph:
             state = _begin_transition(state)
         return {"state": state, "resume": resume, "started_ms": self._monotonic_ms()}
 
+    @traced("graph.meal.personal_context")
     async def _meal_context_node(self, flow: _MealGraphState) -> _MealGraphState:
         state = _meal_state(flow)
         if state.messages and not state.context_hints:
@@ -266,12 +270,14 @@ class MealAnalysisGraph:
             AgentNextAction.STOP: "stop",
         }[state.next_action]
 
+    @traced("graph.meal.vision_recognition")
     async def _meal_vision_node(self, flow: _MealGraphState) -> _MealGraphState:
         return {**flow, "state": await self._observe_image(_meal_state(flow))}
 
     def _meal_after_perception(self, flow: _MealGraphState) -> str:
         return "resolve" if _meal_state(flow).status is AgentRuntimeStatus.ACCEPTED else "stop"
 
+    @traced("graph.meal.text_parsing")
     async def _meal_parse_node(self, flow: _MealGraphState) -> _MealGraphState:
         state = _meal_state(flow)
         if state.next_action is not AgentNextAction.PARSE or len(state.messages) != 1:
@@ -299,9 +305,11 @@ class MealAnalysisGraph:
         return {**flow, "state": current.model_copy(update={"items": items, "messages": (),
                                                               "missing_fields": missing})}
 
+    @traced("graph.meal.catalog_and_nutrition")
     async def _meal_resolve_node(self, flow: _MealGraphState) -> _MealGraphState:
         return {**flow, "state": await self._resolve(_meal_state(flow))}
 
+    @traced("graph.meal.deterministic_validation")
     async def _meal_validation_node(self, flow: _MealGraphState) -> _MealGraphState:
         state = _meal_state(flow)
         if state.next_action is AgentNextAction.REPORT:
@@ -323,6 +331,7 @@ class MealAnalysisGraph:
                 })
         return {**flow, "state": state}
 
+    @traced("graph.meal.prepare_clarification")
     async def _meal_finish_node(self, flow: _MealGraphState) -> _MealGraphState:
         state = self._finish_transition(_meal_state(flow), flow.get("started_ms", self._monotonic_ms()))
         return {**flow, "state": state}
@@ -335,6 +344,7 @@ class MealAnalysisGraph:
             return "report"
         return "stop"
 
+    @traced("graph.meal.clarification")
     async def _meal_interrupt_node(self, flow: _MealGraphState) -> _MealGraphState:
         state = _meal_state(flow)
         supplied = flow.get("resume")
@@ -356,6 +366,7 @@ class MealAnalysisGraph:
             return "resolve"
         return "stop"
 
+    @traced("graph.meal.report")
     async def _meal_report_node(self, flow: _MealGraphState) -> _MealGraphState:
         state = _meal_state(flow)
         resume = flow.get("resume")
@@ -1119,9 +1130,11 @@ class DietPlanningGraph:
         graph.add_edge("complete", END)
         return cast(StateGraph[_PlanningGraphState], graph)
 
+    @traced("graph.plan.complete")
     async def _planning_passthrough(self, flow: _PlanningGraphState) -> _PlanningGraphState:
         return flow
 
+    @traced("graph.plan.read_profile")
     async def _planning_read_profile(self, flow: _PlanningGraphState) -> _PlanningGraphState:
         state = _planning_state(flow)
         if state.status in {AgentRuntimeStatus.FAILED, AgentRuntimeStatus.LIMIT_REACHED}:
@@ -1134,6 +1147,7 @@ class DietPlanningGraph:
             })
         return {"state": state}
 
+    @traced("graph.plan.prepare_clarification")
     async def _planning_prepare_clarification(self, flow: _PlanningGraphState) -> _PlanningGraphState:
         state = _planning_state(flow)
         if state.status is AgentRuntimeStatus.WAITING_INPUT:
@@ -1152,6 +1166,7 @@ class DietPlanningGraph:
             return "wait"
         return "targets"
 
+    @traced("graph.plan.calculate_targets")
     async def _planning_calculate_targets(self, flow: _PlanningGraphState) -> _PlanningGraphState:
         state = _planning_state(flow)
         if state.budget.tool_calls >= 12 or state.replan_count >= 3:
@@ -1172,12 +1187,14 @@ class DietPlanningGraph:
             return "stop"
         return "save" if state.save_profile and not state.profile_save_completed else "compose"
 
+    @traced("graph.plan.save_profile")
     async def _planning_save_profile(self, flow: _PlanningGraphState) -> _PlanningGraphState:
         state = _planning_state(flow)
         if state.budget.tool_calls >= 12:
             return {"state": self._budget_limit(state)}
         return {"state": await asyncio.to_thread(self._call_profile_upsert, state)}
 
+    @traced("graph.plan.compose_plan")
     async def _planning_compose(self, flow: _PlanningGraphState) -> _PlanningGraphState:
         state = _planning_state(flow)
         if state.target is None or state.budget.tool_calls >= 12 or state.replan_count >= 3:
@@ -1196,6 +1213,7 @@ class DietPlanningGraph:
     def _planning_after_compose(self, flow: _PlanningGraphState) -> str:
         return "stop" if _planning_state(flow).status in {AgentRuntimeStatus.FAILED, AgentRuntimeStatus.LIMIT_REACHED} else "validate"
 
+    @traced("graph.plan.validate_plan")
     async def _planning_validate(self, flow: _PlanningGraphState) -> _PlanningGraphState:
         state = _planning_state(flow)
         assert state.target is not None
@@ -1216,6 +1234,7 @@ class DietPlanningGraph:
     def _planning_after_validate(self, flow: _PlanningGraphState) -> str:
         return "complete" if _planning_state(flow).status is AgentRuntimeStatus.COMPLETED else "stop"
 
+    @traced("graph.plan.adjust_plan")
     async def _planning_adjust(self, flow: _PlanningGraphState) -> _PlanningGraphState:
         return {"state": await self._apply_adjustment(_planning_state(flow), flow.get("resume") or {}),
                 "resume": None}
@@ -1230,6 +1249,7 @@ class DietPlanningGraph:
             return "stop"
         return "validate"
 
+    @traced("graph.plan.clarification")
     async def _planning_interrupt(self, flow: _PlanningGraphState) -> _PlanningGraphState:
         state = _planning_state(flow)
         supplied = flow.get("resume")

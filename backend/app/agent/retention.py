@@ -8,19 +8,23 @@ tenant's data, and a crashed process releases its connection-bound lease automat
 from __future__ import annotations
 
 import asyncio
+import logging
+import time
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.agent.repository import SqlAlchemyAgentRepository
 from app.agent.service import AgentService, RetentionPolicy, RetentionSweep
+from app.core.tracing import DisabledTracingRuntime, TracingRuntime, suppress_tracing
 from app.images.service import ImageSafetyService
 
 
 _RETENTION_ADVISORY_LOCK_KEY = 2_140_022_014
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,6 +55,7 @@ class RetentionWorker:
         memory_provider_work: Callable[[], tuple[int, int]] | None = None,
         memory_cleanup: Callable[[], tuple[int, int]] | None = None,
         now: Callable[[], datetime] | None = None,
+        tracing: TracingRuntime | None = None,
     ) -> None:
         if policy.poll_interval <= timedelta(0) or policy.poll_interval > timedelta(minutes=5):
             raise ValueError("retention poll interval must be within (0, 5 minutes]")
@@ -63,6 +68,7 @@ class RetentionWorker:
         self._memory_provider_work = memory_provider_work
         self._memory_cleanup = memory_cleanup
         self._now = now or (lambda: datetime.now(UTC))
+        self._tracing = tracing or DisabledTracingRuntime()
         self._task: asyncio.Task[None] | None = None
         self._stopping = False
         self._wake = asyncio.Event()
@@ -114,28 +120,65 @@ class RetentionWorker:
 
     async def _run(self) -> None:
         while not self._stopping:
-            delay = await self._sweep_and_next_delay()
+            # Clear before work so a wake received during the sweep is not lost.
             self._wake.clear()
+            delay = await self._sweep_and_next_delay()
             try:
                 await asyncio.wait_for(self._wake.wait(), timeout=max(delay.total_seconds(), 0))
             except TimeoutError:
                 pass
 
     async def _sweep_and_next_delay(self) -> timedelta:
-        lease_session = self._try_claim_postgres_lease()
-        if lease_session is None:
-            return self._policy.poll_interval
+        started = time.monotonic()
+        counters = asdict(RetentionRunStats())
+        failed = False
+        lease_session = None
+        delay = self._policy.poll_interval
         try:
-            sweep = self._select_sweep()
-            stats = await self._apply_sweep(sweep)
-            self._last_stats = stats
+            with suppress_tracing():
+                lease_session = self._try_claim_postgres_lease()
+                if lease_session is None:
+                    return delay
+                sweep = self._select_sweep()
+                await self._apply_sweep(sweep, counters)
+                failed = bool(counters["failed_memory_provisions"] or counters["failed_memory_deletions"])
+                delay = self._next_delay(self._select_sweep().next_eligible_at)
+        except Exception:
+            failed = True
+            # Raw database/provider exception text is intentionally never exported.
+            logger.error("", extra={"event": "retention_batch_failed"}, exc_info=True)
+        finally:
+            if lease_session is not None:
+                try:
+                    self._release_postgres_lease(lease_session)
+                except Exception:
+                    failed = True
+                    delay = self._policy.poll_interval
+                    logger.error("", extra={"event": "retention_lease_release_failed"}, exc_info=True)
+        self._last_stats = RetentionRunStats(**counters)
+        if any(counters.values()) or failed:
+            self._record_batch(counters, failed=failed, started=started)
+        if lease_session is not None:
             async with self._sweep_completed:
                 self._completed_sweeps += 1
                 self._sweep_completed.notify_all()
-            earliest = self._select_sweep().next_eligible_at
-            return self._next_delay(earliest)
-        finally:
-            self._release_postgres_lease(lease_session)
+        return delay
+
+    def _record_batch(self, counters: dict[str, int], *, failed: bool, started: float) -> None:
+        attributes: dict[str, object] = {
+            "operation.name": "maintenance.retention", "tracing.version": "retention-batch.v1",
+            "status.code": "failed" if failed else "completed",
+            "latency.ms": int((time.monotonic() - started) * 1000),
+            **{f"count.{key}": value for key, value in counters.items()},
+        }
+        try:
+            with self._tracing.span("retention.sweep", attributes) as span:
+                span.update(
+                    output={**counters, "status": attributes["status.code"], "elapsed_ms": attributes["latency.ms"]},
+                    attributes=attributes,
+                )
+        except Exception:
+            pass
 
     def _try_claim_postgres_lease(self) -> Session | None:
         session = self._session_factory()
@@ -148,6 +191,7 @@ class RetentionWorker:
                 return session
         except Exception:
             session.rollback()
+            session.close()
             raise
         session.close()
         return None
@@ -179,46 +223,42 @@ class RetentionWorker:
         finally:
             session.close()
 
-    async def _apply_sweep(self, sweep: RetentionSweep) -> RetentionRunStats:
-        deleted_threads = 0
-        checkpoint_namespaces = 0
-        deleted_events = 0
-        deleted_runs = 0
-        deleted_images = 0
-        deleted_memories = 0
-        failed_memory_deletions = 0
-        provisioned_memories = 0
-        failed_memory_provisions = 0
+    async def _apply_sweep(self, sweep: RetentionSweep, counters: dict[str, int]) -> None:
         deletion_threads = {thread_id for thread_id, _user_id in sweep.due_deletions}
 
         for thread_id, user_id in sweep.due_deletions:
             image_count, images_removed = self._delete_thread_images(
                 thread_id=thread_id, user_id=user_id
             )
-            deleted_images += image_count
+            counters["deleted_images"] += image_count
             if not images_removed:
                 # Do not cascade away the only durable retry record when private-file deletion
                 # failed. A later sweep will select the same delete_failed image again.
                 continue
             await self._delete_checkpoint_thread(thread_id)
-            checkpoint_namespaces += 1
+            counters["cleared_checkpoint_namespaces"] += 1
             session, service = self._service()
             try:
-                deleted_threads += int(
+                counters["deleted_threads"] += int(
                     service.finalize_thread_deletion(thread_id=thread_id, user_id=user_id)
                 )
             finally:
                 session.close()
 
-        for thread_id, user_id in sweep.inactive_threads:
+        for thread_id, user_id, revision in sweep.inactive_threads:
             if thread_id in deletion_threads:
                 continue
-            await self._delete_checkpoint_thread(thread_id)
-            checkpoint_namespaces += 1
             session, service = self._service()
             try:
-                deleted_events += service.purge_expired_thread_events(
-                    thread_id=thread_id, user_id=user_id
+                if not service.prepare_checkpoint_cleanup(
+                    thread_id=thread_id, user_id=user_id, revision=revision,
+                    cutoff=self._now() - timedelta(days=self._policy.checkpoint_event_days),
+                ):
+                    continue
+                await self._delete_checkpoint_thread(thread_id)
+                counters["cleared_checkpoint_namespaces"] += 1
+                counters["deleted_events"] += service.purge_expired_thread_events(
+                    thread_id=thread_id, user_id=user_id, revision=revision,
                 )
             finally:
                 session.close()
@@ -226,26 +266,19 @@ class RetentionWorker:
         for run_id, user_id in sweep.expired_runs:
             session, service = self._service()
             try:
-                deleted_runs += int(service.purge_expired_run(run_id=run_id, user_id=user_id))
+                counters["deleted_runs"] += int(service.purge_expired_run(run_id=run_id, user_id=user_id))
             finally:
                 session.close()
         for image_id, user_id in sweep.expired_images:
-            deleted_images += self._delete_image(image_id=image_id, user_id=user_id)
+            counters["deleted_images"] += self._delete_image(image_id=image_id, user_id=user_id)
         if self._memory_provider_work is not None:
-            provisioned_memories, failed_memory_provisions = self._memory_provider_work()
+            provisioned, failures = self._memory_provider_work()
+            counters["provisioned_memories"] += provisioned
+            counters["failed_memory_provisions"] += failures
         if self._memory_cleanup is not None:
-            deleted_memories, failed_memory_deletions = self._memory_cleanup()
-        return RetentionRunStats(
-            deleted_threads=deleted_threads,
-            cleared_checkpoint_namespaces=checkpoint_namespaces,
-            deleted_events=deleted_events,
-            deleted_runs=deleted_runs,
-            deleted_images=deleted_images,
-            deleted_memories=deleted_memories,
-            failed_memory_deletions=failed_memory_deletions,
-            provisioned_memories=provisioned_memories,
-            failed_memory_provisions=failed_memory_provisions,
-        )
+            deleted, failures = self._memory_cleanup()
+            counters["deleted_memories"] += deleted
+            counters["failed_memory_deletions"] += failures
 
     def _delete_thread_images(
         self, *, thread_id: uuid.UUID, user_id: uuid.UUID
@@ -291,6 +324,9 @@ class RetentionWorker:
 
     def _next_delay(self, earliest_eligible_at: datetime | None) -> timedelta:
         now = self._now()
+        # Remaining overdue candidates are retries, not permission to spin forever.
+        if earliest_eligible_at is not None and earliest_eligible_at <= now:
+            return self._policy.poll_interval
         maximum = now + self._policy.poll_interval
         target = min(maximum, earliest_eligible_at) if earliest_eligible_at is not None else maximum
         return max(target - now, timedelta(0))

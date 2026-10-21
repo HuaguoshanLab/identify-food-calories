@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.core.tracing import traced
+
 import uuid
 
 from app.memory.service import MemoryService
@@ -15,6 +17,7 @@ class PersonalContextService:
         self._memory_service = memory_service
         self._repository = repository
 
+    @traced("context.retrieve")
     def retrieve(self, *, user_id: uuid.UUID, query: str, catalog_version: str | None = None) -> list[RetrievedContextItem]:
         preferences = [
             RetrievedContextItem(source="preference", summary=f"已参考你的{_category_label(memory.category)}：{memory.canonical_text}")

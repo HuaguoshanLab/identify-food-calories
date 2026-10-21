@@ -9,6 +9,9 @@
 - 可依赖 Pydantic、LangGraph 类型、已批准的 Provider Port，以及下游领域 Service 的窄 Port。
 - `graph.py` 只能依赖 `tools.py` 的 adapter 和 State；禁止导入 SQLAlchemy、`models.py` 或 `repository.py`。
 - `service.py` 只依赖自己的 ledger Port 和 planning 的 completion-writer Port；Repository 只依赖 SQLAlchemy Model 并且只能 flush，不能 commit 或决定 HTTP/Graph 语义。
+- 保留清理的 Repository 仅对 records 的 `MealRecord`、planning 的 `PlanningCompletionProjection`、dashboard 的 `WeeklyReviewResult` 做外键存在性检查，保留仍被正式业务引用的运行记录；不读取餐食、资料或建议正文。
+
+检查点清理在 `agent_threads.checkpoint_cleared_revision` 持久化完成版本，候选选择与下次唤醒使用同一条件。删除前锁行并复核版本，Saver 成功后才在同一事务删除事件和写完成标记；新命令增加 revision 后会重新进入保留周期。失败按正常轮询间隔重试，禁止零等待循环。后台批次抑制细粒度追踪，只为有工作或失败的批次导出“后台维护 · 数据清理批次摘要”；空轮询不导出，指标只含数量、状态和完整批次耗时。
 
 ## 文件索引
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.core.tracing import current_tracing, traced
+
 from decimal import Decimal, InvalidOperation
 from time import monotonic
 from typing import Protocol
@@ -79,6 +81,7 @@ class DashScopeEmbeddingProvider:
             raise ValueError("DashScope cost caps are incompatible with the budget ledger") from error
         self._api_key = api_key
         self._model = model
+        self._tracing = current_tracing()
         self._timeout_seconds = timeout_seconds
         self._input_cny_per_m = input_cny_per_m
         self._single_call_cap_cny = single_call_cap_cny
@@ -116,6 +119,7 @@ class DashScopeEmbeddingProvider:
             budget_ledger=budget_ledger,
         )
 
+    @traced("agent.embedding", model_call=True)
     async def embed(self, request: EmbeddingRequest) -> EmbeddingResult:
         if self._budget_ledger is None:
             raise ProviderCallError(

@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import Select, delete, func, or_, select
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,9 @@ from app.agent.models import (
     AgentThread,
     AgentVisionInvocation,
 )
+from app.dashboard.models import WeeklyReviewResult
+from app.planning.models import PlanningCompletionProjection
+from app.records.models import MealRecord
 
 
 class SqlAlchemyAgentRepository:
@@ -281,6 +284,8 @@ class SqlAlchemyAgentRepository:
                 .where(
                     AgentThread.deleted_at.is_(None),
                     AgentThread.last_activity_at <= cutoff,
+                    or_(AgentThread.checkpoint_cleared_revision.is_(None),
+                        AgentThread.checkpoint_cleared_revision < AgentThread.revision),
                 )
                 .order_by(AgentThread.last_activity_at, AgentThread.id)
             )
@@ -302,19 +307,31 @@ class SqlAlchemyAgentRepository:
     def list_runs_updated_before(self, *, cutoff: datetime) -> list[AgentRun]:
         return list(
             self._session.scalars(
-                select(AgentRun)
-                .join(AgentThread, AgentThread.id == AgentRun.thread_id)
-                .where(
-                    AgentRun.updated_at <= cutoff,
-                    AgentRun.user_id == AgentThread.user_id,
-                )
+                self._prunable_runs().where(AgentRun.updated_at <= cutoff)
                 .order_by(AgentRun.updated_at, AgentRun.id)
             )
+        )
+
+    @staticmethod
+    def _prunable_runs() -> Select[tuple[AgentRun]]:
+        # These FK-only existence checks preserve durable business provenance,
+        # including soft-deleted records. No meal/profile/advice payload is read.
+        return select(AgentRun).join(AgentThread, AgentThread.id == AgentRun.thread_id).where(
+            AgentRun.user_id == AgentThread.user_id,
+            ~select(MealRecord.id).where(or_(
+                MealRecord.source_run_id == AgentRun.id, MealRecord.agent_run_id == AgentRun.id,
+            )).exists(),
+            ~select(PlanningCompletionProjection.id).where(
+                PlanningCompletionProjection.completed_run_id == AgentRun.id,
+            ).exists(),
+            ~select(WeeklyReviewResult.id).where(WeeklyReviewResult.agent_run_id == AgentRun.id).exists(),
         )
 
     def delete_run_for_user(self, *, run_id: uuid.UUID, user_id: uuid.UUID) -> bool:
         run = self.get_run_for_user(run_id=run_id, user_id=user_id, for_update=True)
         if run is None:
+            return False
+        if self._session.scalar(self._prunable_runs().where(AgentRun.id == run_id)) is None:
             return False
         self._session.delete(run)
         self._session.flush()
@@ -337,11 +354,16 @@ class SqlAlchemyAgentRepository:
 
     def earliest_thread_activity_at(self) -> datetime | None:
         return self._session.scalar(
-            select(func.min(AgentThread.last_activity_at)).where(AgentThread.deleted_at.is_(None))
+            select(func.min(AgentThread.last_activity_at)).where(
+                AgentThread.deleted_at.is_(None),
+                or_(AgentThread.checkpoint_cleared_revision.is_(None),
+                    AgentThread.checkpoint_cleared_revision < AgentThread.revision),
+            )
         )
 
     def earliest_run_updated_at(self) -> datetime | None:
-        return self._session.scalar(select(func.min(AgentRun.updated_at)))
+        candidates = self._prunable_runs().subquery()
+        return self._session.scalar(select(func.min(candidates.c.updated_at)))
 
     def earliest_image_expiry_at(self) -> datetime | None:
         return self._session.scalar(

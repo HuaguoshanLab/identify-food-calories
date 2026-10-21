@@ -29,6 +29,7 @@ from app.memory.repository import SqlAlchemyMemoryLedgerRepository
 from app.memory.service import MemoryService
 from app.agent.graph import AgentRuntime, AgentRuntimeFactory, DietPlanningGraph, MealAnalysisGraph, RoutedAgentGraph
 from app.agent.supervisor import PostgresLeaseSupervisor
+from app.agent.checkpoint_tracing import TracedCheckpointSaver
 from app.agent.service import RetentionPolicy
 from app.agent.tools import SessionNutritionToolAdapter
 from app.accounts.api import router as account_recovery_router
@@ -43,7 +44,7 @@ from app.providers.vision.ports import VisionModelProvider
 from app.images.repository import PrivateTemporaryImageRepository
 from app.images.service import ImageSafetyService
 from app.nutrition.index_worker import CatalogEmbeddingWorker
-from app.core.tracing import TracingRuntime, create_tracing_runtime
+from app.core.tracing import TracingRuntime, create_tracing_runtime, tracing_scope, TracingContextMiddleware
 
 
 class PersistedAgentRuntimeFactory:
@@ -68,9 +69,10 @@ class PersistedAgentRuntimeFactory:
         tracing_runtime = self._tracing_runtime
         database_url = runtime_database_url(self._settings)
         session_factory = create_session_factory(self._settings)
-        memory_provider = create_memory_provider(self._settings)
-        provider = create_reasoning_provider(self._settings, tracing=tracing_runtime)
-        embedding_provider = create_embedding_provider(self._settings)
+        with tracing_scope(tracing_runtime):
+            memory_provider = create_memory_provider(self._settings)
+            provider = create_reasoning_provider(self._settings, tracing=tracing_runtime)
+            embedding_provider = create_embedding_provider(self._settings)
         tools = SessionNutritionToolAdapter(
             planning_selection_policy=MealSelectionPolicy(
                 breakfast_weight=self._settings.planning_breakfast_weight,
@@ -104,8 +106,10 @@ class PersistedAgentRuntimeFactory:
             embedding_provider=embedding_provider,
             tracing=tracing_runtime,
         )
-        vision_provider = self._vision_provider or create_vision_provider(self._settings)
+        with tracing_scope(tracing_runtime):
+            vision_provider = self._vision_provider or create_vision_provider(self._settings)
         image_safety = ImageSafetyService(
+            tracing=tracing_runtime,
             repository=PrivateTemporaryImageRepository(self._settings.image_temporary_directory),
             max_bytes=self._settings.image_max_bytes,
             max_pixels=self._settings.image_max_pixels,
@@ -132,7 +136,7 @@ class PersistedAgentRuntimeFactory:
             serde=JsonPlusSerializer(pickle_fallback=False, allowed_msgpack_modules=None),
         )
         self._saver_context = context
-        checkpointer = await context.__aenter__()
+        checkpointer = TracedCheckpointSaver(await context.__aenter__(), tracing_runtime)
         # Both durable workflows share the lifespan-owned saver connection pool. Each graph is
         # compiled independently so LangGraph owns checkpoint creation and resume semantics.
         meal_graph = MealAnalysisGraph(
@@ -248,6 +252,7 @@ def create_app(
         expose_headers=["X-Request-ID"],
     )
     application.add_middleware(RequestLoggingMiddleware, cors_origins=active_settings.cors_origins)
+    application.add_middleware(TracingContextMiddleware)
     application.include_router(auth_router)
     application.include_router(users_router)
     application.include_router(admin_router)
