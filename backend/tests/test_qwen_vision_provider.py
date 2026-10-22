@@ -100,3 +100,42 @@ def test_qwen_rejects_permanent_http_errors_and_never_retries_unknown_transport_
         asyncio.run(_provider(httpx.MockTransport(lambda request: httpx.Response(400, request=request))).analyze_meal_image(_request()))
     assert rejected.value.kind is ProviderFailureKind.PERMANENT
     assert rejected.value.code == "PROVIDER_REQUEST_REJECTED"
+
+
+def test_qwen_caps_default_pixel_budget_to_qwen3_supported_limit() -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        pixels = json.loads(request.content)["messages"][0]["content"][0]["image_url"]["max_pixels"]
+        if pixels > 16_777_216:
+            return httpx.Response(400, request=request)
+        return _success(request)
+
+    result = asyncio.run(_provider(httpx.MockTransport(handler)).analyze_meal_image(
+        _request().model_copy(update={"pixel_budget": 20_000_000})
+    ))
+
+    assert result.items[0].food_name == "米饭"
+    assert len(requests) == 1
+    assert json.loads(requests[0].content)["messages"][0]["content"][0]["image_url"]["max_pixels"] == 16_777_216
+
+
+def test_qwen_classifies_unavailable_model_without_retry_or_vendor_message(caplog: pytest.LogCaptureFixture) -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(404, request=request, json={"error": {
+            "code": "model_not_found", "message": "private-vendor-message secret-key",
+        }})
+
+    with pytest.raises(ProviderCallError) as failure:
+        asyncio.run(_provider(httpx.MockTransport(handler)).analyze_meal_image(_request()))
+
+    assert failure.value.kind is ProviderFailureKind.PERMANENT
+    assert failure.value.code == "VISION_MODEL_UNAVAILABLE"
+    assert calls == 1
+    assert "private-vendor-message" not in str(failure.value) + caplog.text
+    assert "secret-key" not in str(failure.value) + caplog.text

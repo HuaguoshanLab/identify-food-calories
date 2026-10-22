@@ -66,6 +66,7 @@ def main(
                 build = service.create_catalog_vector_space_build(
                     actor_user_id=actor_user_id,
                     command=CatalogVectorSpaceBuildCommand(
+                        # Persisted vector identities are immutable across the file naming migration.
                         embedding_model="phase063-fake-embedding-v1",
                         embedding_dimension=1024,
                         adapter_version="phase063-eval",
@@ -118,7 +119,7 @@ def _parser() -> argparse.ArgumentParser:
     promote.add_argument("--actor-email", required=True, help="verified active admin email")
     promote.add_argument("--email", required=True, help="existing target account email")
     promote.add_argument("--reason", required=True, help="non-empty audit reason")
-    build = commands.add_parser("vector-build", help="freeze the fixed Phase 06.3 vector build through AdminService")
+    build = commands.add_parser("vector-build", help="freeze the fixed food search vector build through AdminService")
     build_actor = build.add_mutually_exclusive_group(required=True)
     build_actor.add_argument("--actor-user-id", type=uuid.UUID)
     build_actor.add_argument("--actor-email", help="resolve the local operator to a UUID before service RBAC")

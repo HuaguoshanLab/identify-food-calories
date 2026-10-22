@@ -30,6 +30,9 @@ MAX_COMPLETION_TOKENS = 800
 # older 3,136 value applies to earlier VL families and causes the current
 # Model Studio endpoint to reject otherwise valid image requests.
 MIN_PIXELS = 65_536
+# Qwen3-VL accepts at most 16,384 visual tokens of 32 x 32 pixels.
+# The upload safety limit is independent and must not be sent as a model limit.
+MAX_PIXELS = 16_777_216
 VISION_JSON_CONTRACT = (
     'Return JSON only, with exactly this top-level object: '
     '{"items":[{"item_id":"item-1","food_name":"string","preparation":"string or null",'
@@ -122,6 +125,8 @@ class QwenVisionModelProvider:
             if response.status_code in {429, 500, 502, 503, 504} and attempt == 0:
                 continue
             if response.status_code >= 400:
+                if response.status_code == 404 and _model_unavailable(response):
+                    raise ProviderCallError(kind=ProviderFailureKind.PERMANENT, code="VISION_MODEL_UNAVAILABLE")
                 raise ProviderCallError(
                     kind=ProviderFailureKind.TRANSIENT if response.status_code in {429, 500, 502, 503, 504} else ProviderFailureKind.PERMANENT,
                     code="PROVIDER_TRANSIENT_FAILURE" if response.status_code in {429, 500, 502, 503, 504} else "PROVIDER_REQUEST_REJECTED",
@@ -149,7 +154,7 @@ class QwenVisionModelProvider:
         return {
             "model": self._model,
             "messages": [{"role": "user", "content": [
-                {"type": "image_url", "image_url": {"url": data_url, "min_pixels": MIN_PIXELS, "max_pixels": request.pixel_budget}},
+                {"type": "image_url", "image_url": {"url": data_url, "min_pixels": MIN_PIXELS, "max_pixels": min(request.pixel_budget, MAX_PIXELS)}},
                 {"type": "text", "text": VISION_JSON_CONTRACT},
             ]}],
             "response_format": {"type": "json_object"},
@@ -157,6 +162,17 @@ class QwenVisionModelProvider:
             "stream": False,
             "max_tokens": MAX_COMPLETION_TOKENS,
         }
+
+
+def _model_unavailable(response: httpx.Response) -> bool:
+    """Classify a known vendor code; never propagate vendor messages or arbitrary codes."""
+
+    try:
+        document = response.json()
+    except ValueError:
+        return False
+    error = document.get("error") if isinstance(document, dict) else None
+    return isinstance(error, dict) and error.get("code") == "model_not_found"
 
 
 def _content(document: object) -> str:

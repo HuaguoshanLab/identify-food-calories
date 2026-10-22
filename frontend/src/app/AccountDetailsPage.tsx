@@ -6,8 +6,8 @@ const roleLabels: Record<string, string> = {
 }
 
 /**
- * Account data is intentionally read-only: `/users/me` is the identity authority and this phase
- * has no profile-editing contract. Adding local draft state here would falsely imply persistence.
+ * Account data is intentionally read-only: `/users/me` is the identity authority and provides
+ * no account-editing contract. Local draft state here would falsely imply persistence.
  */
 export function AccountDetailsPage() {
   const { user } = useAuth()

@@ -8,9 +8,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+import httpx
 
-from evals.phase_06_3.langfuse_publish import LangfusePublishError, publish_release
-from evals.phase_06_3.langfuse_retention import (
+from evals.food_search.langfuse_publish import LangfusePublishError, publish_release
+from evals.food_search.langfuse_retention import (
+    HttpLangfuseRetentionClient,
     RetentionFailure,
     TraceRecord,
     main as retention_main,
@@ -18,7 +20,7 @@ from evals.phase_06_3.langfuse_retention import (
 )
 
 
-RELEASE = Path(__file__).parents[2] / "evals" / "phase_06_3" / "release.json"
+RELEASE = Path(__file__).parents[2] / "evals" / "food_search" / "release.json"
 
 
 class _FakeObservation:
@@ -69,7 +71,13 @@ def _write_rehashed_release(path: Path, payload: dict[str, object]) -> None:
 
 def _make_contract_fail(payload: dict[str, object]) -> None:
     payload["decision"] = "FAIL"
-    payload["cases"][0]["assertions"]["action"] = False
+    case = payload["cases"][0]
+    # A FAIL must describe a real output mismatch, not a forged assertion bit.
+    case["action"] = "ASK"
+    for projection in case["graph_semantics"].values():
+        projection.update(action="ASK", selected_id=None,
+                          candidate_ids=["food:rice-v1"], relation_labels=["同类食物"])
+    case["assertions"].update(action=False, candidate_bound=False, channel=False)
     payload["metrics"]["action_pass_rate"] = round(
         sum(case["assertions"]["action"] for case in payload["cases"]) / len(payload["cases"]), 4
     )
@@ -83,7 +91,6 @@ def _all_values(value: object) -> list[str]:
     return [str(value)]
 
 
-@pytest.mark.usefixtures("historical_phase063_sources")
 def test_publish_mirrors_pass_and_fail_cases_with_only_safe_projection(tmp_path: Path) -> None:
     release = _release_copy(tmp_path)
     payload = json.loads(release.read_text(encoding="utf-8"))
@@ -94,9 +101,11 @@ def test_publish_mirrors_pass_and_fail_cases_with_only_safe_projection(tmp_path:
 
     result = publish_release(release, client_factory=lambda: client)
 
-    assert result.published_cases == 24
+    assert result.published_cases == 30
+    assert all(observation["name"] == "food_search.frozen_case" for observation, _ in client.observations)
+    assert all(score["name"].startswith("food_search.") for score in client.scores)
     assert client.flushed is True
-    assert len(client.observations) == 24
+    assert len(client.observations) == 30
     # The mirror emits one categorical score for every frozen assertion.  Keep
     # this coupled to the release contract rather than the superseded five-key
     # assertion set, so adding a fail-closed check cannot silently drop a score.
@@ -121,7 +130,6 @@ def test_publish_mirrors_pass_and_fail_cases_with_only_safe_projection(tmp_path:
         "base64", "prompt", "provider_response", "vector", "secret", "thought", "unknown",
     ],
 )
-@pytest.mark.usefixtures("historical_phase063_sources")
 def test_publish_rejects_sensitive_or_unknown_fields_before_client_creation(tmp_path: Path, field: str) -> None:
     release = _release_copy(tmp_path)
     payload = json.loads(release.read_text(encoding="utf-8"))
@@ -140,7 +148,6 @@ def test_publish_rejects_sensitive_or_unknown_fields_before_client_creation(tmp_
     assert called is False
 
 
-@pytest.mark.usefixtures("historical_phase063_sources")
 def test_publish_mirrors_hash_bound_fail_release_and_preserves_report_bytes(tmp_path: Path) -> None:
     release = _release_copy(tmp_path)
     payload = json.loads(release.read_text(encoding="utf-8"))
@@ -152,11 +159,10 @@ def test_publish_mirrors_hash_bound_fail_release_and_preserves_report_bytes(tmp_
     result = publish_release(release, client_factory=lambda: client)
 
     assert release.read_bytes() == original
-    assert result.published_cases == 24
+    assert result.published_cases == 30
     assert all(payload["metadata"]["release_decision"] == "FAIL" for payload, _ in client.observations)
 
 
-@pytest.mark.usefixtures("historical_phase063_sources")
 def test_publish_rejects_rehashed_pass_with_false_assertion_before_client_creation(tmp_path: Path) -> None:
     release = _release_copy(tmp_path)
     payload = json.loads(release.read_text(encoding="utf-8"))
@@ -235,6 +241,65 @@ def test_retention_keeps_29_days_and_purges_30_days_or_older_for_pass_and_fail()
         "status": "PASS",
     }
     assert {trace_id for batch in client.deleted for trace_id in batch} == {"30-pass", "30-fail", "31-fail"}
+
+
+@pytest.mark.parametrize("new_count,legacy_count", [(0, 2), (2, 0), (2, 2)])
+def test_http_retention_paginates_current_and_legacy_names_without_widening_scope(monkeypatch, new_count, legacy_count):
+    """Renaming the publisher must not orphan older traces or select online traces."""
+    now = datetime(2026, 10, 21, tzinfo=UTC)
+    rows = [{"id": f"{name}-{index}", "name": name,
+             "timestamp": (now - timedelta(days=31)).isoformat()}
+            for name, count in (("food_search.frozen_case", new_count), ("phase063.frozen_case", legacy_count))
+            for index in range(count)]
+    rows.append({"id": "online", "name": "user.request", "timestamp": (now - timedelta(days=60)).isoformat()})
+    requested_names = set()
+    deleted = set()
+
+    def handle(request):
+        if request.method == "DELETE":
+            deleted.update(json.loads(request.content)["traceIds"])
+            return httpx.Response(200, json={})
+        params = request.url.params
+        requested_names.add(params["name"])
+        assert params["name"] in {"food_search.frozen_case", "phase063.frozen_case"}
+        eligible = [row for row in rows if row["name"] == params["name"] and row["id"] not in deleted]
+        start = (int(params["page"]) - 1) * int(params["limit"])
+        return httpx.Response(200, json={"data": eligible[start:start + int(params["limit"])]})
+
+    original_client = httpx.Client
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: original_client(transport=httpx.MockTransport(handle), **kwargs))
+    client = HttpLangfuseRetentionClient(base_url="https://langfuse.example.test", public_key="test-public",
+                                       secret_key="test-secret", timeout_seconds=1)
+    try:
+        report = purge_detailed_experiments(client=client, now=lambda: now, page_size=1,
+            batch_size=2, max_pages=8, deadline_seconds=2, sleep=lambda _: None)
+    finally:
+        client.close()
+    assert requested_names == {"food_search.frozen_case", "phase063.frozen_case"}
+    assert report.verified_deleted == new_count + legacy_count
+    assert "online" not in deleted
+
+
+def test_http_retention_rejects_unrelated_trace_returned_by_remote_filter(monkeypatch):
+    now = datetime(2026, 10, 21, tzinfo=UTC)
+    deleted = []
+
+    def handle(request):
+        if request.method == "DELETE":
+            deleted.append(request)
+        return httpx.Response(200, json={"data": [{"id": "online", "name": "user.request",
+            "timestamp": (now - timedelta(days=60)).isoformat()}]})
+
+    original_client = httpx.Client
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: original_client(transport=httpx.MockTransport(handle), **kwargs))
+    client = HttpLangfuseRetentionClient(base_url="https://langfuse.example.test", public_key="test-public",
+                                       secret_key="test-secret", timeout_seconds=1)
+    try:
+        with pytest.raises(RetentionFailure, match="RETENTION_LIST_INVALID"):
+            purge_detailed_experiments(client=client, now=lambda: now, deadline_seconds=2)
+    finally:
+        client.close()
+    assert not deleted
 
 
 def test_retention_paginates_and_requeries_asynchronous_deletions_without_writing_files() -> None:

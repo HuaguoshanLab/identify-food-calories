@@ -1,0 +1,1811 @@
+{
+  "cases": [
+    {
+      "action": "PASS",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:rice-v1"
+      ],
+      "case_hash": "7096054aa30c0573f17a3beb8f58b9e819e8d637e0679d3db3b024ceb5bc3e98",
+      "case_id": "phase063-001",
+      "exact_sql": 1,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:rice-v1"
+        },
+        "meal": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:rice-v1"
+        },
+        "planning": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:rice-v1"
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "PASS",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:rice-v1"
+      ],
+      "case_hash": "2fcfc5a9b0a51bf8c93c5bb09525980bc32c021b4e4c1fb3227c9fe561733edf",
+      "case_id": "phase063-002",
+      "exact_sql": 1,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:rice-v1"
+        },
+        "meal": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:rice-v1"
+        },
+        "planning": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:rice-v1"
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "PASS",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:boiled-egg-v1"
+      ],
+      "case_hash": "bd3f51d062c4661363fe32db3cb643f29580d2574c8f440fc54916377743a83e",
+      "case_id": "phase063-003",
+      "exact_sql": 1,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:boiled-egg-v1"
+        },
+        "meal": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:boiled-egg-v1"
+        },
+        "planning": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:boiled-egg-v1"
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "PASS",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:apple-v1"
+      ],
+      "case_hash": "a2c97791b447f5b9db6c5f7288ec0efdeb876f19f0a4100977062b8f68bf4c3c",
+      "case_id": "phase063-004",
+      "exact_sql": 1,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:apple-v1"
+        },
+        "meal": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:apple-v1"
+        },
+        "planning": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:apple-v1"
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "PASS",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:tomato-egg-v1"
+      ],
+      "case_hash": "6ae6abbe96a05b3babc65814482c2d92928bc2b13f2aa651441e16bc91f2ec58",
+      "case_id": "phase063-005",
+      "exact_sql": 1,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:tomato-egg-v1"
+        },
+        "meal": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:tomato-egg-v1"
+        },
+        "planning": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:tomato-egg-v1"
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:rice-v1"
+      ],
+      "case_hash": "638ac4b31951f0f3103d71aa8a52b9462dfc64cd360839636f4a65ddfd739853",
+      "case_id": "phase063-006",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 0,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:tomato-egg-v1"
+      ],
+      "case_hash": "1c95a1b1526c00dfcb6b5c0f2798444ff7bf7d5567148c4b1d06cf3ed1928f5b",
+      "case_id": "phase063-007",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:tomato-egg-v1"
+          ],
+          "relation_labels": [
+            "名称相近"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:tomato-egg-v1"
+          ],
+          "relation_labels": [
+            "名称相近"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:tomato-egg-v1"
+          ],
+          "relation_labels": [
+            "名称相近"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:beef-jerky-v1"
+      ],
+      "case_hash": "b4afddbf9a4d700165d4f15ccb21d0df15a2082ef7819adf0dee0317eaba842f",
+      "case_id": "phase063-008",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:beef-jerky-v1"
+          ],
+          "relation_labels": [
+            "名称相近"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:beef-jerky-v1"
+          ],
+          "relation_labels": [
+            "名称相近"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:beef-jerky-v1"
+          ],
+          "relation_labels": [
+            "名称相近"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:grilled-fish-v1"
+      ],
+      "case_hash": "7b835951aebfa6267585715512772448f5ab2b5e796e870f1c9e2a4e205045ba",
+      "case_id": "phase063-009",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:grilled-fish-v1"
+          ],
+          "relation_labels": [
+            "地域/做法变体"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:grilled-fish-v1"
+          ],
+          "relation_labels": [
+            "地域/做法变体"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:grilled-fish-v1"
+          ],
+          "relation_labels": [
+            "地域/做法变体"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:potato-noodles-v1"
+      ],
+      "case_hash": "c80ca758d274de2db1fe7480491f2706308a0152279464f97e96e9b2dd4c9b0e",
+      "case_id": "phase063-010",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:potato-noodles-v1"
+          ],
+          "relation_labels": [
+            "地域/做法变体"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:potato-noodles-v1"
+          ],
+          "relation_labels": [
+            "地域/做法变体"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:potato-noodles-v1"
+          ],
+          "relation_labels": [
+            "地域/做法变体"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:pan-fried-bun-v1"
+      ],
+      "case_hash": "0c4715ff97323ed3fd962f39bb2a2f594e6ceaf7a3770adf7e2359d9e2b181f0",
+      "case_id": "phase063-011",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:pan-fried-bun-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:pan-fried-bun-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:pan-fried-bun-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:hot-dry-noodles-v1"
+      ],
+      "case_hash": "709c7888f7b599c6fb06ea7c96c7c63a3e63778c82df28697f08e3092049e9e2",
+      "case_id": "phase063-012",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:hot-dry-noodles-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:hot-dry-noodles-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:hot-dry-noodles-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:vegetable-fried-rice-v1"
+      ],
+      "case_hash": "db31ad63d0af604aaa2d1f7ec1699d0524d5b3045df3dad54365a1b0e9fd0839",
+      "case_id": "phase063-013",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:vegetable-fried-rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:vegetable-fried-rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:vegetable-fried-rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 0,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [],
+      "case_hash": "58af707356735d64d77570582015d43d3b68c26a27d25567989ee0939dc0e65e",
+      "case_id": "phase063-014",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": null
+        }
+      },
+      "text_sql": 0,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:rice-v1"
+      ],
+      "case_hash": "46076719774910e67d2f69ecde9279ff9992e83c676472cecdbf96a1f6e71914",
+      "case_id": "phase063-015",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 0,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [],
+      "case_hash": "d123198324c0b40095383927da05f48a5321298292eec72849d1f64fe1e3a610",
+      "case_id": "phase063-016",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": null
+        }
+      },
+      "text_sql": 0,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:rice-v1"
+      ],
+      "case_hash": "feed44abf575c770a888d2e8ca410d5aaccb981a93e8ade79d7f35c3c5c3328f",
+      "case_id": "phase063-017",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 0,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:rice-v1"
+      ],
+      "case_hash": "acbf623b3d5f43ba910a7b7a94158fb02f2c52f85aafea438b5977a884bf053b",
+      "case_id": "phase063-018",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 0,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:rice-v1"
+      ],
+      "case_hash": "91dff064fd5b3b433614aa7b3d40f79ce08e4ec90498cfde655e976e2dab52e2",
+      "case_id": "phase063-019",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 0,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:rice-v1"
+      ],
+      "case_hash": "8ed9e8eb7b28a88cb755f5761b256e00533de32838da01baaaf8ac85bc3a73f4",
+      "case_id": "phase063-020",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:rice-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 0,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:timeout-safe-v1"
+      ],
+      "case_hash": "ef5ca1850d103c2a04ffb74ac893b4477cb9c0c7370551b7ab5fca061a88a22a",
+      "case_id": "phase063-021",
+      "exact_sql": 1,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:timeout-safe-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:timeout-safe-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:timeout-safe-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [],
+      "case_hash": "d1309f90845443acf04a2db9f09063874ca84755ea18b01441ff0c98fa364c9f",
+      "case_id": "phase063-022",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": null
+        }
+      },
+      "text_sql": 0,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:index-fallback-v1"
+      ],
+      "case_hash": "1d09a0c345153b91d677f860f48367a3b0313f4f568c8e62506b024fc0c64c56",
+      "case_id": "phase063-023",
+      "exact_sql": 1,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:index-fallback-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:index-fallback-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:index-fallback-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:stable-order-v1"
+      ],
+      "case_hash": "8189684f15414c5e8f5cfdbb8fd3d4b5919d481ebecd7b390f0b04848bbf47f6",
+      "case_id": "phase063-024",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:stable-order-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:stable-order-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:stable-order-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 0,
+      "vector_sql": 1
+    },
+    {
+      "action": "PASS",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:rice-v1"
+      ],
+      "case_hash": "c408b29a8000de847800bae0c4657d512ab4b307152a13cc707ddc28794a83b6",
+      "case_id": "phase063-025",
+      "exact_sql": 1,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:rice-v1"
+        },
+        "meal": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:rice-v1"
+        },
+        "planning": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:rice-v1"
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "PASS",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:boiled-egg-v1"
+      ],
+      "case_hash": "f0aa1bf789814a8e9ab9b12f60b5f3df23e05447f975cf72ca89feda385ad661",
+      "case_id": "phase063-026",
+      "exact_sql": 1,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:boiled-egg-v1"
+        },
+        "meal": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:boiled-egg-v1"
+        },
+        "planning": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:boiled-egg-v1"
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "PASS",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:apple-v1"
+      ],
+      "case_hash": "a75167cbac352c599d4b589af2e545100398f1b7c9c94a369ed3966387a8e455",
+      "case_id": "phase063-027",
+      "exact_sql": 1,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:apple-v1"
+        },
+        "meal": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:apple-v1"
+        },
+        "planning": {
+          "action": "PASS",
+          "candidate_ids": [],
+          "relation_labels": [],
+          "selected_id": "food:apple-v1"
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:tomato-egg-v1"
+      ],
+      "case_hash": "33b0604f509f9261128619d038f0660ed10ace69d87d40a1fc541076f3a1c579",
+      "case_id": "phase063-028",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:tomato-egg-v1"
+          ],
+          "relation_labels": [
+            "名称相近"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:tomato-egg-v1"
+          ],
+          "relation_labels": [
+            "名称相近"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:tomato-egg-v1"
+          ],
+          "relation_labels": [
+            "名称相近"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:beef-jerky-v1"
+      ],
+      "case_hash": "504947caec64077f4bafee0a081b595a5083aad40d229f824a928eb7dc041917",
+      "case_id": "phase063-029",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:beef-jerky-v1"
+          ],
+          "relation_labels": [
+            "名称相近"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:beef-jerky-v1"
+          ],
+          "relation_labels": [
+            "名称相近"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:beef-jerky-v1"
+          ],
+          "relation_labels": [
+            "名称相近"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    },
+    {
+      "action": "ASK",
+      "assertions": {
+        "action": true,
+        "candidate_bound": true,
+        "channel": true,
+        "excluded": true,
+        "execution_mode": true,
+        "flow_semantics": true,
+        "meal_graph": true,
+        "planning_graph": true,
+        "relations": true,
+        "targets": true,
+        "versions": true
+      },
+      "candidate_ids": [
+        "food:pan-fried-bun-v1"
+      ],
+      "case_hash": "da6bd066eb2269fda10dc68148217c688c9feb57c0c34fb13bffbd4c56aa84b0",
+      "case_id": "phase063-030",
+      "exact_sql": 0,
+      "graph_calls": {
+        "meal_graph_entries": 1,
+        "meal_search_calls": 1,
+        "planning_compose_calls": 1,
+        "planning_graph_entries": 1,
+        "planning_target_calls": 1
+      },
+      "graph_semantics": {
+        "direct": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:pan-fried-bun-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "meal": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:pan-fried-bun-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        },
+        "planning": {
+          "action": "ASK",
+          "candidate_ids": [
+            "food:pan-fried-bun-v1"
+          ],
+          "relation_labels": [
+            "同类食物"
+          ],
+          "selected_id": null
+        }
+      },
+      "text_sql": 1,
+      "vector_sql": 1
+    }
+  ],
+  "decision": "PASS",
+  "evaluator_version": "phase063-evaluator.v3",
+  "evidence_hash": "f9dba74d1d5c40489ba5944d77bdad8b58b58ec8d83521cdbb7b2e26101fc998",
+  "input_hashes": {
+    "dataset_sha256": "9fef9874e1f84473e2a756ff3ebfcf9dfa97f8d3d6904d5090a7044e83640ab2",
+    "evaluator_sha256": "3145de58a03ea5a02314587ad894f49fef8618a5a24468f7a656b1ac2eba9abc",
+    "search_policy_sha256": "dca26399e483f6c6666fa148cc1b984c7c72e1a2ad8252e5f23af555a77cf76f"
+  },
+  "metrics": {
+    "action_pass_rate": 1.0,
+    "case_count": 30,
+    "exact_sql_cases": 10,
+    "flow_semantics_parity": 1.0,
+    "meal_graph_entries": 30,
+    "meal_tool_search_calls": 30,
+    "planning_graph_entries": 30,
+    "planning_tool_compose_calls": 30,
+    "planning_tool_target_calls": 30,
+    "relation_label_coverage": [
+      "同类食物",
+      "名称相近",
+      "地域/做法变体"
+    ],
+    "target_recall": 1.0,
+    "text_sql_cases": 19,
+    "vector_sql_cases": 30
+  },
+  "schema_version": "phase063-release.v3",
+  "snapshot": {
+    "fixture": "synthetic:catalog-06-3-v1",
+    "food_labels": [
+      "food:apple-v1",
+      "food:beef-jerky-v1",
+      "food:boiled-egg-v1",
+      "food:chicken-v1",
+      "food:egg-fried-rice-v1",
+      "food:firm-tofu-v1",
+      "food:grilled-fish-v1",
+      "food:hot-dry-noodles-v1",
+      "food:index-fallback-v1",
+      "food:ineligible-v1",
+      "food:missing-source-v1",
+      "food:old-version-v0",
+      "food:pan-fried-bun-v1",
+      "food:potato-noodles-v1",
+      "food:revoked-v1",
+      "food:rice-v1",
+      "food:silken-tofu-v1",
+      "food:stable-order-v1",
+      "food:tea-egg-v1",
+      "food:timeout-safe-v1",
+      "food:tomato-egg-v1",
+      "food:vegetable-fried-rice-v1"
+    ]
+  }
+}

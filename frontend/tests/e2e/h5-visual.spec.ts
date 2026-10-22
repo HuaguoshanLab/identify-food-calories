@@ -125,7 +125,7 @@ test.describe('H5 visual and interaction contract', () => {
     await secondDevice.context.close()
   })
 
-  test('phase 2 visual candidate captures the real completed analysis without changing official baseline', async ({ page, request }) => {
+  test('meal analysis visual candidate captures the real completed analysis without changing official baseline', async ({ page, request }) => {
     const candidateAccount: E2eAccount = {
       email: 'h5-agent-candidate@example.test',
       password: 'h5-agent-candidate-password',
@@ -138,10 +138,10 @@ test.describe('H5 visual and interaction contract', () => {
     await page.getByRole('button', { name: '开始分析' }).click()
     await expect(page.getByRole('heading', { name: '营养分析报告' })).toBeVisible()
     await expect(page.getByText('100g · 130.0 kcal')).toBeVisible()
-    await expect(page).toHaveScreenshot('analyze-phase2-candidate-430.png', screenshotOptions)
+    await expect(page).toHaveScreenshot('analyze-meal-candidate-430.png', screenshotOptions)
   })
 
-  test('phase 3 visual candidate captures the real estimated image-analysis report without changing official baseline', async ({ page, request }) => {
+  test('image analysis visual candidate captures the real estimated image-analysis report without changing official baseline', async ({ page, request }) => {
     const candidateAccount: E2eAccount = {
       email: 'h5-image-candidate@example.test',
       password: 'h5-image-candidate-password',
@@ -159,7 +159,7 @@ test.describe('H5 visual and interaction contract', () => {
     const estimatedWeight = page.getByText('估算重量', { exact: true })
     await expect(estimatedWeight).toBeVisible()
     await estimatedWeight.scrollIntoViewIfNeeded()
-    await expect(page).toHaveScreenshot('analyze-phase3-image-candidate-430.png', screenshotOptions)
+    await expect(page).toHaveScreenshot('analyze-image-candidate-430.png', screenshotOptions)
   })
 })
 

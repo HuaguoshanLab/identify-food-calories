@@ -60,11 +60,13 @@ NO_PROXY=localhost,127.0.0.1,::1 no_proxy=localhost,127.0.0.1,::1 \
 
 ## 发布评测状态
 
-[当前机器证据](../../backend/evals/phase2-code-eval-20260928.json) 实际运行 24 个冻结案例，Critical/High 流程检查均为 100%，并通过 `verify-code-eval` 的实现/数据哈希校验。该数字只属于 Fake Provider 冻结流程，不代表真实模型效果。
+2026-10-21 清理说明：本节记录当时的运行结果。对应旧产物已在新版评测替换后删除；当前数据和证据入口见[评测说明](../../backend/evals/README.md)。
 
-[离线 Judge 预检](../../backend/evals/promptfoo-preflight-20260928.json) 为 `preflight_passed`，`calls_attempted=0`、`release_eligible=false`。预算上限 0.20 元，配置下最高估算 0.19531008 元。`calls_authorized=36` 是 runner 现有的固定调用上限字段，不代表已取得本轮人工授权。模型与价格取当前本地配置快照，未通过真实请求验证。
+当时的机器证据 `phase2-code-eval-20260928.json` 实际运行 24 个冻结案例，Critical/High 流程检查均为 100%，并通过 `verify-code-eval` 的实现/数据哈希校验。该数字只属于 Fake Provider 冻结流程，不代表真实模型效果。
 
-保留的历史发布报告为 FAIL；历史 Judge 恒定分数使 Spearman 无法定义。没有改写历史评分、阈值或报告。新的[双角色复审表](../../backend/evals/expert-signoff-phase2-20260928.template.md) 全部待审核，与当前机器证据绑定。需要真实营养师与食物成分数据管理员独立逐例复审，再按当次授权运行 Judge 并重新计算正式发布门禁。旧签署不能直接搬到新哈希上。
+当时的离线 Judge 预检 `promptfoo-preflight-20260928.json` 为 `preflight_passed`，`calls_attempted=0`、`release_eligible=false`。预算上限 0.20 元，配置下最高估算 0.19531008 元。`calls_authorized=36` 是 runner 现有的固定调用上限字段，不代表已取得本轮人工授权。模型与价格取当前本地配置快照，未通过真实请求验证。
+
+保留的历史发布报告为 FAIL；历史 Judge 恒定分数使 Spearman 无法定义。没有改写历史评分、阈值或报告。当时新建的双角色复审表 `expert-signoff-phase2-20260928.template.md` 全部待审核，与当前机器证据绑定。需要真实营养师与食物成分数据管理员独立逐例复审，再按当次授权运行 Judge 并重新计算正式发布门禁。旧签署不能直接搬到新哈希上。
 
 ## 回滚与未验收项
 

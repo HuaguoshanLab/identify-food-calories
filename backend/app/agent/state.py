@@ -230,7 +230,7 @@ class MealAgentState(BaseModel):
     image_refs: tuple[()] = ()
 
     @model_validator(mode="after")
-    def requires_unique_items_and_forbids_phase_two_images(self) -> MealAgentState:
+    def validate_meal_state_invariants(self) -> MealAgentState:
         item_ids = [item.item_id for item in self.items]
         if len(item_ids) != len(set(item_ids)):
             raise ValueError("state item ids must be unique")

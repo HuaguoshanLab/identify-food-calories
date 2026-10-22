@@ -1,4 +1,4 @@
-"""Run the authorized 36-call Phase 2 Judge release with fail-closed accounting."""
+"""Run the authorized 36-call meal Judge release with fail-closed accounting."""
 
 from __future__ import annotations
 
@@ -71,19 +71,19 @@ def main() -> int:
         "--config", type=Path, default=Path("evals/promptfooconfig.yaml")
     )
     parser.add_argument(
-        "--dataset", type=Path, default=Path("evals/phase02-cases.jsonl")
+        "--dataset", type=Path, default=Path("evals/meal-cases.jsonl")
     )
     parser.add_argument(
-        "--code-eval", type=Path, default=Path("evals/phase2-code-eval.json")
+        "--code-eval", type=Path, default=Path("evals/meal-project-v2-result.json")
     )
     parser.add_argument(
-        "--template", type=Path, default=Path("evals/expert-signoff-phase2.template.md")
+        "--template", type=Path, default=Path("evals/expert-signoff-meal.template.md")
     )
     parser.add_argument(
-        "--output", type=Path, default=Path("evals/promptfoo-release-phase2.json")
+        "--output", type=Path, default=Path("evals/promptfoo-release-meal.json")
     )
     parser.add_argument(
-        "--signoff-output", type=Path, default=Path("evals/expert-signoff-phase2.json")
+        "--signoff-output", type=Path, default=Path("evals/expert-signoff-meal.json")
     )
     parser.add_argument("--preflight-only", action="store_true")
     args = parser.parse_args()
@@ -156,7 +156,7 @@ def main() -> int:
 
     calls: list[CallEvidence] = []
     spent_cny = Decimal("0")
-    with tempfile.TemporaryDirectory(prefix="phase2-promptfoo-release-") as directory:
+    with tempfile.TemporaryDirectory(prefix="meal-promptfoo-release-") as directory:
         temporary = Path(directory)
         for repeat_index in range(REPEAT):
             for case_index, case_id in enumerate(CASES):

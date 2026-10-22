@@ -115,7 +115,7 @@ LANGFUSE_ENVIRONMENT=development
 ```bash
 cd backend
 uv run --env-file ../.env.langfuse --extra dev \
-  python evals/phase_06_3/langfuse_publish.py --publish-langfuse
+  python evals/food_search/langfuse_publish.py --publish-langfuse
 ```
 
 然后启动后端并完成一次真实文字餐食分析，在 Langfuse Tracing 页面应看到“餐食分析 · 文字输入”，展开后可检查“模型理解 · 识别食物与份量”和“营养检索 · 匹配食物目录”。Trace Input 应包含 `operation` 与 `kind`，Output 应包含状态、模型/工具调用次数和耗时；图片、补充信息、修正和餐单操作应显示各自名称。开发环境允许显示经过边界清洗的餐食文字与模型 JSON；页面中不应出现邮箱、手机号、图片 Base64、密钥、Authorization 或思维链。

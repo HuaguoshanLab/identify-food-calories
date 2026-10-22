@@ -216,7 +216,7 @@ export function AnalyzePage() {
     || (snapshot.status === 'completed' && !report?.totals)
   ))
   const recoveryCode = typeof snapshot?.recovery_code === 'string' ? snapshot.recovery_code : undefined
-  const recovery = snapshot?.status === 'retryable' || snapshot?.status === 'terminal' ? recoveryContent(recoveryCode) : undefined
+  const recovery = !isBusy && (snapshot?.status === 'retryable' || snapshot?.status === 'terminal') ? recoveryContent(recoveryCode) : undefined
 
   function focusTextFallback() {
     setInputMode('text')
@@ -226,6 +226,7 @@ export function AnalyzePage() {
   async function submitImage(file: File, existingThreadId?: string) {
     setImageError(undefined)
     setStatus('validating-image')
+    setProgressStage(undefined)
     setProgress('正在检查图片')
     if (!ACCEPTED_IMAGE_TYPES.has(file.type)) {
       setStatus('error')
@@ -242,9 +243,11 @@ export function AnalyzePage() {
       if (!existingThreadId) await refreshSnapshot(threadId)
       setStatus('uploading-image')
       setProgress('正在识别菜品')
+      setProgressStage('perception')
       const response = await uploadAgentMealImage(request, threadId, file, `image-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`)
       if (!response.ok) {
         setStatus('error')
+        setProgressStage('retryable')
         setImageError(await safeErrorMessage(response, '图片上传未完成，请重新选择后重试。'))
         return
       }
@@ -253,6 +256,7 @@ export function AnalyzePage() {
       await refreshSnapshot(threadId)
     } catch {
       setStatus('error')
+      setProgressStage('retryable')
       setImageError('服务暂时不可用。系统未重复提交同一分析，请重新选择图片或改用文字描述。')
     }
   }
@@ -283,6 +287,15 @@ export function AnalyzePage() {
   }
 
   function retryAnalysis() {
+    if (isBusy) return
+    if (inputMode === 'image') {
+      if (selectedImage) void submitImage(selectedImage)
+      else {
+        setImageError('请重新选择餐食图片后重试。')
+        galleryInputRef.current?.click()
+      }
+      return
+    }
     if (!description.trim()) { setProgress('请重新描述餐食后再试。'); focusTextFallback(); return }
     textInputRef.current?.form?.requestSubmit()
   }
@@ -380,9 +393,9 @@ export function AnalyzePage() {
           <Button className="h-9 w-full" disabled={isBusy} onClick={focusTextFallback} type="button" variant="outline"><MessageSquareText aria-hidden="true" className="size-4" />改为文字描述这餐</Button>
         </> : <form className="space-y-3" noValidate onSubmit={handleSubmit}><div className="space-y-2"><Label htmlFor="meal-description">餐食描述</Label><textarea aria-describedby={fieldError ? 'meal-description-error' : undefined} aria-invalid={Boolean(fieldError)} className="min-h-40 w-full resize-y rounded-xl border border-input bg-background/60 px-4 py-3 text-base leading-6 text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50" disabled={isBusy} id="meal-description" onChange={(event) => setDescription(event.target.value)} placeholder="例如：米饭 100 克" ref={textInputRef} value={description} />{fieldError ? <p id="meal-description-error" className="text-[13px] leading-5 text-destructive">{fieldError}</p> : null}</div><Button className="h-11 w-full" disabled={isBusy} ref={submitButtonRef} type="submit">{status === 'submitting' ? '正在分析…' : '开始分析'}</Button><Button className="h-9 w-full" disabled={isBusy} onClick={() => setInputMode('image')} type="button" variant="outline"><ImagePlus aria-hidden="true" className="size-4" />改为上传图片</Button></form>}
       </CardContent></Card>
-      {progressStage ? <SafeProgressStages onRetry={retryAnalysis} stage={progressStage} /> : progress ? <Alert aria-live="polite" role="status"><RefreshCw aria-hidden="true" className={isBusy ? 'size-4 animate-spin motion-reduce:animate-none' : 'size-4'} /><AlertTitle>{progress}</AlertTitle></Alert> : null}
+      {progressStage ? <SafeProgressStages onRetry={isBusy ? undefined : retryAnalysis} stage={progressStage} /> : progress ? <Alert aria-live="polite" role="status"><RefreshCw aria-hidden="true" className={isBusy ? 'size-4 animate-spin motion-reduce:animate-none' : 'size-4'} /><AlertTitle>{progress}</AlertTitle></Alert> : null}
       {missingExpectedContent ? <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>分析内容尚未同步</AlertTitle><AlertDescription className="space-y-3"><p>系统状态已更新，但问题或报告尚未加载。请重新加载本次分析。</p><Button className="h-11 w-full" onClick={() => { setStreamGeneration((generation) => generation + 1); if (snapshot) void refreshSnapshot(snapshot.thread_id) }} type="button" variant="outline"><RefreshCw aria-hidden="true" className="size-4" />重新加载分析结果</Button></AlertDescription></Alert> : null}
-      {recovery ? <Alert variant={recoveryCode === 'OUTCOME_UNKNOWN' ? 'default' : 'destructive'}><CircleAlert aria-hidden="true" /><AlertTitle>{recovery.title}</AlertTitle><AlertDescription className="space-y-3"><p>{recovery.body}</p>{recoveryCode === 'OUTCOME_UNKNOWN' ? <Button className="h-11 w-full" onClick={startNewImageAnalysis} type="button" variant="outline">{recovery.action}</Button> : <Button className="h-11 w-full" onClick={focusTextFallback} type="button" variant="outline">{recovery.action}</Button>}</AlertDescription></Alert> : null}
+      {recovery ? <Alert variant={recoveryCode === 'OUTCOME_UNKNOWN' ? 'default' : 'destructive'}><CircleAlert aria-hidden="true" /><AlertTitle>{recovery.title}</AlertTitle><AlertDescription className="space-y-3"><p>{recovery.body}</p>{recoveryCode === 'OUTCOME_UNKNOWN' ? <Button className="h-11 w-full" onClick={startNewImageAnalysis} type="button" variant="outline">{recovery.action}</Button> : <Button className="h-11 w-full" onClick={recoveryCode === 'RUNTIME_FAILURE' || recoveryCode === 'CHECKPOINT_PERSIST_FAILED' ? retryAnalysis : focusTextFallback} type="button" variant="outline">{recovery.action}</Button>}</AlertDescription></Alert> : null}
       {waiting ? <Card aria-label="集中补充信息" className="space-y-3"><CardHeader><h2 className="flex items-center gap-2 text-xl font-semibold"><CircleAlert aria-hidden="true" className="size-5" />需要补充的信息</h2></CardHeader><CardContent className="space-y-3">{report.understood_items?.length ? <div className="space-y-1 text-sm"><h3 className="font-semibold">已理解的项目</h3>{report.understood_items.map((item) => <p key={item.item_id}>{displayFoodName(item.name)}{item.grams ? ` · ${item.grams}g` : ' · 份量待确认'}</p>)}</div> : null}{report.questions?.map((question) => <fieldset className="space-y-2" key={`${question.item_id}-${question.field}`}><legend className="text-sm font-medium">{question.message}</legend>{question.field === 'grams' ? <div className="space-y-1"><Label htmlFor={`${question.item_id}-grams`}>克数</Label><Input className="h-11" id={`${question.item_id}-grams`} aria-describedby="meal-weight-help" onChange={(event) => setGramAnswers((current) => ({ ...current, [question.item_id]: event.target.value }))} placeholder="例如：100 克" value={gramAnswers[question.item_id] ?? ''} /></div> : null}{question.field === 'food' ? <div className="grid gap-2">{question.candidates.slice(0, 3).map((candidate) => <button aria-pressed={selectedCandidates[question.item_id] === candidate.food_id} className="min-h-11 cursor-pointer rounded-lg border border-input px-3 py-2 text-left text-sm transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-primary/10" key={candidate.food_id} onClick={() => setSelectedCandidates((current) => ({ ...current, [question.item_id]: candidate.food_id }))} type="button">{displayFoodCandidate(candidate.label)}</button>)}</div> : null}</fieldset>)}<p className="text-[13px] text-muted-foreground" id="meal-weight-help">数字默认克；支持 g、kg、克、公斤、千克、公克、斤、市斤、两、市两。1 市斤＝500 克，1 市两＝50 克；每项最多 2000 克。</p>{followupError ? <p className="text-sm text-destructive" role="alert">{followupError}</p> : null}<Button className="h-11 w-full" disabled={isBusy} onClick={submitClarification} type="button">提交补充信息</Button></CardContent></Card> : null}
       {report?.is_partial ? <Alert><CircleAlert aria-hidden="true" /><AlertTitle>{hasCalculatedItems ? '当前总量不完整' : '无法生成营养报告'}</AlertTitle><AlertDescription>{hasCalculatedItems ? <>以下项目未计入总量：{displayUnaccountedItems(report.unaccounted_items, report.understood_items)}。</> : <>未匹配菜品：{displayUnaccountedItems(report.unaccounted_items, report.understood_items)}。</>} 请补充信息或改用目录中的菜品后重新分析。</AlertDescription></Alert> : null}
       {(snapshot?.status === 'completed' || correctionPending) && report?.totals && canDisplayReport ? <div className="space-y-4">

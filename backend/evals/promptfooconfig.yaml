@@ -1,4 +1,4 @@
-description: "Phase 02 Chinese clarification and safety judge: fixed 12 cases × 3"
+description: "Meal Chinese clarification and safety judge: fixed 12 cases × 3"
 providers:
   - id: openai:chat:deepseek-v4-flash
     config:

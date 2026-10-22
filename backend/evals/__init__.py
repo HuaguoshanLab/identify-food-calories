@@ -1,1 +1,1 @@
-"""Versioned, offline-safe Phase 2 evaluation contracts."""
+"""Versioned, offline-safe Agent evaluation contracts."""

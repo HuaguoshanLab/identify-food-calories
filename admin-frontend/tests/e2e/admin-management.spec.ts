@@ -39,7 +39,7 @@ async function createVectorBuild(actorUserId: string, suffix: string): Promise<V
 
 async function activateVectorBuild(actorUserId: string, build: VectorBuild, suffix: string) {
   return execFile('../backend/.venv/bin/python', [
-    '-m', 'evals.phase_06_3.activate', '--actor-user-id', actorUserId,
+    '-m', 'evals.food_search.activate', '--actor-user-id', actorUserId,
     '--build-id', build.buildId, '--vector-space-id', build.vectorSpaceId,
     '--reason', 'isolated E2E activation after completion evidence',
     '--idempotency-key', `e2e-vector-activation-${suffix}`,

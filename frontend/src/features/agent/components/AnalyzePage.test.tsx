@@ -1,5 +1,5 @@
 import { MemoryRouter } from 'react-router-dom'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -169,6 +169,95 @@ describe('AnalyzePage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('请选择 JPG、PNG 或 WebP 格式的餐食图片。')
     expect(request).not.toHaveBeenCalled()
+  })
+
+  it.each(['VISION_ANALYSIS_FAILED', 'RUNTIME_FAILURE', 'CHECKPOINT_PERSIST_FAILED'])('retries a failed image (%s) with the selected file and a new command, without switching to text', async (recoveryCode) => {
+    const user = userEvent.setup()
+    const threadIds = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222']
+    let created = 0
+    const uploaded = new Set<string>()
+    let releaseRetry: (() => void) | undefined
+    const request = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.endsWith('/events')) return new Response('')
+      if (path === '/agent/threads/image') {
+        const threadId = threadIds[created++]
+        if (created === 2) await new Promise<void>((resolve) => { releaseRetry = resolve })
+        return new Response(JSON.stringify({ thread_id: threadId, status: 'partial', revision: 0 }), { status: 201 })
+      }
+      const threadId = path.split('/')[3]
+      if (path.endsWith('/images')) {
+        uploaded.add(threadId)
+        return new Response(JSON.stringify({ thread_id: threadId, image_id: threadId, status: 'partial' }), { status: 202 })
+      }
+      void init
+      return new Response(JSON.stringify(!uploaded.has(threadId)
+        ? { thread_id: threadId, status: 'partial', revision: 0 }
+        : threadId === threadIds[0]
+          ? { thread_id: threadId, status: 'retryable', revision: 1, recovery_code: recoveryCode }
+          : { thread_id: threadId, status: 'completed', revision: 1, report: { items: [{ name: '米饭', grams: '100' }], totals: { energy_kcal: '130' } } }))
+    })
+    renderPage(request)
+    await user.upload(screen.getByLabelText('从相册选择上传'), new File(['meal'], 'meal.jpg', { type: 'image/jpeg' }))
+    await screen.findByRole('alert')
+    const retryRegion = recoveryCode === 'VISION_ANALYSIS_FAILED' ? screen.getByRole('region', { name: '分析进度' }) : screen.getByRole('alert')
+    await user.click(within(retryRegion).getByRole('button', { name: '重新尝试' }))
+
+    await waitFor(() => expect(created).toBe(2))
+    expect(screen.queryByLabelText('餐食描述')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '改为文字描述这餐' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: '重新尝试' })).not.toBeInTheDocument()
+    releaseRetry?.()
+
+    expect(await screen.findByText('估算总热量')).toBeInTheDocument()
+    const uploads = request.mock.calls.filter(([path]) => path.endsWith('/images'))
+    expect(uploads).toHaveLength(2)
+    expect(uploads[1][0]).toBe(`/agent/threads/${threadIds[1]}/images`)
+    const originalFile = (uploads[0][1]?.body as FormData).get('image') as File
+    const retriedFile = (uploads[1][1]?.body as FormData).get('image') as File
+    expect(retriedFile.name).toBe(originalFile.name)
+    expect(retriedFile.size).toBe(originalFile.size)
+    expect(retriedFile.type).toBe(originalFile.type)
+    expect(retriedFile).toBe(originalFile)
+    expect(new Headers(uploads[1][1]?.headers).get('Idempotency-Key')).not.toBe(new Headers(uploads[0][1]?.headers).get('Idempotency-Key'))
+    expect(request.mock.calls.some(([path]) => path === '/agent/threads')).toBe(false)
+  })
+
+  it('still retries a text analysis with the original description', async () => {
+    const user = userEvent.setup()
+    let submissions = 0
+    const request = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.endsWith('/events')) return new Response('')
+      if (init?.method === 'POST') submissions += 1
+      return new Response(JSON.stringify({
+        thread_id: '11111111-1111-4111-8111-111111111111', revision: submissions,
+        ...(submissions < 2 ? { status: 'retryable', recovery_code: 'ANALYSIS_NOT_COMPLETED' }
+          : { status: 'completed', report: { items: [{ name: '米饭', grams: '100' }], totals: { energy_kcal: '130' } } }),
+      }))
+    })
+    renderPage(request)
+    await useTextInput(user)
+    await user.type(screen.getByLabelText('餐食描述'), '米饭 100 克')
+    await user.click(screen.getByRole('button', { name: '开始分析' }))
+    await user.click(await screen.findByRole('button', { name: '重新尝试' }))
+
+    expect(await screen.findByText('估算总热量')).toBeInTheDocument()
+    const commands = request.mock.calls.filter(([path, init]) => path === '/agent/threads' && init?.method === 'POST')
+    expect(commands).toHaveLength(2)
+    expect(JSON.parse(String(commands[1][1]?.body))).toEqual({ input_text: '米饭 100 克' })
+  })
+
+  it('asks for a new image after reload when the original file is no longer available', async () => {
+    const user = userEvent.setup()
+    window.history.replaceState({}, '', '/app/analyze?thread=11111111-1111-4111-8111-111111111111')
+    const request = vi.fn(async (path: string) => path.endsWith('/events') ? new Response('') : new Response(JSON.stringify({
+      thread_id: '11111111-1111-4111-8111-111111111111', status: 'retryable', revision: 1, recovery_code: 'VISION_ANALYSIS_FAILED',
+    })))
+    renderPage(request)
+    await user.click(await screen.findByRole('button', { name: '重新尝试' }))
+
+    expect(await screen.findByText('请重新选择餐食图片后重试。')).toBeInTheDocument()
+    expect(screen.queryByLabelText('餐食描述')).not.toBeInTheDocument()
+    expect(request.mock.calls.some(([path]) => path === '/agent/threads/image' || path === '/agent/threads')).toBe(false)
   })
 
   it('does not leave an old running summary beside a terminal image failure', async () => {

@@ -1,4 +1,4 @@
-"""Fail-closed validation for the Phase 2 dependency approval gate."""
+"""Fail-closed validation for the dependency approval gate."""
 
 from __future__ import annotations
 
@@ -26,13 +26,13 @@ from validate_supply_chain import (
 
 TIMESTAMP = datetime(2026, 8, 29, 0, 0, tzinfo=UTC).isoformat().replace("+00:00", "Z")
 HASH = "a" * 64
-PHASE_063_APPROVED_PACKAGES = {
+FOOD_SEARCH_APPROVED_PACKAGES = {
     ("pgvector", "pypi", "0.5.0"),
     ("langfuse", "pypi", "4.14.0"),
 }
 
 
-def test_phase_063_packages_are_exact_and_in_their_intended_groups() -> None:
+def test_evaluation_packages_are_exact_and_in_their_intended_groups() -> None:
     """Lock retrieval runtime support apart from dev-only experiment tooling."""
 
     pyproject = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
@@ -42,7 +42,7 @@ def test_phase_063_packages_are_exact_and_in_their_intended_groups() -> None:
     assert "pgvector==0.5.0" in runtime_dependencies
     assert "langfuse==4.14.0" not in runtime_dependencies
     assert dev_dependencies == {"langfuse==4.14.0"}
-    assert PHASE_063_APPROVED_PACKAGES <= set(APPROVED_PACKAGES)
+    assert FOOD_SEARCH_APPROVED_PACKAGES <= set(APPROVED_PACKAGES)
 
 
 def test_default_cli_verifies_the_checked_in_evidence() -> None:

@@ -184,7 +184,7 @@ class FakeReasoningModelProvider:
 
 
 class RiceOnlyFakeReasoningModelProvider(FakeReasoningModelProvider):
-    """The Phase 2 integration fake recognises exactly the direct-grams rice sentinel.
+    """The meal analysis integration fake recognises the supported rice sentinels.
 
     Keeping this narrow prevents a test double from quietly becoming a second food parser or a
     source of nutrition facts.  Any other wording follows the normal scripted-failure path.

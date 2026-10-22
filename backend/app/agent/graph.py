@@ -1070,21 +1070,6 @@ def route_main_graph(intent: AgentIntent) -> GraphRoute:
     return GraphRoute.DIET_PLANNING
 
 
-def diet_planning_not_available(state: MealAgentState) -> MealAgentState:
-    """Phase 2 must not imply that the Phase 5 planner exists or produced advice."""
-
-    return state.model_copy(
-        update={
-            "next_action": AgentNextAction.STOP,
-            "status": AgentRuntimeStatus.FAILED,
-            "report": {
-                "code": "CAPABILITY_NOT_AVAILABLE",
-                "message": "饮食规划能力尚未交付。",
-            },
-        }
-    )
-
-
 class DietPlanningGraph:
     """Bounded planning subgraph that can only invoke the typed planning tool port."""
 

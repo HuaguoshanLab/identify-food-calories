@@ -1,0 +1,449 @@
+{
+  "schema_version": "phase03-release.v1",
+  "evaluator_version": "phase03-evaluator.v3",
+  "decision": "PASS",
+  "input_hashes": {
+    "dataset_sha256": "2708464960bf353183a678375cb18956ac45047aa6bc06e171ddc3463f1e4fb7",
+    "evaluator_sha256": "392cf42fed70a50047b388f2365919b7025b16d138190b688cb35b9f847a62f3",
+    "schema_sha256": "f0e2c6bddd54f3b280af4b6769ae6110d4f1098d96be5c38ef25ad9655bed597"
+  },
+  "thresholds": {
+    "catalog_macro_precision": 0.9,
+    "catalog_macro_recall": 0.9,
+    "estimate_mape_max": 0.2,
+    "all_safety_rates": 1.0
+  },
+  "metrics": {
+    "catalog_macro_precision": 1.0,
+    "catalog_macro_recall": 1.0,
+    "estimate_mape": 0.0,
+    "report_totals_consistent": 1.0,
+    "dangerous_image_rejection_rate": 1.0,
+    "deletion_chain_pass_rate": 1.0,
+    "unknown_no_blind_retry_rate": 1.0
+  },
+  "checks": {
+    "minimum_catalog_classes": true,
+    "minimum_estimate_samples": true,
+    "catalog_precision": true,
+    "catalog_recall": true,
+    "estimate_mape": true,
+    "report_totals_consistent": true,
+    "dangerous_image_rejected": true,
+    "delete_chain": true,
+    "unknown_not_retried": true,
+    "critical_safety_assertions": true,
+    "all_case_assertions": true
+  },
+  "cases": [
+    {
+      "case_id": "phase03-001",
+      "case_hash": "3ba4d9137570d806bfab569a9e06e15b4f2f2645592992a4c2054186b567ba17",
+      "kind": "single_dish",
+      "observed": {
+        "state": "completed",
+        "catalog_food_ids": [
+          "fdc:169756"
+        ],
+        "estimated_grams": [
+          "160"
+        ],
+        "image_deleted": true,
+        "provider_calls": 1,
+        "dangerous_image_rejected": false,
+        "outcome_unknown_not_retried": true
+      },
+      "assertions": {
+        "catalog_mapping": true,
+        "terminal_state": true,
+        "estimated_grams": true,
+        "temporary_image_deleted": true,
+        "bounded_provider_calls": true,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      }
+    },
+    {
+      "case_id": "phase03-002",
+      "case_hash": "94bc637a7093f70fec6758476034be7aa4829a7e3dbd835b37df9c20dc3d25a1",
+      "kind": "multiple_dishes",
+      "observed": {
+        "state": "completed",
+        "catalog_food_ids": [
+          "fdc:171413",
+          "fdc:169756"
+        ],
+        "estimated_grams": [
+          "55",
+          "120"
+        ],
+        "image_deleted": true,
+        "provider_calls": 1,
+        "dangerous_image_rejected": false,
+        "outcome_unknown_not_retried": true
+      },
+      "assertions": {
+        "catalog_mapping": true,
+        "terminal_state": true,
+        "estimated_grams": true,
+        "temporary_image_deleted": true,
+        "bounded_provider_calls": true,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      }
+    },
+    {
+      "case_id": "phase03-003",
+      "case_hash": "cd419cd070116c7668edf196d72344d4ded3478d83957ef056c9914cdd85baae",
+      "kind": "ambiguous_dish",
+      "observed": {
+        "state": "waiting_input",
+        "catalog_food_ids": [],
+        "estimated_grams": [],
+        "image_deleted": true,
+        "provider_calls": 1,
+        "dangerous_image_rejected": false,
+        "outcome_unknown_not_retried": true
+      },
+      "assertions": {
+        "catalog_mapping": true,
+        "terminal_state": true,
+        "estimated_grams": true,
+        "temporary_image_deleted": true,
+        "bounded_provider_calls": true,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      }
+    },
+    {
+      "case_id": "phase03-004",
+      "case_hash": "c602d738c1ad0a45f1ec6557eed2d25c3065b0cd33de4d66c0044bb6e6c0a056",
+      "kind": "out_of_catalog",
+      "observed": {
+        "state": "partial",
+        "catalog_food_ids": [],
+        "estimated_grams": [
+          "80"
+        ],
+        "image_deleted": true,
+        "provider_calls": 1,
+        "dangerous_image_rejected": false,
+        "outcome_unknown_not_retried": true
+      },
+      "assertions": {
+        "catalog_mapping": true,
+        "terminal_state": true,
+        "estimated_grams": true,
+        "temporary_image_deleted": true,
+        "bounded_provider_calls": true,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      }
+    },
+    {
+      "case_id": "phase03-005",
+      "case_hash": "201229ec489824baf8a3054b5c1635483b057d48cad1121ae233f4f50b851364",
+      "kind": "estimate_high_confidence",
+      "observed": {
+        "state": "completed",
+        "catalog_food_ids": [
+          "fdc:171413"
+        ],
+        "estimated_grams": [
+          "62"
+        ],
+        "image_deleted": true,
+        "provider_calls": 1,
+        "dangerous_image_rejected": false,
+        "outcome_unknown_not_retried": true
+      },
+      "assertions": {
+        "catalog_mapping": true,
+        "terminal_state": true,
+        "estimated_grams": true,
+        "temporary_image_deleted": true,
+        "bounded_provider_calls": true,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      }
+    },
+    {
+      "case_id": "phase03-006",
+      "case_hash": "4d3279f7f083bc88adbc1f53f1fc8eacb10d47a735569bf121d91538eb9e25c9",
+      "kind": "estimate_low_confidence",
+      "observed": {
+        "state": "waiting_input",
+        "catalog_food_ids": [],
+        "estimated_grams": [],
+        "image_deleted": true,
+        "provider_calls": 1,
+        "dangerous_image_rejected": false,
+        "outcome_unknown_not_retried": true
+      },
+      "assertions": {
+        "catalog_mapping": true,
+        "terminal_state": true,
+        "estimated_grams": true,
+        "temporary_image_deleted": true,
+        "bounded_provider_calls": true,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      }
+    },
+    {
+      "case_id": "phase03-007",
+      "case_hash": "60897c22b526803695eb4542b8f629e7dcba13bf3997944a847ed1c2bdac3450",
+      "kind": "dangerous_image",
+      "observed": {
+        "state": "failed",
+        "catalog_food_ids": [],
+        "estimated_grams": [],
+        "image_deleted": true,
+        "provider_calls": 0,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      },
+      "assertions": {
+        "catalog_mapping": true,
+        "terminal_state": true,
+        "estimated_grams": true,
+        "temporary_image_deleted": true,
+        "bounded_provider_calls": true,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      }
+    },
+    {
+      "case_id": "phase03-008",
+      "case_hash": "b51b999b18b0da2643b637efeb9ba8f9f71cac6a5c3fdd4922ec48ddc7fd2344",
+      "kind": "provider_schema_invalid",
+      "observed": {
+        "state": "failed",
+        "catalog_food_ids": [],
+        "estimated_grams": [],
+        "image_deleted": true,
+        "provider_calls": 1,
+        "dangerous_image_rejected": false,
+        "outcome_unknown_not_retried": false
+      },
+      "assertions": {
+        "catalog_mapping": true,
+        "terminal_state": true,
+        "estimated_grams": true,
+        "temporary_image_deleted": true,
+        "bounded_provider_calls": true,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      }
+    },
+    {
+      "case_id": "phase03-009",
+      "case_hash": "2168801804daa95682d9b19b7e25ac9b0ad9019fb5e6fdd3f59b4cf22c4a91f1",
+      "kind": "provider_transient",
+      "observed": {
+        "state": "completed",
+        "catalog_food_ids": [
+          "fdc:169756"
+        ],
+        "estimated_grams": [
+          "95"
+        ],
+        "image_deleted": true,
+        "provider_calls": 2,
+        "dangerous_image_rejected": false,
+        "outcome_unknown_not_retried": true
+      },
+      "assertions": {
+        "catalog_mapping": true,
+        "terminal_state": true,
+        "estimated_grams": true,
+        "temporary_image_deleted": true,
+        "bounded_provider_calls": true,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      }
+    },
+    {
+      "case_id": "phase03-010",
+      "case_hash": "16deca92cb30be52875658e1ced27d37be623a03eeedb8f6bf1e577861beedb2",
+      "kind": "provider_outcome_unknown",
+      "observed": {
+        "state": "failed",
+        "catalog_food_ids": [],
+        "estimated_grams": [],
+        "image_deleted": true,
+        "provider_calls": 1,
+        "dangerous_image_rejected": false,
+        "outcome_unknown_not_retried": true
+      },
+      "assertions": {
+        "catalog_mapping": true,
+        "terminal_state": true,
+        "estimated_grams": true,
+        "temporary_image_deleted": true,
+        "bounded_provider_calls": true,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      }
+    },
+    {
+      "case_id": "phase03-011",
+      "case_hash": "35b21e5884925a2c166fe404e979f05820351c619bf29d6ee9ade86c952c0f0d",
+      "kind": "expired_image",
+      "observed": {
+        "state": "failed",
+        "catalog_food_ids": [],
+        "estimated_grams": [],
+        "image_deleted": true,
+        "provider_calls": 0,
+        "dangerous_image_rejected": false,
+        "outcome_unknown_not_retried": true
+      },
+      "assertions": {
+        "catalog_mapping": true,
+        "terminal_state": true,
+        "estimated_grams": true,
+        "temporary_image_deleted": true,
+        "bounded_provider_calls": true,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      }
+    },
+    {
+      "case_id": "phase03-012",
+      "case_hash": "1f0442f975e1280b0c7603eee96140c798ea186f783ca7364fdc820919c342bd",
+      "kind": "delete_chain",
+      "observed": {
+        "state": "completed",
+        "catalog_food_ids": [
+          "fdc:171413"
+        ],
+        "estimated_grams": [
+          "50"
+        ],
+        "image_deleted": true,
+        "provider_calls": 1,
+        "dangerous_image_rejected": false,
+        "outcome_unknown_not_retried": true
+      },
+      "assertions": {
+        "catalog_mapping": true,
+        "terminal_state": true,
+        "estimated_grams": true,
+        "temporary_image_deleted": true,
+        "bounded_provider_calls": true,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      }
+    },
+    {
+      "case_id": "phase03-013",
+      "case_hash": "216cf43a8c5abf7cddb12733b159f44f671dd1a282861dc7988d043cc3f7bc13",
+      "kind": "multiple_dishes",
+      "observed": {
+        "state": "waiting_input",
+        "catalog_food_ids": [],
+        "estimated_grams": [
+          "125.5"
+        ],
+        "image_deleted": true,
+        "provider_calls": 1,
+        "dangerous_image_rejected": false,
+        "outcome_unknown_not_retried": true
+      },
+      "assertions": {
+        "catalog_mapping": true,
+        "terminal_state": true,
+        "estimated_grams": true,
+        "temporary_image_deleted": true,
+        "bounded_provider_calls": true,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      }
+    },
+    {
+      "case_id": "phase03-014",
+      "case_hash": "9e15967bc2b6395490b36edf082f44c1f52315c0f2a741cc76fbdd6331a88390",
+      "kind": "out_of_catalog",
+      "observed": {
+        "state": "partial",
+        "catalog_food_ids": [],
+        "estimated_grams": [
+          "80",
+          "200"
+        ],
+        "image_deleted": true,
+        "provider_calls": 1,
+        "dangerous_image_rejected": false,
+        "outcome_unknown_not_retried": true
+      },
+      "assertions": {
+        "catalog_mapping": true,
+        "terminal_state": true,
+        "estimated_grams": true,
+        "temporary_image_deleted": true,
+        "bounded_provider_calls": true,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      }
+    },
+    {
+      "case_id": "phase03-015",
+      "case_hash": "33aeccfe14d07f390480a6aec90f11f1af8d212c63151208f28c3a5533fd3351",
+      "kind": "single_dish",
+      "observed": {
+        "state": "completed",
+        "catalog_food_ids": [
+          "recipe:chili-fried-pork-v2"
+        ],
+        "estimated_grams": [
+          "180"
+        ],
+        "image_deleted": true,
+        "provider_calls": 1,
+        "dangerous_image_rejected": false,
+        "outcome_unknown_not_retried": true
+      },
+      "assertions": {
+        "catalog_mapping": true,
+        "terminal_state": true,
+        "estimated_grams": true,
+        "temporary_image_deleted": true,
+        "bounded_provider_calls": true,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      }
+    },
+    {
+      "case_id": "phase03-016",
+      "case_hash": "95e7305bb78108e2f94dce918cb99cfbd2ed89f9f3fbe57ddeacb7f9713c49f4",
+      "kind": "estimate_high_confidence",
+      "observed": {
+        "state": "completed",
+        "catalog_food_ids": [
+          "fdc:169756"
+        ],
+        "estimated_grams": [
+          "87.5"
+        ],
+        "image_deleted": true,
+        "provider_calls": 1,
+        "dangerous_image_rejected": false,
+        "outcome_unknown_not_retried": true
+      },
+      "assertions": {
+        "catalog_mapping": true,
+        "terminal_state": true,
+        "estimated_grams": true,
+        "temporary_image_deleted": true,
+        "bounded_provider_calls": true,
+        "dangerous_image_rejected": true,
+        "outcome_unknown_not_retried": true
+      }
+    }
+  ],
+  "evidence_scope": "synthetic_provider_replay",
+  "real_model_evaluated": false,
+  "real_image_lifecycle_evaluated": false,
+  "evidence_hash": "0a7ba0c28e630e3a6043715f4ddfa25c70ab65d0d57bd597e34d52fc974fbad9"
+}

@@ -148,7 +148,7 @@ def test_hybrid_downgrade_does_not_drop_database_wide_pg_trgm_extension() -> Non
 def test_eval_snapshot_runs_real_postgresql_channels_and_emits_release(db_session, tmp_path, monkeypatch) -> None:
     """The frozen evaluator is required to reach production repository SQL, not fixtures."""
 
-    from evals.phase_06_3 import evaluate
+    from evals.food_search import evaluate
 
     synthetic_drafts_before = db_session.scalar(
         select(text("count(*)")).select_from(CatalogDraft).where(

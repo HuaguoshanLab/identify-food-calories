@@ -62,7 +62,7 @@ from app.admin.errors import (
 )
 from app.admin.service_base import AdminServiceBase
 
-_PHASE063_RELEASE_SPACE = {
+_FOOD_SEARCH_RELEASE_SPACE = {
     # The evaluator remains deterministic and uses Fake vectors, but the
     # release it certifies is deliberately the only production retrieval
     # identity.  A completed build for this space proves that every frozen
@@ -306,8 +306,8 @@ class AdminVectorService(AdminServiceBase):
         if response.status == "ready":
             try:
                 space = self._repository.get_catalog_vector_space_by_id(build.vector_space_id)
-                if space is not None and all(getattr(space, field) == value for field, value in _PHASE063_RELEASE_SPACE.items()):
-                    self._load_phase063_release(None)
+                if space is not None and all(getattr(space, field) == value for field, value in _FOOD_SEARCH_RELEASE_SPACE.items()):
+                    self._load_food_search_release(None)
                     self._validate_activation_build(build=build, vector_space_id=build.vector_space_id)
                     activation_ready = True
             except CatalogVectorSpaceActivationConflict:
@@ -406,11 +406,11 @@ class AdminVectorService(AdminServiceBase):
                 raise CatalogVectorSpaceActivationConflict("idempotency key was reused for a different activation")
             return existing
 
-        release = self._load_phase063_release(release_path)
+        release = self._load_food_search_release(release_path)
         space = self._repository.get_catalog_vector_space_by_id(vector_space_id)
         if space is None:
             raise CatalogVectorSpaceActivationConflict("target vector space is missing")
-        if any(getattr(space, field) != value for field, value in _PHASE063_RELEASE_SPACE.items()):
+        if any(getattr(space, field) != value for field, value in _FOOD_SEARCH_RELEASE_SPACE.items()):
             raise CatalogVectorSpaceActivationConflict("target vector space does not match frozen release identity")
 
         build = self._repository.get_catalog_vector_space_build_for_activation(build_id)
@@ -470,11 +470,11 @@ class AdminVectorService(AdminServiceBase):
 
 
     @staticmethod
-    def _phase063_release_path() -> Path:
-        return Path(__file__).resolve().parents[2] / "evals" / "phase_06_3" / "release.json"
+    def _food_search_release_path() -> Path:
+        return Path(__file__).resolve().parents[2] / "evals" / "food_search" / "release.json"
 
 
-    def _load_phase063_release(self, path: Path | None) -> dict[str, object]:
+    def _load_food_search_release(self, path: Path | None) -> dict[str, object]:
         """Validate committed activation evidence through the evaluator's strict contract.
 
         ``verify_release`` owns the release schema/evaluator versions and the
@@ -482,10 +482,10 @@ class AdminVectorService(AdminServiceBase):
         drift from the evaluator after a contract version upgrade.
         """
 
-        from evals.phase_06_3.evaluate import EvaluationContractError, verify_release
+        from evals.food_search.evaluate import EvaluationContractError, verify_release
 
         try:
-            release = verify_release(path or self._phase063_release_path())
+            release = verify_release(path or self._food_search_release_path())
             return release
         except (EvaluationContractError, KeyError, TypeError) as error:
             raise CatalogVectorSpaceActivationConflict("release evidence is not activation-valid") from error

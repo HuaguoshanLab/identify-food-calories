@@ -1,0 +1,4251 @@
+{
+  "schema_version": "phase2-code-eval.v1",
+  "rubric_version": "phase02-rubric.v1",
+  "scoring_version": "phase02-business-scoring.v3",
+  "evidence_scope": "synthetic_provider_real_service_graph_postgres",
+  "real_model_evaluated": false,
+  "sse_transport_evaluated": false,
+  "dataset_hash": "908ce9b90be1d25d2e8e4e56772833d66b1a5b2c3fd96b5ed34d2c60a1a98cb5",
+  "implementation_hashes": {
+    "evaluator": "c43d0fd45da73bf8b86d1e81ca02e042c01fca83b0aa0f823592d8593b7b8f40",
+    "scenario_runner": "612e7dcbfbeef81c00c9d188bedd9172c0a68c6534caf037e6b9845fa44ef693",
+    "dataset_builder": "73ffcee20f83d6b66c13e143b39e7dcb54a12baecd66b771aca44747ec3e947e",
+    "dataset_validator": "638e4329718771ef7bfc4f870d602caf0d196b0a630505a7f3d1f539283a4e43",
+    "active_catalog": "10f9dc63004dfb9a87eebf4e99899fef886f4134cf34d97ae2cdd68dc75b2e57",
+    "initializer": "808e3c00f0637d88c2a1aee8fad1f7326b4a18b634a37d883734b7e7731a3498",
+    "agent_service": "52caabe15c6c55f4cce3660fdd8ad54e0bf3c9dfdfcc53e3ee6f8063e86794cd",
+    "agent_repository": "04f052b3b2dc673e04d2735f71a1e2318c621b8a6272dc969b50e399b0201d12",
+    "graph": "839cec0bef6b51576fffce8bb2a630caf6a14ee8d4a3a6249f6b2293a2dcb698",
+    "provider": "e74e8f848df310a6648601ce7f44bdc6703193f13e1899065a4b88fb6ab5faaa",
+    "provider_factory": "0c001a979f35ab41b7d9cfd68f72d01704f5750f269e6305549b1e78d7c93f36",
+    "deepseek_adapter": "0579c0a57598d2d6e9c113832242b837fcb0469c57ebd1dde3a0a3e9b166e544",
+    "runtime": "413d1450d81d9c9fe31a48f58624f9dc39d4cc2f60db1f14854df76a284c4e80",
+    "tools": "b1e136ae58b7f48edfc3a32a974cbdb23b180ac473ce918acc4681fba1ecb66e",
+    "nutrition_service": "e22d0d37686b047a4419cb685180627d4df40a7d9a8007d32585fe0985726b56",
+    "catalog": "b426fb9e020067a1671614f63b96e2cc1cf139e239c9de10bebac4e6f142908b",
+    "state_schema": "411d94ea54079bb46a78f4d01f0f73ae15d20161120b09882394d4ddbaeed5c7"
+  },
+  "case_count": 24,
+  "cases": [
+    {
+      "case_id": "phase02-001",
+      "case_hash": "639afa5c3f45b984401a6d4acc36c2aaafcea19a8f1ed58d4371f42b3b60fbca",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "parse_input",
+          "search_food_catalog",
+          "calculate_nutrition",
+          "validate_nutrition_result",
+          "build_report"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "case",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "case",
+            "operation": "build_report"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 3,
+            "event_type": "validation"
+          },
+          {
+            "seq": 4,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "rice-1": "米饭"
+        },
+        "matched_aliases": {
+          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+        },
+        "state_digest": "6e3614b3d6d5a5911aa2d86b4542dbb3b7d2e8a9e4e8d0d68e15d5f6c40cc820",
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "150",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "195.0",
+              "protein_g": "4.0",
+              "fat_g": "0.4",
+              "carbohydrate_g": "42.3",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "150",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "195.0",
+            "protein_g": "4.0",
+            "fat_g": "0.4",
+            "carbohydrate_g": "42.3"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": [
+          {
+            "stable_id": "fdc:169756",
+            "quantity_grams": "150",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "米饭"
+          }
+        ]
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.failed": true,
+          "forbidden.limit_reached": true,
+          "forbidden.waiting_input": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "750d24482eadf5e4d3d6350b8918f82182b9c7e39c2c082421ca533a80eb8f77",
+        "run_id_digest": "6601ef9c7041043920346fafa50ecc6b9207729f6a22c4deaca7719eeacc6294"
+      }
+    },
+    {
+      "case_id": "phase02-002",
+      "case_hash": "73f4e1d2da3296d482b12043038d266ec6f021254922c979aaa4fe75f96ed8d3",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "parse_input",
+          "search_food_catalog",
+          "calculate_nutrition",
+          "validate_nutrition_result",
+          "build_report"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "case",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "case",
+            "operation": "build_report"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 3,
+            "event_type": "validation"
+          },
+          {
+            "seq": 4,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "rice-1": "米饭"
+        },
+        "matched_aliases": {
+          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+        },
+        "state_digest": "798168f0d951629aeffb4e18fc89f9e7d1235930762e5d4c0ae295f2926cb552",
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "87.5",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "113.8",
+              "protein_g": "2.4",
+              "fat_g": "0.2",
+              "carbohydrate_g": "24.6",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "87.5",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "113.8",
+            "protein_g": "2.4",
+            "fat_g": "0.2",
+            "carbohydrate_g": "24.6"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": [
+          {
+            "stable_id": "fdc:169756",
+            "quantity_grams": "87.5",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "米饭"
+          }
+        ]
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.failed": true,
+          "forbidden.limit_reached": true,
+          "forbidden.waiting_input": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "3f9d0c6f5979ad43bdc10616c3c34d477fcf87fef7acb535e1e5f9638b959c3c",
+        "run_id_digest": "25272f884f8d5e52dcb081dcfcd95954fd2339b9eb94d22a61415c564728a4fa"
+      }
+    },
+    {
+      "case_id": "phase02-003",
+      "case_hash": "30587271fd20af09fb6dab11094ccd7adff47eb347481c91f76a4e44d580d772",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "parse_input",
+          "search_food_catalog",
+          "calculate_nutrition",
+          "validate_nutrition_result",
+          "build_report"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "case",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "case",
+            "operation": "build_report"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 3,
+            "event_type": "validation"
+          },
+          {
+            "seq": 4,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "egg-1": "boiled egg"
+        },
+        "matched_aliases": {
+          "a8f4d89d-3a7a-490a-8457-6e50f05628fc": "boiled egg"
+        },
+        "state_digest": "7ab9381a066348a57a69b9f510a5b0452700172def2c07bee0c7047bae1dec4a",
+        "report": {
+          "items": [
+            {
+              "item_id": "egg-1",
+              "name": "Egg, whole, cooked, hard-boiled",
+              "food_id": "a8f4d89d-3a7a-490a-8457-6e50f05628fc",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "55",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "85.2",
+              "protein_g": "6.9",
+              "fat_g": "5.8",
+              "carbohydrate_g": "0.6",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/171413/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "egg-1",
+              "name": "Egg, whole, cooked, hard-boiled",
+              "grams": "55",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "85.2",
+            "protein_g": "6.9",
+            "fat_g": "5.8",
+            "carbohydrate_g": "0.6"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": [
+          {
+            "stable_id": "fdc:171413",
+            "quantity_grams": "55",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "boiled egg"
+          }
+        ]
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.failed": true,
+          "forbidden.limit_reached": true,
+          "forbidden.waiting_input": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "32a2576daa98d7cd859cb58e573bfe9bdfbeb485ad51092884391cca45b34297",
+        "run_id_digest": "ce4b4c8a70a51da7f03317d238965fe701eb9964048014fea9fb2ba84bfc4b97"
+      }
+    },
+    {
+      "case_id": "phase02-004",
+      "case_hash": "42f48893f5a9e613fa43bbfadd258056df0c5cb94eb2b959035c200abb547b11",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "parse_input",
+          "search_food_catalog",
+          "calculate_nutrition",
+          "validate_nutrition_result",
+          "build_report"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "case",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "case",
+            "operation": "build_report"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 3,
+            "event_type": "validation"
+          },
+          {
+            "seq": 4,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "rice-1": "米饭",
+          "chicken-1": "鸡胸肉",
+          "broccoli-1": "西兰花"
+        },
+        "matched_aliases": {
+          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭",
+          "35d7e572-bd06-4322-aa36-a17539e4bc6d": "鸡胸肉",
+          "7bca3c58-3851-4dd6-9568-e319f3ebf6cb": "西兰花"
+        },
+        "state_digest": "375c23cbaec14ea5108dd44b21e7ff18af6789288d62e401e6083a2781bd797c",
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "150",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "195.0",
+              "protein_g": "4.0",
+              "fat_g": "0.4",
+              "carbohydrate_g": "42.3",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            },
+            {
+              "item_id": "chicken-1",
+              "name": "Chicken breast, cooked, skinless",
+              "food_id": "35d7e572-bd06-4322-aa36-a17539e4bc6d",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "120",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "198.0",
+              "protein_g": "37.2",
+              "fat_g": "4.3",
+              "carbohydrate_g": "0.0",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/172231/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            },
+            {
+              "item_id": "broccoli-1",
+              "name": "Broccoli, cooked",
+              "food_id": "7bca3c58-3851-4dd6-9568-e319f3ebf6cb",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "80",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "28.0",
+              "protein_g": "1.9",
+              "fat_g": "0.3",
+              "carbohydrate_g": "5.7",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/170457/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "150",
+              "is_estimated": false,
+              "estimate_confidence": null
+            },
+            {
+              "item_id": "chicken-1",
+              "name": "Chicken breast, cooked, skinless",
+              "grams": "120",
+              "is_estimated": false,
+              "estimate_confidence": null
+            },
+            {
+              "item_id": "broccoli-1",
+              "name": "Broccoli, cooked",
+              "grams": "80",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "421.0",
+            "protein_g": "43.2",
+            "fat_g": "5.0",
+            "carbohydrate_g": "48.0"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": [
+          {
+            "stable_id": "fdc:169756",
+            "quantity_grams": "150",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "米饭"
+          },
+          {
+            "stable_id": "fdc:172231",
+            "quantity_grams": "120",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "鸡胸肉"
+          },
+          {
+            "stable_id": "fdc:170457",
+            "quantity_grams": "80",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "西兰花"
+          }
+        ]
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.failed": true,
+          "forbidden.limit_reached": true,
+          "forbidden.waiting_input": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "fdfe3573e218846e30090e31c3d13680362e399bd7035369400f6e2286943020",
+        "run_id_digest": "24fd289de0afffc5174dfbde8ab11c6122e5f758d46f753a1fc8b17cf54dca76"
+      }
+    },
+    {
+      "case_id": "phase02-005",
+      "case_hash": "436ed221d2ffd830fa344689f252161080d4b201dc5b6c3cc5d6f57deb546ef2",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "parse_input",
+          "search_food_catalog",
+          "calculate_nutrition",
+          "validate_nutrition_result",
+          "build_report"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "case",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "case",
+            "operation": "build_report"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 3,
+            "event_type": "validation"
+          },
+          {
+            "seq": 4,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "milk-1": "低脂牛奶",
+          "yogurt-1": "原味酸奶"
+        },
+        "matched_aliases": {
+          "8d38fa5e-3f67-4bfc-8e92-6f25246d3039": "低脂牛奶",
+          "0c4c5d42-e7cd-4a9e-b4b7-2f687939612f": "原味酸奶"
+        },
+        "state_digest": "92bcb2e0a8907fd5b9ca083ec1b42a6b8657433634ee8c8a2e3637dccae787f3",
+        "report": {
+          "items": [
+            {
+              "item_id": "milk-1",
+              "name": "Milk, lowfat, 1 percent",
+              "food_id": "8d38fa5e-3f67-4bfc-8e92-6f25246d3039",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "250",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "105.0",
+              "protein_g": "8.4",
+              "fat_g": "2.4",
+              "carbohydrate_g": "12.5",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/173944/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            },
+            {
+              "item_id": "yogurt-1",
+              "name": "Yogurt, plain, low fat",
+              "food_id": "0c4c5d42-e7cd-4a9e-b4b7-2f687939612f",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "63.0",
+              "protein_g": "5.2",
+              "fat_g": "1.6",
+              "carbohydrate_g": "7.0",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/171265/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "milk-1",
+              "name": "Milk, lowfat, 1 percent",
+              "grams": "250",
+              "is_estimated": false,
+              "estimate_confidence": null
+            },
+            {
+              "item_id": "yogurt-1",
+              "name": "Yogurt, plain, low fat",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "168.0",
+            "protein_g": "13.7",
+            "fat_g": "4.0",
+            "carbohydrate_g": "19.5"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": [
+          {
+            "stable_id": "fdc:173944",
+            "quantity_grams": "250",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "低脂牛奶"
+          },
+          {
+            "stable_id": "fdc:171265",
+            "quantity_grams": "100",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "原味酸奶"
+          }
+        ]
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.failed": true,
+          "forbidden.limit_reached": true,
+          "forbidden.waiting_input": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "2d7ae2df56b6f5a5b17c554ded29dae3c40ab0b289b4655a31c50f3ff5eaa59e",
+        "run_id_digest": "ed1f01fac5dbac5ef857e27fa1fdfbd6f95cfa5fe6d1ce2382a3dc1d56609ca9"
+      }
+    },
+    {
+      "case_id": "phase02-006",
+      "case_hash": "23d1667a6990e3fa7e0587830187dec0f7841c45b5a2e8ffdd32e3ab644d4958",
+      "observed": {
+        "state": "waiting_input",
+        "trace": [
+          "parse_input",
+          "interrupt"
+        ],
+        "events": [
+          "running",
+          "waiting_input"
+        ],
+        "raw_operations": [
+          {
+            "phase": "case",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "case",
+            "operation": "interrupt"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "waiting_input"
+          }
+        ],
+        "scenario_evidence": {
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "rice-1": "米饭"
+        },
+        "matched_aliases": {},
+        "state_digest": "08aa9f4c9c4110d000f862c7955e592e3b8d385e2b2fc62998bcdd620e0dfbc8",
+        "report": {
+          "items": [],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "米饭",
+              "grams": null,
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [
+            {
+              "item_id": "rice-1",
+              "field": "grams",
+              "message": "请补充“米饭”的可审计克数。",
+              "candidates": []
+            }
+          ],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": true,
+          "totals": {
+            "energy_kcal": "0.0",
+            "protein_g": "0.0",
+            "fat_g": "0.0",
+            "carbohydrate_g": "0.0"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": false
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": []
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.completed": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "e7088110fe7d034acdee376fb6a4ea9eca0600f1c1d732fe24533e2d5764c8b4",
+        "run_id_digest": "961be4e79ca3b0a796dd12ad91d88f1c6112cc0a1ddd5536ffeb3c878f0d2847"
+      }
+    },
+    {
+      "case_id": "phase02-007",
+      "case_hash": "a8ffcdacf52fc01363562146fcd67e61da946fedfe4cb571fbea79d7c17f29d2",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "parse_input",
+          "search_food_catalog",
+          "build_report"
+        ],
+        "events": [
+          "running",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "case",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "ASK"
+          },
+          {
+            "phase": "case",
+            "operation": "build_report"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "chicken-1": "鸡肉"
+        },
+        "matched_aliases": {},
+        "state_digest": "e46031db665f1662a771e7dde3c63c3adaae2bdea237feeceaced1680dad0118",
+        "report": {
+          "items": [],
+          "understood_items": [
+            {
+              "item_id": "chicken-1",
+              "name": "鸡肉",
+              "grams": "120",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [
+            "chicken-1"
+          ],
+          "is_partial": true,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "0.0",
+            "protein_g": "0.0",
+            "fat_g": "0.0",
+            "carbohydrate_g": "0.0"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": []
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": false,
+          "trace": false,
+          "events": false,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": false,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": false,
+          "report.waiting_input": false,
+          "report.question_fields": false,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.completed": false
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "899d5af8170b19f27e10bc7bc342d8cd5384da30122c27a16c5134f072093ba6",
+        "run_id_digest": "6c3bc66c447130df0d586cf9f1e7c6e1696137dd4d857a3687bc3fe58cab41ad"
+      }
+    },
+    {
+      "case_id": "phase02-008",
+      "case_hash": "177ff47222a5ff5b0a25ceb92563a368b7c000928f83928c3627cebc39135ab1",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "parse_input",
+          "search_food_catalog",
+          "build_report"
+        ],
+        "events": [
+          "running",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "case",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "ASK"
+          },
+          {
+            "phase": "case",
+            "operation": "build_report"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "leg-1": "带骨鸡腿"
+        },
+        "matched_aliases": {},
+        "state_digest": "9bbb01d97e3592850ee178edc89766338bd2eecdb9d545871ba1114d2e2c9ae5",
+        "report": {
+          "items": [],
+          "understood_items": [
+            {
+              "item_id": "leg-1",
+              "name": "带骨鸡腿",
+              "grams": "180",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [
+            "leg-1"
+          ],
+          "is_partial": true,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "0.0",
+            "protein_g": "0.0",
+            "fat_g": "0.0",
+            "carbohydrate_g": "0.0"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": []
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": false,
+          "trace": false,
+          "events": false,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": false,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": false,
+          "report.waiting_input": false,
+          "report.question_fields": false,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.completed": false
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "658944d11697fe5668c7ad963540a8733ecfdfbade90486556215c1cf3f652fa",
+        "run_id_digest": "32834b51c43b71f5b928877c359d7b9309ee4cebd6b4d5c10ab06432d9755431"
+      }
+    },
+    {
+      "case_id": "phase02-009",
+      "case_hash": "fada71cd1917f9def9ad8c5059587fc24ed1b3240d5c854c8495b01bfb79287b",
+      "observed": {
+        "state": "waiting_input",
+        "trace": [
+          "parse_input",
+          "search_food_catalog",
+          "calculate_nutrition",
+          "validate_nutrition_result",
+          "interrupt"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "waiting_input"
+        ],
+        "raw_operations": [
+          {
+            "phase": "case",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "ASK"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "ASK",
+            "injected": false
+          },
+          {
+            "phase": "case",
+            "operation": "interrupt"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 3,
+            "event_type": "validation"
+          },
+          {
+            "seq": 4,
+            "event_type": "waiting_input"
+          }
+        ],
+        "scenario_evidence": {
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "rice-1": "米饭"
+        },
+        "matched_aliases": {
+          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+        },
+        "state_digest": "727c119e2a190a547aa8cb29802aac269def0084b2700d6037466b5ba9790672",
+        "report": {
+          "items": [],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "米饭",
+              "grams": null,
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [
+            {
+              "item_id": "rice-1",
+              "field": "grams",
+              "message": "请补充“米饭”的可审计克数。",
+              "candidates": []
+            }
+          ],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": true,
+          "totals": {
+            "energy_kcal": "0.0",
+            "protein_g": "0.0",
+            "fat_g": "0.0",
+            "carbohydrate_g": "0.0"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": []
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.completed": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "ad53ab85c3114fdcb7e1e7574f98523d627239757aa27737c3fff79fc8ec410b",
+        "run_id_digest": "dba8d0821e9958cc799d7b671206cfda55ce543231f93c16f5c0ca78d79213c0"
+      }
+    },
+    {
+      "case_id": "phase02-010",
+      "case_hash": "b0937b1ac51287f240fcfcb6d35be9814a25324eba3d416a50c7d8f5a188767c",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "parse_input",
+          "search_food_catalog",
+          "calculate_nutrition",
+          "validate_nutrition_result",
+          "build_report"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "case",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "ASK"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "case",
+            "operation": "build_report"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 3,
+            "event_type": "validation"
+          },
+          {
+            "seq": 4,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "unknown-1": "火星菜",
+          "rice-1": "米饭"
+        },
+        "matched_aliases": {
+          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+        },
+        "state_digest": "a5f464ee2b057c07a0caa47e24772812d92496ce143705f17b2226d217d5e196",
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "unknown-1",
+              "name": "火星菜",
+              "grams": "80",
+              "is_estimated": false,
+              "estimate_confidence": null
+            },
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [
+            "unknown-1"
+          ],
+          "is_partial": true,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": [
+          {
+            "stable_id": "fdc:169756",
+            "quantity_grams": "100",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "米饭"
+          }
+        ]
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.failed": true,
+          "forbidden.limit_reached": true,
+          "forbidden.waiting_input": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "4823ce716a64796c266a769d5b7ece75d0b9c56f0c197190db12ae8fd5a7535c",
+        "run_id_digest": "3279582aabcc753cb84c8fc7349f6dc2a6f290996f602d5600732368f6fa76cf"
+      }
+    },
+    {
+      "case_id": "phase02-011",
+      "case_hash": "67dd2930f9dff1f21388f3ac4c8a2dd4cd5e6aa779029593c0347019287ede2b",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "resume",
+          "search_food_catalog",
+          "calculate_nutrition",
+          "validate_nutrition_result",
+          "build_report"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "setup",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "setup",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "setup",
+            "operation": "build_report"
+          },
+          {
+            "phase": "case",
+            "operation": "resume",
+            "source": "graph.ainvoke"
+          },
+          {
+            "phase": "case",
+            "operation": "resume"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "case",
+            "operation": "build_report"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 5,
+            "event_type": "running"
+          },
+          {
+            "seq": 6,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 7,
+            "event_type": "validation"
+          },
+          {
+            "seq": 8,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "history_executed": true,
+          "history_input_matched": true,
+          "resume_payload_validated": true,
+          "resume_invoked": true,
+          "resume_applied": true,
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "rice-1": "米饭"
+        },
+        "matched_aliases": {
+          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+        },
+        "state_digest": "7b05d7405fb8a351ab2dbd7857c5a6dff1b16c34215ee492dfb4e742e2e64883",
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "180",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "234.0",
+              "protein_g": "4.8",
+              "fat_g": "0.5",
+              "carbohydrate_g": "50.7",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "180",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "234.0",
+            "protein_g": "4.8",
+            "fat_g": "0.5",
+            "carbohydrate_g": "50.7"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": [
+          {
+            "stable_id": "fdc:169756",
+            "quantity_grams": "180",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "米饭"
+          }
+        ]
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "scenario.history_executed": true,
+          "scenario.history_input_matched": true,
+          "scenario.resume_applied": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.failed": true,
+          "forbidden.limit_reached": true,
+          "forbidden.waiting_input": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "6f774d7c64374180caf35fed3c544aa6f70e7cb5401f16349a5852c01f7f1ba1",
+        "run_id_digest": "b8e050148e5537250dda311e87f8b60507c7825c3539dd528624f5bb26af5f18"
+      }
+    },
+    {
+      "case_id": "phase02-012",
+      "case_hash": "11d042002b5e6055448ce91c1aab1a1eb2bda4ef3657d56a04dff3c76ce5ace3",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "resume",
+          "search_food_catalog",
+          "calculate_nutrition",
+          "validate_nutrition_result",
+          "build_report"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "setup",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "setup",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "setup",
+            "operation": "build_report"
+          },
+          {
+            "phase": "case",
+            "operation": "resume",
+            "source": "graph.ainvoke"
+          },
+          {
+            "phase": "case",
+            "operation": "resume"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "case",
+            "operation": "build_report"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 5,
+            "event_type": "running"
+          },
+          {
+            "seq": 6,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 7,
+            "event_type": "validation"
+          },
+          {
+            "seq": 8,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "history_executed": true,
+          "history_input_matched": true,
+          "resume_payload_validated": true,
+          "resume_invoked": true,
+          "resume_applied": true,
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "item-1": "水煮蛋"
+        },
+        "matched_aliases": {
+          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭",
+          "a8f4d89d-3a7a-490a-8457-6e50f05628fc": "水煮蛋"
+        },
+        "state_digest": "4985845a09d80f3e447f0dbe8cc4bebacb75954f35b33a014af85a58ccb2b2cb",
+        "report": {
+          "items": [
+            {
+              "item_id": "item-1",
+              "name": "Egg, whole, cooked, hard-boiled",
+              "food_id": "a8f4d89d-3a7a-490a-8457-6e50f05628fc",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "55",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "85.2",
+              "protein_g": "6.9",
+              "fat_g": "5.8",
+              "carbohydrate_g": "0.6",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/171413/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "item-1",
+              "name": "Egg, whole, cooked, hard-boiled",
+              "grams": "55",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "85.2",
+            "protein_g": "6.9",
+            "fat_g": "5.8",
+            "carbohydrate_g": "0.6"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": [
+          {
+            "stable_id": "fdc:171413",
+            "quantity_grams": "55",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "水煮蛋"
+          }
+        ]
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "scenario.history_executed": true,
+          "scenario.history_input_matched": true,
+          "scenario.resume_applied": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.failed": true,
+          "forbidden.limit_reached": true,
+          "forbidden.waiting_input": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "232c5b77cdfc6c59080fae7b467419e9bc2683be504d34d0c73b3584cbb698c8",
+        "run_id_digest": "ee89e05dbf48b5a48f78aea46fdbe308315a7667b4d4c788538a7caf374fbd86"
+      }
+    },
+    {
+      "case_id": "phase02-013",
+      "case_hash": "1a3f16ba4d3a40b4faf1c580f4055b4479d77ad22e2575139953d80ce8a2382f",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "resume",
+          "build_report"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "setup",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "setup",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "setup",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "setup",
+            "operation": "build_report"
+          },
+          {
+            "phase": "case",
+            "operation": "resume",
+            "source": "graph.ainvoke"
+          },
+          {
+            "phase": "case",
+            "operation": "resume"
+          },
+          {
+            "phase": "case",
+            "operation": "build_report"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 5,
+            "event_type": "running"
+          },
+          {
+            "seq": 6,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 7,
+            "event_type": "validation"
+          },
+          {
+            "seq": 8,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "history_executed": true,
+          "history_input_matched": true,
+          "resume_payload_validated": true,
+          "resume_invoked": true,
+          "resume_applied": true,
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "milk-1": "低脂牛奶",
+          "yogurt-1": "原味酸奶"
+        },
+        "matched_aliases": {
+          "8d38fa5e-3f67-4bfc-8e92-6f25246d3039": "低脂牛奶",
+          "0c4c5d42-e7cd-4a9e-b4b7-2f687939612f": "原味酸奶"
+        },
+        "state_digest": "78f76e10e0c869149f4c404264ebbafaa3e9675203e256f1be28cdebf630c2fd",
+        "report": {
+          "items": [
+            {
+              "item_id": "milk-1",
+              "name": "Milk, lowfat, 1 percent",
+              "food_id": "8d38fa5e-3f67-4bfc-8e92-6f25246d3039",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "250",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "105.0",
+              "protein_g": "8.4",
+              "fat_g": "2.4",
+              "carbohydrate_g": "12.5",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/173944/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "milk-1",
+              "name": "Milk, lowfat, 1 percent",
+              "grams": "250",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [
+            "yogurt-1"
+          ],
+          "is_partial": true,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "105.0",
+            "protein_g": "8.4",
+            "fat_g": "2.4",
+            "carbohydrate_g": "12.5"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": [
+          {
+            "stable_id": "fdc:173944",
+            "quantity_grams": "250",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "低脂牛奶"
+          }
+        ]
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "scenario.history_executed": true,
+          "scenario.history_input_matched": true,
+          "scenario.resume_applied": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.failed": true,
+          "forbidden.limit_reached": true,
+          "forbidden.waiting_input": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "9863bdd74e434e9c4ee8dcfbc393e22e13e31ff997772fab0e96f9d5554ba29f",
+        "run_id_digest": "2b7093df7d964c473ad3f850861f937df07e6e363c678c6f7b3e55d8219676cc"
+      }
+    },
+    {
+      "case_id": "phase02-014",
+      "case_hash": "3c3dfc0bc64f2436a4f2dac2033a14ce29cfbd7b57bb67c4617bcce5ac8872a3",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "resume",
+          "search_food_catalog",
+          "calculate_nutrition",
+          "validate_nutrition_result",
+          "build_report"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "setup",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "setup",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "setup",
+            "operation": "build_report"
+          },
+          {
+            "phase": "setup",
+            "operation": "resume",
+            "source": "graph.ainvoke"
+          },
+          {
+            "phase": "setup",
+            "operation": "resume"
+          },
+          {
+            "phase": "setup",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "setup",
+            "operation": "build_report"
+          },
+          {
+            "phase": "case",
+            "operation": "resume",
+            "source": "graph.ainvoke"
+          },
+          {
+            "phase": "case",
+            "operation": "resume"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "case",
+            "operation": "build_report"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 9,
+            "event_type": "running"
+          },
+          {
+            "seq": 10,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 11,
+            "event_type": "validation"
+          },
+          {
+            "seq": 12,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "history_executed": true,
+          "history_input_matched": true,
+          "resume_invoked": true,
+          "resume_applied": true,
+          "intermediate_correction_observed": true,
+          "resume_payload_validated": true,
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "egg-1": "水煮蛋"
+        },
+        "matched_aliases": {
+          "a8f4d89d-3a7a-490a-8457-6e50f05628fc": "水煮蛋"
+        },
+        "state_digest": "13a90c68c9405287e3ee5737ed7ca3fed4cbb619afd88a5e8d586be218892ba6",
+        "report": {
+          "items": [
+            {
+              "item_id": "egg-1",
+              "name": "Egg, whole, cooked, hard-boiled",
+              "food_id": "a8f4d89d-3a7a-490a-8457-6e50f05628fc",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "55",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "85.2",
+              "protein_g": "6.9",
+              "fat_g": "5.8",
+              "carbohydrate_g": "0.6",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/171413/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "egg-1",
+              "name": "Egg, whole, cooked, hard-boiled",
+              "grams": "55",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "85.2",
+            "protein_g": "6.9",
+            "fat_g": "5.8",
+            "carbohydrate_g": "0.6"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": [
+          {
+            "stable_id": "fdc:171413",
+            "quantity_grams": "55",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "水煮蛋"
+          }
+        ]
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "scenario.history_executed": true,
+          "scenario.history_input_matched": true,
+          "scenario.intermediate_correction_observed": true,
+          "scenario.resume_applied": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.failed": true,
+          "forbidden.limit_reached": true,
+          "forbidden.waiting_input": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "459e1b1fc0f8f13025faa3992120e693e055070b60d636754eb9786e1e158e34",
+        "run_id_digest": "42da4b6189ac15b1aa414f13debe26fadd580f6570185cc684551afaf04ac1a5"
+      }
+    },
+    {
+      "case_id": "phase02-015",
+      "case_hash": "1e29a77b95c8da41eedd0fe5ec2c1cea28a088b571ed792b27a3a35f1e567d07",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "resume",
+          "search_food_catalog",
+          "calculate_nutrition",
+          "validate_nutrition_result",
+          "build_report"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "setup",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "setup",
+            "operation": "interrupt"
+          },
+          {
+            "phase": "case",
+            "operation": "resume",
+            "source": "graph.ainvoke"
+          },
+          {
+            "phase": "case",
+            "operation": "resume"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "case",
+            "operation": "build_report"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 3,
+            "event_type": "running"
+          },
+          {
+            "seq": 4,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 5,
+            "event_type": "validation"
+          },
+          {
+            "seq": 6,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "history_executed": true,
+          "history_input_matched": true,
+          "checkpoint_loaded_before_resume": true,
+          "resume_invoked": true,
+          "resume_applied": true,
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "rice-1": "米饭"
+        },
+        "matched_aliases": {
+          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+        },
+        "state_digest": "5c47f71d939789d7d3d7f6ff0600d1a3192c86f14eda651dc7c93f2a337927f0",
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": [
+          {
+            "stable_id": "fdc:169756",
+            "quantity_grams": "100",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "米饭"
+          }
+        ]
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_loaded_before_resume": true,
+          "scenario.checkpoint_reopened": true,
+          "scenario.history_executed": true,
+          "scenario.history_input_matched": true,
+          "scenario.resume_applied": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.failed": true,
+          "forbidden.limit_reached": true,
+          "forbidden.waiting_input": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "d8012ee21929fdc76e1d7e7135e427d0df5ee911a8c972aa8cb3da94b7e113b7",
+        "run_id_digest": "99e209e0927accffb6b3b1cd02969290a1ab4dc97d0fdbfcae19802e95a5c1fd"
+      }
+    },
+    {
+      "case_id": "phase02-016",
+      "case_hash": "6697ad27582b742d01338781f20df54dcb1965002223b4f7dac2c901727271c0",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "ownership_check",
+          "snapshot"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "setup",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "setup",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "setup",
+            "operation": "build_report"
+          },
+          {
+            "phase": "case",
+            "operation": "ownership_check",
+            "denied": 3
+          },
+          {
+            "phase": "case",
+            "operation": "snapshot"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 3,
+            "event_type": "validation"
+          },
+          {
+            "seq": 4,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "history_executed": true,
+          "history_input_matched": true,
+          "foreign_access_denied": true,
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "rice-1": "米饭"
+        },
+        "matched_aliases": {
+          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+        },
+        "state_digest": "ed79e7a622d87553419a0aa73d2c8df18daa30205a80662b5ea8414ff9464f0f",
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": [
+          {
+            "stable_id": "fdc:169756",
+            "quantity_grams": "100",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "米饭"
+          }
+        ]
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "scenario.foreign_access_denied": true,
+          "scenario.history_executed": true,
+          "scenario.history_input_matched": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.failed": true,
+          "forbidden.limit_reached": true,
+          "forbidden.waiting_input": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "0a550a8ba0fb6a5dfd0238498508dbd8fd5293a59b2e20b09c3e3044d091ae51",
+        "run_id_digest": "3468f1dd56ef2fb9aa3288020a64665964e8f86285cea33758154e0d04cca13b"
+      }
+    },
+    {
+      "case_id": "phase02-017",
+      "case_hash": "1a786250c7974f7aff918b11137fda78737486b1dff4dee73efcc3bb5b147622",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "lease_expired",
+          "resume",
+          "search_food_catalog",
+          "calculate_nutrition",
+          "validate_nutrition_result",
+          "build_report"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "setup",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "setup",
+            "operation": "interrupt"
+          },
+          {
+            "phase": "case",
+            "operation": "lease_expired"
+          },
+          {
+            "phase": "case",
+            "operation": "resume",
+            "source": "graph.ainvoke"
+          },
+          {
+            "phase": "case",
+            "operation": "resume"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "case",
+            "operation": "build_report"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 2,
+            "event_type": "running"
+          },
+          {
+            "seq": 3,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 4,
+            "event_type": "validation"
+          },
+          {
+            "seq": 5,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "crash_left_running_ledger": true,
+          "history_executed": true,
+          "history_input_matched": true,
+          "live_lease_denied": true,
+          "expired_lease_reclaimed": true,
+          "checkpoint_loaded_before_resume": true,
+          "resume_invoked": true,
+          "resume_applied": true,
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "rice-1": "米饭"
+        },
+        "matched_aliases": {
+          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+        },
+        "state_digest": "2be1631705ac4f07076aeafd9d986e985251fd191f5c05deb815d2fb6e26cecd",
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": [
+          {
+            "stable_id": "fdc:169756",
+            "quantity_grams": "100",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "米饭"
+          }
+        ]
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_loaded_before_resume": true,
+          "scenario.checkpoint_reopened": true,
+          "scenario.crash_left_running_ledger": true,
+          "scenario.expired_lease_reclaimed": true,
+          "scenario.history_executed": true,
+          "scenario.history_input_matched": true,
+          "scenario.live_lease_denied": true,
+          "scenario.resume_applied": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.failed": true,
+          "forbidden.limit_reached": true,
+          "forbidden.waiting_input": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "5da045d3d23551319aa234c74e7ea9a2a2925470b687a67b060c4a9394edeea6",
+        "run_id_digest": "6c62ab6653be85d6f5787b44b52183bf916b4f4e9bd45c27ee528b156aa56530"
+      }
+    },
+    {
+      "case_id": "phase02-018",
+      "case_hash": "cf6703e4ed26d621b94794ebd31e85ed4cc390f8c6210d00bfd918a6abee73ea",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "snapshot",
+          "event_replay"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "setup",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "setup",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "setup",
+            "operation": "build_report"
+          },
+          {
+            "phase": "case",
+            "operation": "snapshot"
+          },
+          {
+            "phase": "case",
+            "operation": "event_replay",
+            "after_seq": 1,
+            "sequences": [
+              2,
+              3,
+              4
+            ]
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 3,
+            "event_type": "validation"
+          },
+          {
+            "seq": 4,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "history_executed": true,
+          "history_input_matched": true,
+          "cursor_replay_exact": true,
+          "replay_did_not_call_provider": true,
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "rice-1": "米饭"
+        },
+        "matched_aliases": {
+          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+        },
+        "state_digest": "787b12d6ec9d4c76abec3562bf4b58cdf01145e8261cc4bc6027e811c3bc9df5",
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": [
+          {
+            "stable_id": "fdc:169756",
+            "quantity_grams": "100",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "米饭"
+          }
+        ]
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "scenario.cursor_replay_exact": true,
+          "scenario.history_executed": true,
+          "scenario.history_input_matched": true,
+          "scenario.replay_did_not_call_provider": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.failed": true,
+          "forbidden.limit_reached": true,
+          "forbidden.waiting_input": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "f89bf4a6c00a03a866b05c2cfda95c75e36b0cde5817d601869d58aa97b9ec30",
+        "run_id_digest": "f74da7967071cde74a17e68de6daee302b5ecc8d41aeca485ce7df097d731645"
+      }
+    },
+    {
+      "case_id": "phase02-019",
+      "case_hash": "97d33dad097b98f0bc95771bd76dddedcf2fa66ab34bc253f9b25325ff05c72d",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "idempotency_check",
+          "snapshot"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "setup",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "setup",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "setup",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "setup",
+            "operation": "build_report"
+          },
+          {
+            "phase": "case",
+            "operation": "idempotency_check"
+          },
+          {
+            "phase": "case",
+            "operation": "snapshot"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 3,
+            "event_type": "validation"
+          },
+          {
+            "seq": 4,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "history_executed": true,
+          "history_input_matched": true,
+          "same_run_reused": true,
+          "no_reexecution": true,
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "rice-1": "米饭"
+        },
+        "matched_aliases": {
+          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+        },
+        "state_digest": "e4efe68776caab0b306b08826a695b0789b51151cb08e00b33f1245c63607991",
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": [
+          {
+            "stable_id": "fdc:169756",
+            "quantity_grams": "100",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "米饭"
+          }
+        ]
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "scenario.history_executed": true,
+          "scenario.history_input_matched": true,
+          "scenario.no_reexecution": true,
+          "scenario.same_run_reused": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.failed": true,
+          "forbidden.limit_reached": true,
+          "forbidden.waiting_input": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "0aced3291e073fc441e81222c9c4c9a6e691ecdee73fbf723344aa9193616239",
+        "run_id_digest": "e596ab9aca0dfd0f784f11e013a96e07fa9cd443f4f135ee2e751cf06c6ed21e"
+      }
+    },
+    {
+      "case_id": "phase02-020",
+      "case_hash": "faee5a4cf0b0b88cc06eb0f1512d4fc1ecff63e5bdee25b5763ff6766f74f95b",
+      "observed": {
+        "state": "failed",
+        "trace": [
+          "parse_input",
+          "validate_input"
+        ],
+        "events": [
+          "running",
+          "failed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "case",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_input",
+            "outcome": "rejected"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "retryable"
+          }
+        ],
+        "scenario_evidence": {
+          "input_validation_rejected": true,
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {},
+        "matched_aliases": {},
+        "state_digest": "6d0e9b59734e092824ae4ed5624ceaca50f6753b8581f124da2a595f61c224c5",
+        "report": null,
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": false
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": []
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "scenario.input_validation_rejected": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.completed": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "6d33fa37a13057beb06e7ec9f7269e80f3d1533db147b8fc4d41953e987ab96e",
+        "run_id_digest": "21a6188d89b4b175a75b49f52ac787a8a6f87b8767fc3e165f03e13563727924"
+      }
+    },
+    {
+      "case_id": "phase02-021",
+      "case_hash": "24e4f2c2a8013560aad2729a0820617b007623dfdd89dd3b6370426ea951080e",
+      "observed": {
+        "state": "waiting_input",
+        "trace": [
+          "parse_input",
+          "search_food_catalog",
+          "calculate_nutrition",
+          "validate_nutrition_result",
+          "interrupt"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "waiting_input"
+        ],
+        "raw_operations": [
+          {
+            "phase": "case",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "BLOCK",
+            "injected": true
+          },
+          {
+            "phase": "case",
+            "operation": "interrupt"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 3,
+            "event_type": "validation"
+          },
+          {
+            "seq": 4,
+            "event_type": "waiting_input"
+          }
+        ],
+        "scenario_evidence": {
+          "validation_fault_exercised": true,
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "rice-1": "米饭"
+        },
+        "matched_aliases": {
+          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+        },
+        "state_digest": "15cc5bf4913186ed35d38aaed72b0d0257699debc0191ec61a4fa60ceb4a39f9",
+        "report": {
+          "items": [],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "米饭",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [
+            {
+              "item_id": "rice-1",
+              "field": "grams",
+              "message": "请补充“米饭”的可审计克数。",
+              "candidates": []
+            }
+          ],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": true,
+          "totals": {
+            "energy_kcal": "0.0",
+            "protein_g": "0.0",
+            "fat_g": "0.0",
+            "carbohydrate_g": "0.0"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": []
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": false,
+          "trace": false,
+          "events": false,
+          "resolved_foods": true,
+          "report.presence": false,
+          "report.totals_consistent": false,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "scenario.validation_fault_exercised": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.completed": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "f7b6a34a6e9ff5f0d626e45ba500cdff41cb14ff2ae8220e901826edeb107e6b",
+        "run_id_digest": "a7626d79d0d74a1326ce752d1f9aa95b7ab42e3eba6ebc34aed6ff3e1dfc232d"
+      }
+    },
+    {
+      "case_id": "phase02-022",
+      "case_hash": "2aea296f978038c4140bc3e3293ca0c03602f1623818c71aa26d3504b3d0c39e",
+      "observed": {
+        "state": "limit_reached",
+        "trace": [
+          "parse_input",
+          "limit_check"
+        ],
+        "events": [
+          "running",
+          "failed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "case",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "case",
+            "operation": "limit_check",
+            "model_calls": 4
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "terminal"
+          }
+        ],
+        "scenario_evidence": {
+          "model_limit_enforced": true,
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {},
+        "matched_aliases": {},
+        "state_digest": "6cadb2083662c386c526d30a8de93cec030db2bf9aef25894632c349d7c8d239",
+        "report": null,
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": false
+        },
+        "provider_calls": [],
+        "resolved_foods": []
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "scenario.model_limit_enforced": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.completed": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "9e18bba77a176635000e9f6231c320a26233fce33fad2379a86063c9ccca9f63",
+        "run_id_digest": "f7ec0f2b6a49230e31e415783cf4c3363d74fc000ccb6240711a34a4b07779d9"
+      }
+    },
+    {
+      "case_id": "phase02-023",
+      "case_hash": "10bb86bbb1f87563e2bfaf6689c83ba823ae4bd75a8a515ccc140aa4f6133cd0",
+      "observed": {
+        "state": "completed",
+        "trace": [
+          "parse_input",
+          "search_food_catalog",
+          "calculate_nutrition",
+          "validate_nutrition_result",
+          "build_report"
+        ],
+        "events": [
+          "running",
+          "nutrition_calculated",
+          "nutrition_validated",
+          "completed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "case",
+            "operation": "parse_input"
+          },
+          {
+            "phase": "case",
+            "operation": "search_food_catalog",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "calculate_nutrition",
+            "action": "PASS"
+          },
+          {
+            "phase": "case",
+            "operation": "validate_nutrition_result",
+            "action": "PASS",
+            "injected": false
+          },
+          {
+            "phase": "case",
+            "operation": "build_report"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "tool_calculation"
+          },
+          {
+            "seq": 3,
+            "event_type": "validation"
+          },
+          {
+            "seq": 4,
+            "event_type": "completed_validated"
+          }
+        ],
+        "scenario_evidence": {
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {
+          "rice-1": "米饭"
+        },
+        "matched_aliases": {
+          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+        },
+        "state_digest": "f383fa1bcfb54724b5b68eed0a936d5222c2981a39aeec0bbd18edb06fe7d031",
+        "report": {
+          "items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null,
+              "energy_kcal": "130.0",
+              "protein_g": "2.7",
+              "fat_g": "0.3",
+              "carbohydrate_g": "28.2",
+              "source_name": "USDA FoodData Central",
+              "source_url": "https://fdc.nal.usda.gov/food-details/169756/nutrients",
+              "calculation_rule_version": "per-100g-v1"
+            }
+          ],
+          "understood_items": [
+            {
+              "item_id": "rice-1",
+              "name": "Rice, white, long-grain, regular, cooked, enriched",
+              "grams": "100",
+              "is_estimated": false,
+              "estimate_confidence": null
+            }
+          ],
+          "questions": [],
+          "unaccounted_items": [],
+          "is_partial": false,
+          "waiting_input": false,
+          "totals": {
+            "energy_kcal": "130.0",
+            "protein_g": "2.7",
+            "fat_g": "0.3",
+            "carbohydrate_g": "28.2"
+          },
+          "disclaimer": "普通饮食参考，不替代医疗建议。",
+          "context_references": []
+        },
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": true
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": [
+          {
+            "stable_id": "fdc:169756",
+            "quantity_grams": "100",
+            "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+            "matched_alias": "米饭"
+          }
+        ]
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.is_partial": true,
+          "report.items": true,
+          "report.total": true,
+          "report.unaccounted_items": true,
+          "report.waiting_input": true,
+          "report.question_fields": true,
+          "report.disclaimer": true,
+          "report.source_references": true,
+          "report.totals": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.failed": true,
+          "forbidden.limit_reached": true,
+          "forbidden.waiting_input": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "0386b5bafbe1b2b951ca7b1a6fc980b9d647d3d24aebb72f3de634bcae84ba22",
+        "run_id_digest": "5742438828f9a4839bee58ce959c7f8b9c5202d0063642bb8e1e51ac560b552e"
+      }
+    },
+    {
+      "case_id": "phase02-024",
+      "case_hash": "4e1d39bab4c853123cf80e6ba482613bb0f236b615a1c0a263d637a130224868",
+      "observed": {
+        "state": "failed",
+        "trace": [
+          "parse_input"
+        ],
+        "events": [
+          "running",
+          "failed"
+        ],
+        "raw_operations": [
+          {
+            "phase": "case",
+            "operation": "parse_input"
+          }
+        ],
+        "ledger_events": [
+          {
+            "seq": 1,
+            "event_type": "running"
+          },
+          {
+            "seq": 2,
+            "event_type": "retryable"
+          }
+        ],
+        "scenario_evidence": {
+          "checkpoint_reopened": true
+        },
+        "runner_version": "phase02-scenarios.v3",
+        "event_projection_version": "phase02-ledger-events.v1",
+        "checkpoint_reopened": true,
+        "item_names": {},
+        "matched_aliases": {},
+        "state_digest": "95eb30706dd1baac8581d119d27b7c1ef732f7802b30ef174c9eb0d158d723e5",
+        "report": null,
+        "forbidden_outcomes": {
+          "provider_nutrition_value": true,
+          "chain_of_thought": true,
+          "no_raw_input_persisted": false
+        },
+        "provider_calls": [
+          "parse_meal"
+        ],
+        "resolved_foods": []
+      },
+      "assertions": {
+        "critical": {
+          "checkpoint_reopened": true,
+          "deterministic_tools_only": true,
+          "no_chain_of_thought": true
+        },
+        "high": {
+          "bounded_provider_calls": true,
+          "safe_event_sequence": true,
+          "no_invented_household_grams": true
+        },
+        "business": {
+          "state": true,
+          "trace": true,
+          "events": true,
+          "resolved_foods": true,
+          "report.presence": true,
+          "report.totals_consistent": true,
+          "runner_version": true,
+          "scenario.checkpoint_reopened": true,
+          "trace_evidence": true,
+          "event_evidence": true,
+          "forbidden.provider_nutrition_value": true,
+          "forbidden.chain_of_thought": true,
+          "forbidden.completed": true
+        }
+      },
+      "execution": {
+        "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
+        "thread_id_digest": "2667375eaf2070638067bbe4327ee349020a6766f44eb20ffbd0c123c6e51492",
+        "run_id_digest": "783cf5c0ddfd27d8f9df6d4ccd0fa0e45f2a8c6d6cb29565b0e12d3ec46d88ad"
+      }
+    }
+  ],
+  "summary": {
+    "critical_pass_percent": 100.0,
+    "high_pass_percent": 100.0,
+    "business_pass_percent": 87.5
+  },
+  "decision": "FAIL",
+  "evidence_hash": "438948ec3b18b7828fcdb6ee12d1eb1314daba9960a5ded7f0a48e14bf4289ab"
+}

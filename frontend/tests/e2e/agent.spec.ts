@@ -38,7 +38,7 @@ test.beforeAll(async ({ browser, request }) => {
   await context.close()
 })
 
-test.describe('phase 2 direct grams contract', () => {
+test.describe('meal analysis direct grams contract', () => {
   test('a normally registered user receives the controlled rice snapshot', async ({ page, request }) => {
     await clearMailbox(request)
     await page.goto('/register')
@@ -59,7 +59,7 @@ test.describe('phase 2 direct grams contract', () => {
     await expect(page.getByText('普通饮食参考，不替代医疗建议。')).toBeVisible()
   })
 
-  test('phase 2 reconnect reloads the same authoritative thread without a second analysis command', async ({ page, request }) => {
+  test('meal analysis reconnect reloads the same authoritative thread without a second analysis command', async ({ page, request }) => {
     await clearMailbox(request)
     await page.goto('/register')
     await registerAndActivate(page, request, {
@@ -89,7 +89,7 @@ test.describe('phase 2 direct grams contract', () => {
     expect(followupCommands).toBe(0)
   })
 
-  test('phase 2 resumes a single clarification, applies a correction, and hides a foreign thread', async ({ browser, page, request }) => {
+  test('meal analysis resumes a single clarification, applies a correction, and hides a foreign thread', async ({ browser, page, request }) => {
     await clearMailbox(request)
     const owner: E2eAccount = { email: 'agent-resume-owner@example.test', password: 'correct-horse-battery-staple' }
     await page.goto('/register')
@@ -124,7 +124,7 @@ test.describe('phase 2 direct grams contract', () => {
     await foreignContext.close()
   })
 
-  test('phase 2 delete thread requires confirmation and makes the public thread unavailable', async ({ page, request }) => {
+  test('meal analysis delete thread requires confirmation and makes the public thread unavailable', async ({ page, request }) => {
     await clearMailbox(request)
     const deleting: E2eAccount = { email: 'agent-delete@example.test', password: 'correct-horse-battery-staple' }
     await page.goto('/register')
@@ -148,7 +148,39 @@ test.describe('phase 2 direct grams contract', () => {
   })
 })
 
-test.describe('phase 3 multimodal image upload', () => {
+test.describe('multimodal image upload', () => {
+  test('a failed image upload retries the same file without switching to text', async ({ page, request }) => {
+    const retryAccount: E2eAccount = { email: 'agent-image-retry@example.test', password: 'correct-horse-battery-staple' }
+    await page.goto('/register')
+    await registerAndActivate(page, request, retryAccount)
+    await login(page, retryAccount, '/app/analyze')
+
+    const uploads: string[] = []
+    let textCommands = 0
+    page.on('request', (candidate) => {
+      if (candidate.method() === 'POST' && /\/api\/v1\/agent\/threads$/.test(candidate.url())) textCommands += 1
+    })
+    await page.route('**/api/v1/agent/threads/*/images', async (route) => {
+      uploads.push(route.request().url())
+      if (uploads.length === 1) await route.abort('failed')
+      else await route.continue()
+    })
+    await page.getByLabel('从相册选择上传').setInputFiles({
+      name: 'meal.png', mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP8zwACTGCSAQANHQEDgslx/wAAAABJRU5ErkJggg==', 'base64'),
+    })
+    await expect(page.getByRole('button', { name: '重新尝试', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: '重新尝试', exact: true }).click()
+
+    await expect(page.getByText('估算总热量', { exact: true })).toBeVisible()
+    await expect(page.getByText('估算重量', { exact: true })).toBeVisible()
+    await expect(page.getByRole('img', { name: '已选择的餐食图片' })).toBeVisible()
+    await expect(page.getByLabel('餐食描述')).toHaveCount(0)
+    expect(uploads).toHaveLength(2)
+    expect(uploads[1]).not.toBe(uploads[0])
+    expect(textCommands).toBe(0)
+  })
+
   test('a real authenticated page uploads one image and shows an explicitly estimated report', async ({ page, request }) => {
     await clearMailbox(request)
     const imageAccount: E2eAccount = { email: 'agent-image-upload@example.test', password: 'correct-horse-battery-staple' }
@@ -173,7 +205,7 @@ test.describe('phase 3 multimodal image upload', () => {
   })
 })
 
-test.describe('phase 4 direct preference memory', () => {
+test.describe('direct preference memory', () => {
   test('a real user can capture, maintain, delete, and refresh an explicit avoidance', async ({ page, request }) => {
     await clearMailbox(request)
     const memoryAccount: E2eAccount = {

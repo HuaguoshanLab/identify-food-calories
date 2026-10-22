@@ -537,7 +537,7 @@ def test_worker_claims_build_job_once_and_records_exact_completion_evidence(test
 def test_activation_requires_complete_hash_bound_build_and_replays_idempotently(test_engine, tmp_path) -> None:
     """An approval is durable evidence; it is never inferred from a CLI claim."""
     from app.nutrition.index_worker import CatalogEmbeddingWorker
-    from evals.phase_06_3.evaluate import build_release, verify_release
+    from evals.food_search.evaluate import build_release, verify_release
 
     release_path = tmp_path / "release.json"
     with Session(test_engine) as evaluation_session:

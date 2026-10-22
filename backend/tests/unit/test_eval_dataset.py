@@ -12,15 +12,15 @@ from evals.validate_dataset import DatasetValidationError, _canonical_hash, vali
 
 REQUIRED_TAGS = {
     "direct_grams",
-    "exact_household_portion",
+    "decimal_grams",
     "unique_alias",
     "multi_item",
-    "beverage_and_condiment",
+    "beverage_and_dairy",
 }
 
 
 def _dataset() -> Path:
-    return Path("evals/phase02-cases.jsonl")
+    return Path("evals/meal-cases.jsonl")
 
 
 def _validate(path: Path) -> None:

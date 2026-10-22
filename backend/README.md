@@ -207,6 +207,8 @@ docker compose up -d --wait postgres postgres-test mailpit
 
 图片分析先通过认证的 `POST /api/v1/agent/threads/image` 创建空图片线程，再以 multipart `POST /api/v1/agent/threads/{thread_id}/images` 上传且必须带 `Idempotency-Key`；不需要伪造文字命令。服务端先验证线程所有权，再按 MIME、大小、像素和真实解码规则归一化图片；持久化层只保留 opaque locator、digest、尺寸、过期/删除状态与受控调用计量。视觉调用结束后立即删除临时文件；保留 worker 会重试清理过期或待删除的 handle。线程快照只额外提供安全 recovery code，绝不公开 Provider 原文。
 
+图片上传成功但识别立即失败时，先检查同一 `QWEN_BASE_URL`、Key 对应的 `/models` 是否包含 `QWEN_MODEL`；`404 / model_not_found` 是模型不可用，重传图片不会解决。适配器将其归为 `VISION_MODEL_UNAVAILABLE`，不自动换模型。当前模板使用 Qwen3-VL-Plus，并按北京区人民币原价设置三档输入/输出计量（每百万 Tokens：1/10、1.5/15、3/30）；切换模型时必须同步价格快照，不能沿用 Flash 价格。Qwen3-VL 请求像素最多为 16,777,216，适配器会收紧请求预算；上传安全像素上限独立保留。
+
 测试必须显式使用 `APP_ENV=test` 和独立的 `TEST_DATABASE_URL`；配置保护会拒绝 SQLite、开发库以及不以 `_test` 结尾的测试库。
 
 所有真实 PostgreSQL 测试 child 必须通过受版本控制的环境合同和唯一 wrapper 启动；wrapper 保持 `DATABASE_URL` 指向开发哨兵、`TEST_DATABASE_URL` 指向隔离库，拒绝同目标、非 loopback、错误端口或错误库名，且不回显密码：

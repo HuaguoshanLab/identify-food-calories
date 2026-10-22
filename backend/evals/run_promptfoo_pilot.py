@@ -40,10 +40,10 @@ class CallEvidence:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, default=Path("evals/promptfoo-pilot-phase2.yaml"))
-    parser.add_argument("--dataset", type=Path, default=Path("evals/phase02-cases.jsonl"))
-    parser.add_argument("--code-eval", type=Path, default=Path("evals/phase2-code-eval.json"))
-    parser.add_argument("--output", type=Path, default=Path("evals/promptfoo-pilot-phase2.json"))
+    parser.add_argument("--config", type=Path, default=Path("evals/promptfoo-pilot-meal.yaml"))
+    parser.add_argument("--dataset", type=Path, default=Path("evals/meal-cases.jsonl"))
+    parser.add_argument("--code-eval", type=Path, default=Path("evals/meal-project-v2-result.json"))
+    parser.add_argument("--output", type=Path, default=Path("evals/promptfoo-pilot-meal.json"))
     parser.add_argument("--preflight-only", action="store_true")
     args = parser.parse_args()
 
@@ -100,7 +100,7 @@ def main() -> int:
 
     calls: list[CallEvidence] = []
     spent_cny = Decimal("0")
-    with tempfile.TemporaryDirectory(prefix="phase2-promptfoo-pilot-") as directory:
+    with tempfile.TemporaryDirectory(prefix="meal-promptfoo-pilot-") as directory:
         temp_dir = Path(directory)
         for index, case_id in enumerate(call_ids):
             if spent_cny + maximum_per_call_usd * FX_CNY_PER_USD_CEILING > BUDGET_CNY:

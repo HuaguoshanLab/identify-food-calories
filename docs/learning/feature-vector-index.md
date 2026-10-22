@@ -132,11 +132,11 @@ return self._write_back(claimed, tuple(result.vectors[0].values))
 [backend/app/admin/service.py](../../backend/app/admin/service.py) 的 `activate_vector_space`。
 
 ```python
-release = self._load_phase063_release(release_path)
+release = self._load_food_search_release(release_path)
 space = self._repository.get_catalog_vector_space_by_id(vector_space_id)
 if space is None:
     raise CatalogVectorSpaceActivationConflict("target vector space is missing")
-if any(getattr(space, field) != value for field, value in _PHASE063_RELEASE_SPACE.items()):
+if any(getattr(space, field) != value for field, value in _FOOD_SEARCH_RELEASE_SPACE.items()):
     raise CatalogVectorSpaceActivationConflict("target vector space does not match frozen release identity")
 
 build = self._repository.get_catalog_vector_space_build_for_activation(build_id)

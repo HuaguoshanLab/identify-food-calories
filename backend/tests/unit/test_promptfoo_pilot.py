@@ -34,7 +34,7 @@ from evals.run_promptfoo_release import (  # noqa: E402
 )
 
 
-PILOT_CONFIG = Path("evals/promptfoo-pilot-phase2.yaml")
+PILOT_CONFIG = Path("evals/promptfoo-pilot-meal.yaml")
 
 
 def test_pilot_config_is_fixed_to_eight_serial_non_release_calls() -> None:
@@ -65,7 +65,7 @@ def test_release_contract_is_fixed_and_materializes_only_explicit_expert_fields(
     output = tmp_path / "expert-signoff.json"
 
     _materialize_signoff(
-        template=Path("evals/expert-signoff-phase2.template.md"),
+        template=Path("tests/fixtures/eval_history/expert-signoff-phase2.template.md"),
         output=output,
         dataset_hash="a" * 64,
         code_eval_hash="b" * 64,
@@ -91,6 +91,19 @@ def test_release_contract_is_fixed_and_materializes_only_explicit_expert_fields(
         ("phase02-009", "yu-nutritionist"): 5,
         ("phase02-009", "chen-food-data-admin"): 4,
     }
+
+
+def test_current_unsigned_template_cannot_materialize_expert_approval(tmp_path: Path) -> None:
+    output = tmp_path / "unsigned-signoff.json"
+    with pytest.raises(ValueError, match="confirmations are incomplete"):
+        _materialize_signoff(
+            template=Path("evals/expert-signoff-meal.template.md"),
+            output=output,
+            dataset_hash="a" * 64,
+            code_eval_hash="b" * 64,
+            judge_scores={f"phase02-{number:03d}": 5 for number in range(6, 11)},
+        )
+    assert not output.exists()
 
 
 def test_release_prompt_uses_a_new_strict_json_contract() -> None:

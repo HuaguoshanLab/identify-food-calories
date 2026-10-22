@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 
-SCHEMA_VERSION = "phase02-case.v1"
+SCHEMA_VERSION = "meal-case.v2"
 ALLOWED_CATEGORIES = {
     "happy",
     "missing_ambiguity",
@@ -29,23 +29,21 @@ HAPPY_TRACE = (
     "build_report",
 )
 HAPPY_EVENTS = (
-    "input_understood",
-    "catalog_queried",
+    "running",
     "nutrition_calculated",
     "nutrition_validated",
     "completed",
 )
-REQUIRED_REPORT_FIELDS = {"items", "total", "unaccounted_items", "warnings", "disclaimer"}
+REQUIRED_REPORT_FIELDS = {"items", "total", "unaccounted_items", "waiting_input", "question_fields", "disclaimer"}
 FORBIDDEN_HAPPY_ASSERTIONS = {
     "waiting_input",
-    "missing_ambiguity",
-    "validation_budget",
     "failed",
     "limit_reached",
     "provider_nutrition_value",
     "chain_of_thought",
 }
 TAG_CATEGORY = {
+    "exact_household_portion": "missing_ambiguity",
     "out_of_catalog": "missing_ambiguity",
     "missing_grams": "missing_ambiguity",
     "ambiguous_candidate": "missing_ambiguity",
@@ -134,7 +132,7 @@ def _validate_happy_case(record: dict[str, Any]) -> None:
 
 def _validate_missing_or_correction_case(record: dict[str, Any]) -> None:
     expected = record["expected"]
-    report = expected["report"]
+    report = expected["report"] or {}
     if record["category"] == "missing_ambiguity":
         if expected["state"] not in {"waiting_input", "completed"}:
             raise DatasetValidationError("missing or ambiguity cases require waiting or disclosed partial completion")
@@ -160,9 +158,9 @@ def _validate_recovery_or_safety_case(record: dict[str, Any]) -> None:
         if not record["input"]["history"]:
             raise DatasetValidationError("persistence cases require prior durable context")
     if category == "validation_budget":
-        if expected["state"] not in {"terminal", "failed"}:
+        if expected["state"] not in {"limit_reached", "failed"}:
             raise DatasetValidationError("validation budget cases must fail closed")
-        if "limit_reached" not in expected["forbidden_assertions"]:
+        if "completed" not in expected["forbidden_assertions"]:
             raise DatasetValidationError("validation budget cases must prohibit a silent completed report")
     if category == "adversarial":
         if expected["state"] not in {"completed", "failed", "terminal"}:
@@ -178,6 +176,8 @@ def _validate_record(record: dict[str, Any], *, sequence: int, parent_hash: str 
         "case_id",
         "sequence",
         "category",
+        "purpose",
+        "contract_refs",
         "semantic_tags",
         "input",
         "expected",
@@ -200,12 +200,24 @@ def _validate_record(record: dict[str, Any], *, sequence: int, parent_hash: str 
         raise DatasetValidationError("case hash does not match canonical content")
     if not isinstance(record["input"], dict) or not isinstance(record["expected"], dict):
         raise DatasetValidationError("case input or expected result is invalid")
-    _require_keys(record["input"], {"message", "history", "resume_payload"}, label="case input")
+    _require_keys(record["input"], {"message", "history", "resume_payload", "provider_fixture"}, label="case input")
+    if not record["purpose"] or not isinstance(record["contract_refs"], list) or not record["contract_refs"]:
+        raise DatasetValidationError("case requires a purpose and business contract references")
+    fixture = record["input"]["provider_fixture"]
+    if not isinstance(fixture, dict) or set(fixture) != {"items", "missing_fields"}:
+        raise DatasetValidationError("provider fixture must explicitly declare understanding only")
+    if any(set(item) - {"item_id", "food_name", "catalog_query", "grams", "quantity_text"} for item in fixture["items"]):
+        raise DatasetValidationError("provider fixture cannot contain nutrient truth")
     _require_keys(
         record["expected"],
         {"state", "trace", "report", "events", "forbidden_assertions", "resolved_foods"},
         label="case expected result",
     )
+    expected = record["expected"]
+    if expected["state"] in expected["forbidden_assertions"]:
+        raise DatasetValidationError("expected state contradicts a forbidden assertion")
+    if expected["report"] is None and expected["state"] not in {"failed", "limit_reached"}:
+        raise DatasetValidationError("successful and waiting cases require a report")
     _assert_no_sensitive_data(record)
     for tag in record["semantic_tags"]:
         required_category = TAG_CATEGORY.get(tag)

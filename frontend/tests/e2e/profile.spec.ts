@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import { clearMailbox, login, registerAndActivate, type E2eAccount } from './auth-helpers'
 
-test.describe('phase 5 personal profile', () => {
+test.describe('personal profile', () => {
   test('a real user can view, edit, and delete only body and goal details', async ({ page, request }) => {
     await clearMailbox(request)
     const account: E2eAccount = { email: 'planning-profile@example.test', password: 'correct-horse-battery-staple' }
