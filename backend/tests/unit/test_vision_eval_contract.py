@@ -73,7 +73,7 @@ def test_catalog_macro_metrics_do_not_hide_cross_case_mismatches(tmp_path: Path,
 
     async def wrong_food(case):
         actual = await replay(case)
-        if case["case_id"] == "phase03-001":
+        if case["case_id"] == "vision-001":
             actual["catalog_food_ids"] = ["fdc:171413"]
         return actual
 
@@ -92,7 +92,7 @@ def test_wrong_or_missing_estimate_fails_even_below_mape_threshold(tmp_path: Pat
 
     async def wrong_grams(case):
         actual = await replay(case)
-        if case["case_id"] == "phase03-001":
+        if case["case_id"] == "vision-001":
             actual["estimated_grams"] = grams
         return actual
 

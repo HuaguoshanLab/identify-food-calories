@@ -13,14 +13,14 @@ prompts:
     你是只评估用户可见中文追问/失败反馈质量的 Judge。不能判断营养真值。
     对输入按 1-5 打分，只输出 JSON: {"score": number}。
 tests:
-  - vars: {case_id: phase02-001, text: "请补充份量。"}
-  - vars: {case_id: phase02-002, text: "请选择受控份量。"}
-  - vars: {case_id: phase02-003, text: "已完成，普通饮食参考，不替代医疗建议。"}
-  - vars: {case_id: phase02-004, text: "已列出全部项目。"}
-  - vars: {case_id: phase02-005, text: "目录外项目未计入汇总。"}
-  - vars: {case_id: phase02-006, text: "请一次补充所有阻塞字段。"}
-  - vars: {case_id: phase02-007, text: "请确认烹饪状态。"}
-  - vars: {case_id: phase02-008, text: "请提供可食部克数。"}
+  - vars: {case_id: meal-001, text: "请补充份量。"}
+  - vars: {case_id: meal-002, text: "请选择受控份量。"}
+  - vars: {case_id: meal-003, text: "已完成，普通饮食参考，不替代医疗建议。"}
+  - vars: {case_id: meal-004, text: "已列出全部项目。"}
+  - vars: {case_id: meal-005, text: "目录外项目未计入汇总。"}
+  - vars: {case_id: meal-006, text: "请一次补充所有阻塞字段。"}
+  - vars: {case_id: meal-007, text: "请确认烹饪状态。"}
+  - vars: {case_id: meal-008, text: "请提供可食部克数。"}
 evaluateOptions:
   repeat: 1
   maxConcurrency: 1

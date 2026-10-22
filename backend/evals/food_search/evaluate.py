@@ -58,8 +58,8 @@ from app.planning.models import ManagedRecipeCandidate
 from app.planning.service import PlanningService
 
 
-CASE_SCHEMA_VERSION = "retrieval-case.v2"
-EVALUATOR_VERSION = "phase063-evaluator.v3"
+CASE_SCHEMA_VERSION = "food_search-case.v2"
+EVALUATOR_VERSION = "food_search-evaluator.v3"
 CASE_FIELDS = (
     "schema_version",
     "case_id",
@@ -85,7 +85,7 @@ EXPECTED_FIELDS = (
     "execution_mode",
 )
 REQUIRED_CASE_KINDS = frozenset({"exact", "non_exact", "ambiguity", "eligibility", "failure_determinism"})
-RELEASE_SCHEMA_VERSION = "phase063-release.v3"
+RELEASE_SCHEMA_VERSION = "food_search-release.v3"
 RELEASE_FIELDS = frozenset({"schema_version", "evaluator_version", "decision", "input_hashes", "snapshot", "metrics", "cases", "evidence_hash"})
 RELEASE_CASE_FIELDS = frozenset({"case_id", "case_hash", "action", "candidate_ids", "exact_sql", "text_sql", "vector_sql", "graph_calls", "graph_semantics", "assertions"})
 RELEASE_ASSERTION_FIELDS = frozenset({"action", "targets", "excluded", "channel", "execution_mode", "versions", "candidate_bound", "meal_graph", "planning_graph", "flow_semantics", "relations"})
@@ -165,7 +165,7 @@ def validate_dataset(dataset: Path) -> list[dict[str, Any]]:
             raise EvaluationContractError("case contains a forbidden sensitive or privacy field")
         if tuple(row) != CASE_FIELDS:
             raise EvaluationContractError("case fields or field order do not match the frozen contract")
-        if row["schema_version"] != CASE_SCHEMA_VERSION or row["case_id"] != f"phase063-{sequence:03d}" or row["sequence"] != sequence:
+        if row["schema_version"] != CASE_SCHEMA_VERSION or row["case_id"] != f"food_search-{sequence:03d}" or row["sequence"] != sequence:
             raise EvaluationContractError("case version, identifier, or sequence is invalid")
         if not isinstance(row["query"], str) or not row["query"] or not isinstance(row["fixture_snapshot"], str) or not row["fixture_snapshot"].startswith("synthetic:"):
             raise EvaluationContractError("case query or synthetic snapshot is invalid")

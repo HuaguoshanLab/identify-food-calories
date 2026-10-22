@@ -110,7 +110,7 @@ def test_evaluator_exposes_hash_bound_real_postgresql_release_contract() -> None
 
     from evals.food_search import evaluate
 
-    assert evaluate.EVALUATOR_VERSION == "phase063-evaluator.v3"
+    assert evaluate.EVALUATOR_VERSION == "food_search-evaluator.v3"
     assert "SqlAlchemyHybridFoodSearchRepository" in evaluate.__doc__
     assert hasattr(evaluate, "build_release")
     assert hasattr(evaluate, "verify_release")

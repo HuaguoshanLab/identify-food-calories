@@ -65,7 +65,7 @@ def main() -> int:
     maximum_total_cny = maximum_per_call_usd * MAX_CALLS * FX_CNY_PER_USD_CEILING
 
     common = {
-        "schema_version": "phase2-promptfoo-pilot-v1",
+        "schema_version": "meal-promptfoo-pilot-v1",
         "release_eligible": False,
         "model": settings.deepseek_model,
         "calls_authorized": MAX_CALLS,
@@ -187,7 +187,7 @@ def _validate_config(path: Path, config_bytes: bytes, call_ids: list[str]) -> No
 def _case_ids(path: Path) -> list[str]:
     import re
 
-    return re.findall(r"case_id:\s*(phase02-\d+)", path.read_text(encoding="utf-8"))
+    return re.findall(r"case_id:\s*(meal-\d+)", path.read_text(encoding="utf-8"))
 
 
 def _call_evidence(

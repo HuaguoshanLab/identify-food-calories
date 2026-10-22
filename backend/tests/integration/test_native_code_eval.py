@@ -21,35 +21,35 @@ def test_frozen_evaluator_runs_native_graph_checkpoints_and_resumes(tmp_path):
     assert report["summary"]["critical_pass_percent"] == 100.0
     assert report["summary"]["high_pass_percent"] == 100.0
     assert report["summary"]["business_pass_percent"] < 100.0
-    household = next(case for case in report["cases"] if case["case_id"] == "phase02-009")
+    household = next(case for case in report["cases"] if case["case_id"] == "meal-009")
     assert household["observed"]["state"] == "waiting_input"
     assert household["assertions"]["business"]["state"] is True
     rows = {case["case_id"]: case for case in report["cases"]}
-    assert rows["phase02-001"]["assertions"]["business"]["trace"] is True
-    assert rows["phase02-001"]["assertions"]["business"]["report.disclaimer"] is True
-    assert all(rows["phase02-001"]["assertions"]["business"].values())
+    assert rows["meal-001"]["assertions"]["business"]["trace"] is True
+    assert rows["meal-001"]["assertions"]["business"]["report.disclaimer"] is True
+    assert all(rows["meal-001"]["assertions"]["business"].values())
     assert all(case["assertions"]["business"]["trace_evidence"] for case in report["cases"])
     assert all(case["assertions"]["business"]["event_evidence"] for case in report["cases"])
     for case in report["cases"]:
         assert all(passed for name, passed in case["assertions"]["business"].items() if name.startswith("scenario."))
     for number, name in [(7, "鸡肉"), (8, "带骨鸡腿")]:
-        items = rows[f"phase02-{number:03d}"]["observed"]["report"]["understood_items"]
+        items = rows[f"meal-{number:03d}"]["observed"]["report"]["understood_items"]
         assert items[0]["name"] == name
-    corrected = rows["phase02-012"]["observed"]["report"]["understood_items"][0]
+    corrected = rows["meal-012"]["observed"]["report"]["understood_items"][0]
     assert "Egg, whole" in corrected["name"] and corrected["grams"] == "55"
-    assert rows["phase02-014"]["observed"]["scenario_evidence"]["intermediate_correction_observed"] is True
-    assert rows["phase02-016"]["observed"]["scenario_evidence"]["foreign_access_denied"] is True
-    assert rows["phase02-017"]["observed"]["scenario_evidence"]["crash_left_running_ledger"] is True
-    assert rows["phase02-018"]["observed"]["scenario_evidence"]["cursor_replay_exact"] is True
-    assert rows["phase02-019"]["observed"]["scenario_evidence"]["no_reexecution"] is True
-    assert rows["phase02-020"]["observed"]["trace"] == ["parse_input", "validate_input"]
-    assert rows["phase02-021"]["observed"]["scenario_evidence"]["validation_fault_exercised"] is True
-    assert rows["phase02-021"]["assertions"]["business"]["state"] is False
-    assert rows["phase02-022"]["observed"]["provider_calls"] == []
+    assert rows["meal-014"]["observed"]["scenario_evidence"]["intermediate_correction_observed"] is True
+    assert rows["meal-016"]["observed"]["scenario_evidence"]["foreign_access_denied"] is True
+    assert rows["meal-017"]["observed"]["scenario_evidence"]["crash_left_running_ledger"] is True
+    assert rows["meal-018"]["observed"]["scenario_evidence"]["cursor_replay_exact"] is True
+    assert rows["meal-019"]["observed"]["scenario_evidence"]["no_reexecution"] is True
+    assert rows["meal-020"]["observed"]["trace"] == ["parse_input", "validate_input"]
+    assert rows["meal-021"]["observed"]["scenario_evidence"]["validation_fault_exercised"] is True
+    assert rows["meal-021"]["assertions"]["business"]["state"] is False
+    assert rows["meal-022"]["observed"]["provider_calls"] == []
     for number in (15, 17):
-        assert rows[f"phase02-{number:03d}"]["observed"]["scenario_evidence"]["resume_applied"] is True
+        assert rows[f"meal-{number:03d}"]["observed"]["scenario_evidence"]["resume_applied"] is True
         assert any(record["phase"] == "setup" and record["operation"] == "interrupt"
-                   for record in rows[f"phase02-{number:03d}"]["observed"]["raw_operations"])
+                   for record in rows[f"meal-{number:03d}"]["observed"]["raw_operations"])
     assert report["real_model_evaluated"] is False
     assert report["sse_transport_evaluated"] is False
 

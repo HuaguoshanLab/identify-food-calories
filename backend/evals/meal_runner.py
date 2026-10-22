@@ -30,8 +30,8 @@ from app.providers.reasoning.dto import (
 from app.providers.reasoning.fake import FakeReasoningModelProvider
 
 
-RUNNER_VERSION = "phase02-scenarios.v3"
-EVENT_PROJECTION_VERSION = "phase02-ledger-events.v1"
+RUNNER_VERSION = "meal-scenarios.v3"
+EVENT_PROJECTION_VERSION = "meal-ledger-events.v1"
 EVENT_ALIASES = {"completed_validated": "completed", "tool_calculation": "nutrition_calculated",
                  "validation": "nutrition_validated", "retryable": "failed", "terminal": "failed"}
 

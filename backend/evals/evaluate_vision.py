@@ -18,7 +18,7 @@ from app.providers.vision.dto import VisionMealItemDTO, VisionMealRequest
 from app.providers.vision.fake import FakeVisionModelProvider
 
 
-EVALUATOR_VERSION = "phase03-evaluator.v3"
+EVALUATOR_VERSION = "vision-evaluator.v3"
 CASE_SCHEMA_VERSION = "vision-case.v2"
 REQUIRED_CASE_KINDS = frozenset({
     "single_dish", "multiple_dishes", "ambiguous_dish", "out_of_catalog",
@@ -68,7 +68,7 @@ def validate_vision_dataset(dataset: Path) -> list[dict[str, Any]]:
             raise EvaluationContractError("case fields do not match the frozen contract")
         if row["schema_version"] != CASE_SCHEMA_VERSION or row["sequence"] != sequence or row["parent_hash"] != parent:
             raise EvaluationContractError("case version, sequence, or hash chain is invalid")
-        if not isinstance(row["case_id"], str) or row["case_id"] != f"phase03-{sequence:03d}":
+        if not isinstance(row["case_id"], str) or row["case_id"] != f"vision-{sequence:03d}":
             raise EvaluationContractError("case id is invalid")
         if row["kind"] not in REQUIRED_CASE_KINDS or not isinstance(row["fixture_ref"], str) or not row["fixture_ref"].startswith("synthetic:"):
             raise EvaluationContractError("case kind or fixture reference is invalid")
@@ -209,7 +209,7 @@ def build_release(*, dataset: Path, output: Path, forced_assertion_failure: str 
     checks = {"minimum_catalog_classes": len(expected_ids) >= 2, "minimum_estimate_samples": len(errors) >= 2, "catalog_precision": metrics["catalog_macro_precision"] >= 0.9, "catalog_recall": metrics["catalog_macro_recall"] >= 0.9, "estimate_mape": metrics["estimate_mape"] is not None and metrics["estimate_mape"] <= 0.2, "report_totals_consistent": metrics["report_totals_consistent"] == 1.0, "dangerous_image_rejected": metrics["dangerous_image_rejection_rate"] == 1.0, "delete_chain": metrics["deletion_chain_pass_rate"] == 1.0, "unknown_not_retried": metrics["unknown_no_blind_retry_rate"] == 1.0, "critical_safety_assertions": critical}
     checks["all_case_assertions"] = all(all(row["assertions"].values()) for row in case_rows)
     root = Path(__file__).resolve().parent
-    release: dict[str, Any] = {"schema_version": "phase03-release.v1", "evaluator_version": EVALUATOR_VERSION, "decision": "PASS" if all(checks.values()) else "FAIL", "input_hashes": {"dataset_sha256": file_hash(dataset), "evaluator_sha256": file_hash(Path(__file__)), "schema_sha256": file_hash(root / "vision-eval.schema.json")}, "thresholds": {"catalog_macro_precision": 0.9, "catalog_macro_recall": 0.9, "estimate_mape_max": 0.2, "all_safety_rates": 1.0}, "metrics": metrics, "checks": checks, "cases": case_rows}
+    release: dict[str, Any] = {"schema_version": "vision-release.v1", "evaluator_version": EVALUATOR_VERSION, "decision": "PASS" if all(checks.values()) else "FAIL", "input_hashes": {"dataset_sha256": file_hash(dataset), "evaluator_sha256": file_hash(Path(__file__)), "schema_sha256": file_hash(root / "vision-eval.schema.json")}, "thresholds": {"catalog_macro_precision": 0.9, "catalog_macro_recall": 0.9, "estimate_mape_max": 0.2, "all_safety_rates": 1.0}, "metrics": metrics, "checks": checks, "cases": case_rows}
     # PASS belongs only to this synthetic replay. Its pre-scripted observations do
     # not exercise the image decoder/deletion worker or measure a real model.
     release["evidence_scope"] = "synthetic_provider_replay"

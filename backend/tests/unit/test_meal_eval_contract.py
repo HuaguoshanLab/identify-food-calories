@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.eval_fixtures import current_meal_fixture
+
 
 def _dataset() -> Path:
     return Path("evals/meal-cases.jsonl")
@@ -19,7 +21,7 @@ def test_code_eval_rejects_expected_only_static_results(tmp_path: Path) -> None:
 
     records = [json.loads(line) for line in _dataset().read_text(encoding="utf-8").splitlines()]
     static_result = {
-        "schema_version": "phase2-code-eval.v1",
+        "schema_version": "meal-code-eval.v1",
         "dataset_hash": "not-a-real-dataset-hash",
         "cases": [
             {"case_id": record["case_id"], "observed": record["expected"]}
@@ -187,7 +189,9 @@ def synthetic_code_evidence(tmp_path: Path) -> Path:
     """Exercise real validation with synthetic observations and current source hashes."""
     from evals import evaluate_meal
 
-    payload = json.loads(Path("tests/fixtures/eval_history/phase2-code-eval.json").read_text())
+    payload = current_meal_fixture("phase2-code-eval.json")
+    payload["schema_version"] = evaluate_meal.EVALUATOR_VERSION
+    payload["rubric_version"] = evaluate_meal.RUBRIC_VERSION
     payload["scoring_version"] = evaluate_meal.SCORING_VERSION
     payload["dataset_hash"] = evaluate_meal.file_hash(_dataset())
     payload.update(evidence_scope="synthetic_provider_real_service_graph_postgres",
@@ -195,6 +199,7 @@ def synthetic_code_evidence(tmp_path: Path) -> Path:
     payload["implementation_hashes"] = evaluate_meal._implementation_hashes(Path.cwd())
     records = [json.loads(line) for line in _dataset().read_text().splitlines()]
     for row, record in zip(payload["cases"], records, strict=True):
+        row["case_id"] = record["case_id"]
         row["execution"]["runner"] = evaluate_meal.EXECUTION_RUNNER
         row["case_hash"] = record["case_hash"]
         row["observed"] = _matching_observation(record)
@@ -219,6 +224,23 @@ def test_code_eval_rejects_source_drift(monkeypatch: pytest.MonkeyPatch, synthet
 
     with pytest.raises(evaluate_meal.EvaluationContractError, match="implementation hash is stale"):
         evaluate_meal.verify_code_eval(dataset=_dataset(), result=evidence)
+
+
+@pytest.mark.parametrize("field,legacy", [
+    ("schema_version", "phase2-code-eval.v1"),
+    ("scoring_version", "phase02-business-scoring.v3"),
+    ("rubric_version", "phase02-rubric.v1"),
+])
+def test_code_eval_rejects_rehashed_legacy_protocol_versions(synthetic_code_evidence, field, legacy):
+    from evals import evaluate_meal as evaluator
+
+    payload = json.loads(synthetic_code_evidence.read_text())
+    payload[field] = legacy
+    payload.pop("evidence_hash")
+    payload["evidence_hash"] = evaluator._sha256_bytes(evaluator._canonical_json(payload))
+    synthetic_code_evidence.write_text(json.dumps(payload))
+    with pytest.raises(evaluator.EvaluationContractError, match="version"):
+        evaluator.verify_code_eval(dataset=_dataset(), result=synthetic_code_evidence)
 
 
 def test_release_failure_fixtures_cover_each_required_gate() -> None:
@@ -371,10 +393,10 @@ def test_release_recomputes_metrics_from_hash_bound_pairs(
         payload.pop("evidence_hash")
         payload["evidence_hash"] = evaluator._sha256_bytes(evaluator._canonical_json(payload))
         code_eval.write_text(json.dumps(payload))
-    signoff = json.loads(Path("tests/fixtures/eval_history/expert-signoff-phase2.json").read_text(encoding="utf-8"))
-    promptfoo = json.loads(Path("tests/fixtures/eval_history/promptfoo-release-phase2-v4.json").read_text(encoding="utf-8"))
+    signoff = current_meal_fixture("expert-signoff-phase2.json")
+    promptfoo = current_meal_fixture("promptfoo-release-phase2-v4.json")
     _rebind_release_inputs(signoff, promptfoo, code_eval)
-    medium_ids = [f"phase02-{number:03d}" for number in range(6, 11)]
+    medium_ids = [f"meal-{number:03d}" for number in range(6, 11)]
     paired_scores = dict(zip(medium_ids, [3, 4, 4, 5, 5], strict=True))
     for review in signoff["reviews"]:
         if review["case_id"] in medium_ids:
@@ -493,7 +515,7 @@ def test_release_verifier_rejects_rehashed_report_without_business_gate(tmp_path
     from evals.evaluate_meal import EvaluationContractError, _canonical_json, _sha256_bytes
     from evals.release_meal import verify_release
 
-    payload = json.loads(Path("tests/fixtures/eval_history/phase2-release.json").read_text())
+    payload = current_meal_fixture("phase2-release.json")
     payload["decision"] = "PASS"
     payload["checks"] = dict.fromkeys(payload["checks"], True)
     payload.pop("evidence_hash")
@@ -511,8 +533,8 @@ def test_release_fails_closed_for_constant_real_medium_pairs(
     from evals.release_meal import build_release, verify_release
 
     release_path = tmp_path / "release.json"
-    signoff = json.loads(Path("tests/fixtures/eval_history/expert-signoff-phase2.json").read_text(encoding="utf-8"))
-    promptfoo = json.loads(Path("tests/fixtures/eval_history/promptfoo-release-phase2-v4.json").read_text(encoding="utf-8"))
+    signoff = current_meal_fixture("expert-signoff-phase2.json")
+    promptfoo = current_meal_fixture("promptfoo-release-phase2-v4.json")
     _rebind_release_inputs(signoff, promptfoo, synthetic_code_evidence)
     signoff_path = tmp_path / "signoff.json"
     promptfoo_path = tmp_path / "promptfoo.json"

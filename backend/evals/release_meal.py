@@ -30,7 +30,7 @@ from evals.evaluate_meal import (
 )
 
 
-RELEASE_SCHEMA_VERSION = "phase2-release.v1"
+RELEASE_SCHEMA_VERSION = "meal-release.v1"
 RELEASE_THRESHOLDS = {
     "critical_pass_percent": 100.0,
     "high_pass_percent": 95.0,
@@ -65,7 +65,7 @@ def _release_promptfoo(
     if FORBIDDEN_MACHINE_FIELDS & set(payload):
         raise EvaluationContractError("Promptfoo machine evidence contains forbidden raw fields")
     fixed_contract = {
-        "schema_version": "phase2-promptfoo-release.v1",
+        "schema_version": "meal-promptfoo-release.v1",
         "status": "completed",
         "dataset_hash": dataset_hash,
         "code_eval_hash": code_eval_hash,

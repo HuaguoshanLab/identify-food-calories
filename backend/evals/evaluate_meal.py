@@ -33,10 +33,10 @@ if __package__ in {None, ""}:  # Support the documented ``python evals/evaluate_
 from evals.validate_dataset import validate_dataset
 
 
-EVALUATOR_VERSION = "phase2-code-eval.v1"
-SCORING_VERSION = "phase02-business-scoring.v3"
+EVALUATOR_VERSION = "meal-code-eval.v1"
+SCORING_VERSION = "meal-business-scoring.v3"
 EXECUTION_RUNNER = "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer"
-RUBRIC_VERSION = "phase02-rubric.v1"
+RUBRIC_VERSION = "meal-rubric.v1"
 REQUIRED_FAILURE_FIXTURES = frozenset(
     {
         "missing-nutritionist",
@@ -438,7 +438,7 @@ def load_failure_fixtures(path: Path) -> list[dict[str, object]]:
 
 def _validate_promptfoo_config(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
-    for required in ("phase02-001", "phase02-012", "repeat: 3", "--no-cache", "network_failure", "product_failure"):
+    for required in ("meal-001", "meal-012", "repeat: 3", "--no-cache", "network_failure", "product_failure"):
         if required not in text:
             raise EvaluationContractError("promptfoo config lacks fixed release contract")
     if text.count("case_id:") != 12:

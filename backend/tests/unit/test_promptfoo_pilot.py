@@ -64,12 +64,16 @@ def test_release_contract_is_fixed_and_materializes_only_explicit_expert_fields(
     validate_release_config(config.read_bytes())
     output = tmp_path / "expert-signoff.json"
 
+    # Historical confirmations are synthetic parser input only; never update the original.
+    template = tmp_path / "synthetic-meal-template.md"
+    template.write_text(Path("tests/fixtures/eval_history/expert-signoff-phase2.template.md")
+                        .read_text().replace("phase02", "meal"))
     _materialize_signoff(
-        template=Path("tests/fixtures/eval_history/expert-signoff-phase2.template.md"),
+        template=template,
         output=output,
         dataset_hash="a" * 64,
         code_eval_hash="b" * 64,
-        judge_scores={f"phase02-{number:03d}": 5 for number in range(6, 11)},
+        judge_scores={f"meal-{number:03d}": 5 for number in range(6, 11)},
     )
 
     import json
@@ -78,18 +82,18 @@ def test_release_contract_is_fixed_and_materializes_only_explicit_expert_fields(
     assert RELEASE_MAX_CALLS == 36
     assert len(document["reviews"]) == 48
     assert {item["case_id"] for item in document["judge_scores"]} == {
-        f"phase02-{number:03d}" for number in range(6, 11)
+        f"meal-{number:03d}" for number in range(6, 11)
     }
     medium_scores = {
         (item["case_id"], item["pseudonym"]): item["medium_human_score"]
         for item in document["reviews"]
-        if item["case_id"] in {"phase02-007", "phase02-009"}
+        if item["case_id"] in {"meal-007", "meal-009"}
     }
     assert medium_scores == {
-        ("phase02-007", "yu-nutritionist"): 4,
-        ("phase02-007", "chen-food-data-admin"): 5,
-        ("phase02-009", "yu-nutritionist"): 5,
-        ("phase02-009", "chen-food-data-admin"): 4,
+        ("meal-007", "yu-nutritionist"): 4,
+        ("meal-007", "chen-food-data-admin"): 5,
+        ("meal-009", "yu-nutritionist"): 5,
+        ("meal-009", "chen-food-data-admin"): 4,
     }
 
 
@@ -101,7 +105,18 @@ def test_current_unsigned_template_cannot_materialize_expert_approval(tmp_path: 
             output=output,
             dataset_hash="a" * 64,
             code_eval_hash="b" * 64,
-            judge_scores={f"phase02-{number:03d}": 5 for number in range(6, 11)},
+            judge_scores={f"meal-{number:03d}": 5 for number in range(6, 11)},
+        )
+    assert not output.exists()
+
+
+def test_historical_template_cannot_materialize_current_expert_approval(tmp_path: Path) -> None:
+    output = tmp_path / "legacy-signoff.json"
+    with pytest.raises(ValueError, match="exactly 24 case rows"):
+        _materialize_signoff(
+            template=Path("tests/fixtures/eval_history/expert-signoff-phase2.template.md"),
+            output=output, dataset_hash="a" * 64, code_eval_hash="b" * 64,
+            judge_scores={f"meal-{number:03d}": 5 for number in range(6, 11)},
         )
     assert not output.exists()
 
@@ -111,7 +126,7 @@ def test_release_prompt_uses_a_new_strict_json_contract() -> None:
         Path("evals/promptfooconfig.yaml").read_bytes()
     )
 
-    assert version == "phase02-judge-rubric-json-thinking-disabled.v5"
+    assert version == "meal-judge-rubric-json-thinking-disabled.v5"
     assert "{{case_id}}" in prompt
     assert "{{text}}" in prompt
     assert "5 分：准确、清楚、可直接行动" in prompt
@@ -171,7 +186,7 @@ def test_release_failure_stage_is_whitelisted_without_retaining_stderr() -> None
     assert _failure_stage("unexpected") == "unknown"
 
 
-def _safe_row(case_id: str = "phase02-006") -> dict[str, object]:
+def _safe_row(case_id: str = "meal-006") -> dict[str, object]:
     return {
         "vars": {"case_id": case_id, "text": "synthetic fixture only"},
         "response": {
@@ -186,15 +201,15 @@ def test_release_reader_accepts_promptfoo_0122_nested_export_and_flat_compat_sha
 ):
     row = _safe_row()
 
-    assert _result_row({"results": {"results": [row]}}, "phase02-006") is row
-    assert _result_row({"results": [row]}, "phase02-006") is row
+    assert _result_row({"results": {"results": [row]}}, "meal-006") is row
+    assert _result_row({"results": [row]}, "meal-006") is row
 
 
 def test_release_reader_rejects_non_target_case_instead_of_scoring_filter_range_blindly() -> (
     None
 ):
     with pytest.raises(OutputParseError, match="target_case"):
-        _result_row({"results": {"results": [_safe_row("phase02-007")]}}, "phase02-006")
+        _result_row({"results": {"results": [_safe_row("meal-007")]}}, "meal-006")
 
 
 def test_release_parse_failure_persists_structure_only_without_sensitive_keys(
@@ -214,7 +229,7 @@ def test_release_parse_failure_persists_structure_only_without_sensitive_keys(
     )
 
     evidence = _call_evidence(
-        "phase02-006",
+        "meal-006",
         1,
         subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""),
         raw_export,
@@ -246,7 +261,7 @@ def test_release_judge_parse_failure_keeps_usage_accounting_without_output(
     raw_export.write_text(json.dumps({"results": {"results": [row]}}), encoding="utf-8")
 
     evidence = _call_evidence(
-        "phase02-006",
+        "meal-006",
         1,
         subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""),
         raw_export,

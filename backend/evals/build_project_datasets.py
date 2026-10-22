@@ -210,7 +210,7 @@ def retrieval_cases() -> list[dict]:
     def label(name):
         return "food:" + name + ("" if name.endswith("-v0") else "-v1")
 
-    return [{"schema_version": "retrieval-case.v2", "case_id": "", "sequence": n, "kind": kind,
+    return [{"schema_version": "food_search-case.v2", "case_id": "", "sequence": n, "kind": kind,
              "query": query, "fixture_snapshot": "synthetic:project-retrieval-v2", "scenario": mode,
              "expected": {"action": action, "match_channel": channel, "target_food_ids": list(map(label, targets)),
                           "excluded_food_ids": list(map(label, excluded)), "candidate_limit": limit, "execution_mode": mode},
@@ -220,9 +220,9 @@ def retrieval_cases() -> list[dict]:
 
 
 def artifacts() -> dict[Path, str]:
-    return {ROOT / "meal-cases.jsonl": chain(meal_cases(), "phase02", "meal-case.v2"),
-            ROOT / "vision-cases.jsonl": chain(vision_cases(), "phase03", "vision-case.v2"),
-            ROOT / "food_search/cases.jsonl": chain(retrieval_cases(), "phase063", "retrieval-case.v2")}
+    return {ROOT / "meal-cases.jsonl": chain(meal_cases(), "meal", "meal-case.v2"),
+            ROOT / "vision-cases.jsonl": chain(vision_cases(), "vision", "vision-case.v2"),
+            ROOT / "food_search/cases.jsonl": chain(retrieval_cases(), "food_search", "food_search-case.v2")}
 
 
 def main() -> int:

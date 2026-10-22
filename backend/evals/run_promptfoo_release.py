@@ -21,15 +21,15 @@ import yaml
 from app.core.config import Settings
 
 
-CASES = tuple(f"phase02-{number:03d}" for number in range(1, 13))
-MEDIUM_CASES = frozenset(f"phase02-{number:03d}" for number in range(6, 11))
+CASES = tuple(f"meal-{number:03d}" for number in range(1, 13))
+MEDIUM_CASES = frozenset(f"meal-{number:03d}" for number in range(6, 11))
 REPEAT = 3
 MAX_CALLS = len(CASES) * REPEAT
 MAX_OUTPUT_TOKENS = 512
 REQUEST_OVERHEAD_TOKEN_CAP = 1024
 BUDGET_CNY = Decimal("0.20")
 FX_CNY_PER_USD_CEILING = Decimal("8")
-JUDGE_PROMPT_CONTRACT_VERSION = "phase02-judge-rubric-json-thinking-disabled.v5"
+JUDGE_PROMPT_CONTRACT_VERSION = "meal-judge-rubric-json-thinking-disabled.v5"
 REQUIRED_CONFIRMATIONS = (
     "food_code",
     "blocking_fields",
@@ -105,7 +105,7 @@ def main() -> int:
     ) / Decimal("1000000")
     maximum_total_cny = maximum_per_call_usd * MAX_CALLS * FX_CNY_PER_USD_CEILING
     common = {
-        "schema_version": "phase2-promptfoo-release.v1",
+        "schema_version": "meal-promptfoo-release.v1",
         "release_eligible": False,
         "model": settings.deepseek_model,
         "calls_authorized": MAX_CALLS,
@@ -303,7 +303,7 @@ def _validate_config(config_bytes: bytes) -> None:
     )
     if any(value not in text for value in required):
         raise ValueError("release config is missing a hard safety setting")
-    if len(re.findall(r"case_id:\s*phase02-\d+", text)) != len(CASES):
+    if len(re.findall(r"case_id:\s*meal-\d+", text)) != len(CASES):
         raise ValueError("release config must contain exactly twelve fixed cases")
     version, prompt = _judge_prompt_contract(config_bytes)
     if version != JUDGE_PROMPT_CONTRACT_VERSION:
@@ -608,7 +608,7 @@ def _materialize_signoff(
     rows = [
         line
         for line in template.read_text(encoding="utf-8").splitlines()
-        if line.startswith("| phase02-")
+        if line.startswith("| meal-")
     ]
     if len(rows) != 24:
         raise ValueError("expert template must contain exactly 24 case rows")
@@ -636,7 +636,7 @@ def _materialize_signoff(
                 "case_id": case_id,
                 "role": role,
                 "pseudonym": pseudonym,
-                "rubric_version": "phase02-rubric.v1",
+                "rubric_version": "meal-rubric.v1",
                 "dataset_hash": dataset_hash,
                 "code_eval_hash": code_eval_hash,
                 "confirmations": {name: True for name in REQUIRED_CONFIRMATIONS},
@@ -661,7 +661,7 @@ def _materialize_signoff(
         output,
         {
             "schema_version": "expert-signoff.v1",
-            "rubric_version": "phase02-rubric.v1",
+            "rubric_version": "meal-rubric.v1",
             "dataset_hash": dataset_hash,
             "code_eval_hash": code_eval_hash,
             "reviewers": [
@@ -675,7 +675,7 @@ def _materialize_signoff(
             "judge_scores": [
                 {
                     "case_id": case_id,
-                    "rubric_version": "phase02-rubric.v1",
+                    "rubric_version": "meal-rubric.v1",
                     "dataset_hash": dataset_hash,
                     "code_eval_hash": code_eval_hash,
                     "score": judge_scores[case_id],

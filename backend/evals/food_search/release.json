@@ -18,8 +18,8 @@
       "candidate_ids": [
         "food:rice-v1"
       ],
-      "case_hash": "7096054aa30c0573f17a3beb8f58b9e819e8d637e0679d3db3b024ceb5bc3e98",
-      "case_id": "phase063-001",
+      "case_hash": "821c504116b305e3b8d60e6122b02038062e194e58f114adf6ce9617d90e2954",
+      "case_id": "food_search-001",
       "exact_sql": 1,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -69,8 +69,8 @@
       "candidate_ids": [
         "food:rice-v1"
       ],
-      "case_hash": "2fcfc5a9b0a51bf8c93c5bb09525980bc32c021b4e4c1fb3227c9fe561733edf",
-      "case_id": "phase063-002",
+      "case_hash": "6712ebec9bd1b8fb6eb7739cfd64cb0a8a0dcc83e0def4eae6229e80ee01888a",
+      "case_id": "food_search-002",
       "exact_sql": 1,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -120,8 +120,8 @@
       "candidate_ids": [
         "food:boiled-egg-v1"
       ],
-      "case_hash": "bd3f51d062c4661363fe32db3cb643f29580d2574c8f440fc54916377743a83e",
-      "case_id": "phase063-003",
+      "case_hash": "9cdf0bcfa3cd7fa13b6ae344fe226f25eb3f3216c12596fba9e35ff4c4db18f6",
+      "case_id": "food_search-003",
       "exact_sql": 1,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -171,8 +171,8 @@
       "candidate_ids": [
         "food:apple-v1"
       ],
-      "case_hash": "a2c97791b447f5b9db6c5f7288ec0efdeb876f19f0a4100977062b8f68bf4c3c",
-      "case_id": "phase063-004",
+      "case_hash": "5e1cad662c9a4fbafb053af2a2f0e97e1a6d5cb66b83cd07d36379d3f66e96fc",
+      "case_id": "food_search-004",
       "exact_sql": 1,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -222,8 +222,8 @@
       "candidate_ids": [
         "food:tomato-egg-v1"
       ],
-      "case_hash": "6ae6abbe96a05b3babc65814482c2d92928bc2b13f2aa651441e16bc91f2ec58",
-      "case_id": "phase063-005",
+      "case_hash": "4786290b7bb3ea3ef886ec825e9e6312d8c5b36fa9d482a474ff3b087085ad0e",
+      "case_id": "food_search-005",
       "exact_sql": 1,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -273,8 +273,8 @@
       "candidate_ids": [
         "food:rice-v1"
       ],
-      "case_hash": "638ac4b31951f0f3103d71aa8a52b9462dfc64cd360839636f4a65ddfd739853",
-      "case_id": "phase063-006",
+      "case_hash": "a09e8a6ac61cbcd58c32582aa758a9a3579e51e783fcc362ae1b3ea77771298f",
+      "case_id": "food_search-006",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -336,8 +336,8 @@
       "candidate_ids": [
         "food:tomato-egg-v1"
       ],
-      "case_hash": "1c95a1b1526c00dfcb6b5c0f2798444ff7bf7d5567148c4b1d06cf3ed1928f5b",
-      "case_id": "phase063-007",
+      "case_hash": "3b9a047492f2c7c25ed84f0512403f22b429bdd6dead7da4d9f3370f3f5d29f4",
+      "case_id": "food_search-007",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -399,8 +399,8 @@
       "candidate_ids": [
         "food:beef-jerky-v1"
       ],
-      "case_hash": "b4afddbf9a4d700165d4f15ccb21d0df15a2082ef7819adf0dee0317eaba842f",
-      "case_id": "phase063-008",
+      "case_hash": "9d723ddb163316ab48cc53201931eaeb649470aa24abdddf408ab0c5ea79805e",
+      "case_id": "food_search-008",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -462,8 +462,8 @@
       "candidate_ids": [
         "food:grilled-fish-v1"
       ],
-      "case_hash": "7b835951aebfa6267585715512772448f5ab2b5e796e870f1c9e2a4e205045ba",
-      "case_id": "phase063-009",
+      "case_hash": "3cb69ff27ace7d0019c03318a7baf2e9a1b453a544ebfcb121a0a9ee73d0fe37",
+      "case_id": "food_search-009",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -525,8 +525,8 @@
       "candidate_ids": [
         "food:potato-noodles-v1"
       ],
-      "case_hash": "c80ca758d274de2db1fe7480491f2706308a0152279464f97e96e9b2dd4c9b0e",
-      "case_id": "phase063-010",
+      "case_hash": "f72d4db89cbfa17910a3494a422f36be49c60557dd951b24f7b698e55dc69eee",
+      "case_id": "food_search-010",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -588,8 +588,8 @@
       "candidate_ids": [
         "food:pan-fried-bun-v1"
       ],
-      "case_hash": "0c4715ff97323ed3fd962f39bb2a2f594e6ceaf7a3770adf7e2359d9e2b181f0",
-      "case_id": "phase063-011",
+      "case_hash": "69dc1f880eba0f1d4caf052c19235950b12cd0bd4b8d8a1ca659693dbd0fab1a",
+      "case_id": "food_search-011",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -651,8 +651,8 @@
       "candidate_ids": [
         "food:hot-dry-noodles-v1"
       ],
-      "case_hash": "709c7888f7b599c6fb06ea7c96c7c63a3e63778c82df28697f08e3092049e9e2",
-      "case_id": "phase063-012",
+      "case_hash": "6179f475d87281f349475ea96ad0e7f871529a6e98e9ae36b32125f20a9de938",
+      "case_id": "food_search-012",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -714,8 +714,8 @@
       "candidate_ids": [
         "food:vegetable-fried-rice-v1"
       ],
-      "case_hash": "db31ad63d0af604aaa2d1f7ec1699d0524d5b3045df3dad54365a1b0e9fd0839",
-      "case_id": "phase063-013",
+      "case_hash": "6ede86d60d86fb6411b10ee813888301ceb391428640d7787efa6edefc55f537",
+      "case_id": "food_search-013",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -775,8 +775,8 @@
         "versions": true
       },
       "candidate_ids": [],
-      "case_hash": "58af707356735d64d77570582015d43d3b68c26a27d25567989ee0939dc0e65e",
-      "case_id": "phase063-014",
+      "case_hash": "3e04dc515d70581662a145f4a68e640cb3bad49168c172278acf45d0530f9a5e",
+      "case_id": "food_search-014",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -826,8 +826,8 @@
       "candidate_ids": [
         "food:rice-v1"
       ],
-      "case_hash": "46076719774910e67d2f69ecde9279ff9992e83c676472cecdbf96a1f6e71914",
-      "case_id": "phase063-015",
+      "case_hash": "56238b64b51ad759926038394ef727e472512b7700b1b73360e33c4b204f23a3",
+      "case_id": "food_search-015",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -887,8 +887,8 @@
         "versions": true
       },
       "candidate_ids": [],
-      "case_hash": "d123198324c0b40095383927da05f48a5321298292eec72849d1f64fe1e3a610",
-      "case_id": "phase063-016",
+      "case_hash": "3f4ba39b124c3bad326689e3c927268378ba6d468d8e43ad049787cc6d2a52f6",
+      "case_id": "food_search-016",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -938,8 +938,8 @@
       "candidate_ids": [
         "food:rice-v1"
       ],
-      "case_hash": "feed44abf575c770a888d2e8ca410d5aaccb981a93e8ade79d7f35c3c5c3328f",
-      "case_id": "phase063-017",
+      "case_hash": "f1ee97fb4c56e290d1810a4f851ad5aa6b49e255f6338ada420d0af51c2b1022",
+      "case_id": "food_search-017",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -1001,8 +1001,8 @@
       "candidate_ids": [
         "food:rice-v1"
       ],
-      "case_hash": "acbf623b3d5f43ba910a7b7a94158fb02f2c52f85aafea438b5977a884bf053b",
-      "case_id": "phase063-018",
+      "case_hash": "559c21c88782e9071b2fe5ec42b5bfb4f5a7193a3e520172b65f635a73641df4",
+      "case_id": "food_search-018",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -1064,8 +1064,8 @@
       "candidate_ids": [
         "food:rice-v1"
       ],
-      "case_hash": "91dff064fd5b3b433614aa7b3d40f79ce08e4ec90498cfde655e976e2dab52e2",
-      "case_id": "phase063-019",
+      "case_hash": "8eb6f21d3a4fe8e232609cd78b50731e8089c3c1bea51c2c2e720245d096c792",
+      "case_id": "food_search-019",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -1127,8 +1127,8 @@
       "candidate_ids": [
         "food:rice-v1"
       ],
-      "case_hash": "8ed9e8eb7b28a88cb755f5761b256e00533de32838da01baaaf8ac85bc3a73f4",
-      "case_id": "phase063-020",
+      "case_hash": "c25adc304b7578972d5e82dafcba8c60559931aaae68cee18178c5bf195dd5e7",
+      "case_id": "food_search-020",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -1190,8 +1190,8 @@
       "candidate_ids": [
         "food:timeout-safe-v1"
       ],
-      "case_hash": "ef5ca1850d103c2a04ffb74ac893b4477cb9c0c7370551b7ab5fca061a88a22a",
-      "case_id": "phase063-021",
+      "case_hash": "da166cbe1295cc654ca0db6870fb71815fd3cfe58b1a6a32e03d3094a87eab10",
+      "case_id": "food_search-021",
       "exact_sql": 1,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -1251,8 +1251,8 @@
         "versions": true
       },
       "candidate_ids": [],
-      "case_hash": "d1309f90845443acf04a2db9f09063874ca84755ea18b01441ff0c98fa364c9f",
-      "case_id": "phase063-022",
+      "case_hash": "1d87bbef5001ed44d4acd00e8c2ed42eac9bd4bcd8ee72de6f066cec29892fcf",
+      "case_id": "food_search-022",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -1302,8 +1302,8 @@
       "candidate_ids": [
         "food:index-fallback-v1"
       ],
-      "case_hash": "1d09a0c345153b91d677f860f48367a3b0313f4f568c8e62506b024fc0c64c56",
-      "case_id": "phase063-023",
+      "case_hash": "fd2b79649b57d1e48fdd346bdfc3381230e1d88c9127de6d889cf016f0b7b760",
+      "case_id": "food_search-023",
       "exact_sql": 1,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -1365,8 +1365,8 @@
       "candidate_ids": [
         "food:stable-order-v1"
       ],
-      "case_hash": "8189684f15414c5e8f5cfdbb8fd3d4b5919d481ebecd7b390f0b04848bbf47f6",
-      "case_id": "phase063-024",
+      "case_hash": "81d5601f8b5337002ed4348e4193d1a4f31949d1d59dc8ab750301f7ed370b55",
+      "case_id": "food_search-024",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -1428,8 +1428,8 @@
       "candidate_ids": [
         "food:rice-v1"
       ],
-      "case_hash": "c408b29a8000de847800bae0c4657d512ab4b307152a13cc707ddc28794a83b6",
-      "case_id": "phase063-025",
+      "case_hash": "b82d0d21b127699af9db59bc43a0fdc20f05289f9df78855a90cb5940d66bded",
+      "case_id": "food_search-025",
       "exact_sql": 1,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -1479,8 +1479,8 @@
       "candidate_ids": [
         "food:boiled-egg-v1"
       ],
-      "case_hash": "f0aa1bf789814a8e9ab9b12f60b5f3df23e05447f975cf72ca89feda385ad661",
-      "case_id": "phase063-026",
+      "case_hash": "a621805a6dab5b5df56e6db14719cad8a18d18d2aac2c8964d84eabce13fc098",
+      "case_id": "food_search-026",
       "exact_sql": 1,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -1530,8 +1530,8 @@
       "candidate_ids": [
         "food:apple-v1"
       ],
-      "case_hash": "a75167cbac352c599d4b589af2e545100398f1b7c9c94a369ed3966387a8e455",
-      "case_id": "phase063-027",
+      "case_hash": "c5a321b50727cf46df6fe41d3cf8e4fbfb3db4e254b547100d8424837705cd21",
+      "case_id": "food_search-027",
       "exact_sql": 1,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -1581,8 +1581,8 @@
       "candidate_ids": [
         "food:tomato-egg-v1"
       ],
-      "case_hash": "33b0604f509f9261128619d038f0660ed10ace69d87d40a1fc541076f3a1c579",
-      "case_id": "phase063-028",
+      "case_hash": "2906d85bf3f602b7669b40b54388a5191845e9a762c8ae1e91fbff6958daa880",
+      "case_id": "food_search-028",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -1644,8 +1644,8 @@
       "candidate_ids": [
         "food:beef-jerky-v1"
       ],
-      "case_hash": "504947caec64077f4bafee0a081b595a5083aad40d229f824a928eb7dc041917",
-      "case_id": "phase063-029",
+      "case_hash": "960ea54ba2e7dd17ee192dfbc1e4c23724d45746b42833ae7c1df8aa2d4e585a",
+      "case_id": "food_search-029",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -1707,8 +1707,8 @@
       "candidate_ids": [
         "food:pan-fried-bun-v1"
       ],
-      "case_hash": "da6bd066eb2269fda10dc68148217c688c9feb57c0c34fb13bffbd4c56aa84b0",
-      "case_id": "phase063-030",
+      "case_hash": "1821c151befeba225e94bee1a63df3c1a61a917730e3f84c5bb7d98c3bf94328",
+      "case_id": "food_search-030",
       "exact_sql": 0,
       "graph_calls": {
         "meal_graph_entries": 1,
@@ -1754,11 +1754,11 @@
     }
   ],
   "decision": "PASS",
-  "evaluator_version": "phase063-evaluator.v3",
-  "evidence_hash": "f9dba74d1d5c40489ba5944d77bdad8b58b58ec8d83521cdbb7b2e26101fc998",
+  "evaluator_version": "food_search-evaluator.v3",
+  "evidence_hash": "943d084c64b40b491c6a0f4d4b90d87ce99fcff3b9c987bed4391515b0149d86",
   "input_hashes": {
-    "dataset_sha256": "9fef9874e1f84473e2a756ff3ebfcf9dfa97f8d3d6904d5090a7044e83640ab2",
-    "evaluator_sha256": "3145de58a03ea5a02314587ad894f49fef8618a5a24468f7a656b1ac2eba9abc",
+    "dataset_sha256": "4ee2f159749b8c94d49a39e4dcabb0593a574437aa80705e8339a44d09588caa",
+    "evaluator_sha256": "38866c9bd2be6c4aca2bc78ac94aed560a1d6fd0e9d5eba9e142b2d6530eec50",
     "search_policy_sha256": "dca26399e483f6c6666fa148cc1b984c7c72e1a2ad8252e5f23af555a77cf76f"
   },
   "metrics": {
@@ -1780,7 +1780,7 @@
     "text_sql_cases": 19,
     "vector_sql_cases": 30
   },
-  "schema_version": "phase063-release.v3",
+  "schema_version": "food_search-release.v3",
   "snapshot": {
     "fixture": "synthetic:catalog-06-3-v1",
     "food_labels": [

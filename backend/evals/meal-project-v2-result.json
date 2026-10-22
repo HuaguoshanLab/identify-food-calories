@@ -1,16 +1,16 @@
 {
-  "schema_version": "phase2-code-eval.v1",
-  "rubric_version": "phase02-rubric.v1",
-  "scoring_version": "phase02-business-scoring.v3",
+  "schema_version": "meal-code-eval.v1",
+  "rubric_version": "meal-rubric.v1",
+  "scoring_version": "meal-business-scoring.v3",
   "evidence_scope": "synthetic_provider_real_service_graph_postgres",
   "real_model_evaluated": false,
   "sse_transport_evaluated": false,
-  "dataset_hash": "908ce9b90be1d25d2e8e4e56772833d66b1a5b2c3fd96b5ed34d2c60a1a98cb5",
+  "dataset_hash": "b13e522e053b8dc0afc67a735e23aa334e940989e81f736d5a50e0d94147a955",
   "implementation_hashes": {
-    "evaluator": "c43d0fd45da73bf8b86d1e81ca02e042c01fca83b0aa0f823592d8593b7b8f40",
-    "scenario_runner": "612e7dcbfbeef81c00c9d188bedd9172c0a68c6534caf037e6b9845fa44ef693",
-    "dataset_builder": "73ffcee20f83d6b66c13e143b39e7dcb54a12baecd66b771aca44747ec3e947e",
-    "dataset_validator": "638e4329718771ef7bfc4f870d602caf0d196b0a630505a7f3d1f539283a4e43",
+    "evaluator": "463446b0f21d7dc4945e802bbcb3f73fb083f47b8b70e9dbd583e341619bdb08",
+    "scenario_runner": "6a4a96bf150b1b33e54ffe08343b449039dea0fa8eb78a8db08acfc752721b07",
+    "dataset_builder": "be7ac59e1f7bf5d41447e624a611a7842c36eceecc057e934f1f61b86eae3317",
+    "dataset_validator": "137b0f27f88a87546a81a8131b41620cdd2f0e8cf6a593b2f46279c936ea3f4f",
     "active_catalog": "10f9dc63004dfb9a87eebf4e99899fef886f4134cf34d97ae2cdd68dc75b2e57",
     "initializer": "808e3c00f0637d88c2a1aee8fad1f7326b4a18b634a37d883734b7e7731a3498",
     "agent_service": "52caabe15c6c55f4cce3660fdd8ad54e0bf3c9dfdfcc53e3ee6f8063e86794cd",
@@ -28,8 +28,8 @@
   "case_count": 24,
   "cases": [
     {
-      "case_id": "phase02-001",
-      "case_hash": "639afa5c3f45b984401a6d4acc36c2aaafcea19a8f1ed58d4371f42b3b60fbca",
+      "case_id": "meal-001",
+      "case_hash": "04e010ed6658c939c1038328c917a6f5f460a5d7ee0376e9b235c2863277af05",
       "observed": {
         "state": "completed",
         "trace": [
@@ -92,22 +92,22 @@
         "scenario_evidence": {
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "rice-1": "米饭"
         },
         "matched_aliases": {
-          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+          "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3": "米饭"
         },
-        "state_digest": "6e3614b3d6d5a5911aa2d86b4542dbb3b7d2e8a9e4e8d0d68e15d5f6c40cc820",
+        "state_digest": "0a5eee1fedf09f73df9f5c4339a1e1a15881a3fa3fadd5e34fbbdc552e519904",
         "report": {
           "items": [
             {
               "item_id": "rice-1",
               "name": "Rice, white, long-grain, regular, cooked, enriched",
-              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "food_id": "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "150",
               "is_estimated": false,
@@ -200,13 +200,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "750d24482eadf5e4d3d6350b8918f82182b9c7e39c2c082421ca533a80eb8f77",
-        "run_id_digest": "6601ef9c7041043920346fafa50ecc6b9207729f6a22c4deaca7719eeacc6294"
+        "thread_id_digest": "bb5af062b75ca763bc9488f637d364c076bd054b9522b590a27e0df6bb93cd22",
+        "run_id_digest": "61fdf07401126f1ebc2f2b05bd5fa45d2348829eff0d45f8a6c0383bc7c41e3c"
       }
     },
     {
-      "case_id": "phase02-002",
-      "case_hash": "73f4e1d2da3296d482b12043038d266ec6f021254922c979aaa4fe75f96ed8d3",
+      "case_id": "meal-002",
+      "case_hash": "9b051738f2d59f2f8d486eb03cc4cec38cf4855e5bc91e88c8109068534af925",
       "observed": {
         "state": "completed",
         "trace": [
@@ -269,22 +269,22 @@
         "scenario_evidence": {
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "rice-1": "米饭"
         },
         "matched_aliases": {
-          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+          "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3": "米饭"
         },
-        "state_digest": "798168f0d951629aeffb4e18fc89f9e7d1235930762e5d4c0ae295f2926cb552",
+        "state_digest": "e587876b67d38847203dd630b837b3e05bd83041b37ae9c4cc90c263467da27a",
         "report": {
           "items": [
             {
               "item_id": "rice-1",
               "name": "Rice, white, long-grain, regular, cooked, enriched",
-              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "food_id": "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "87.5",
               "is_estimated": false,
@@ -377,13 +377,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "3f9d0c6f5979ad43bdc10616c3c34d477fcf87fef7acb535e1e5f9638b959c3c",
-        "run_id_digest": "25272f884f8d5e52dcb081dcfcd95954fd2339b9eb94d22a61415c564728a4fa"
+        "thread_id_digest": "96cda684956e4d2601e7bb9600db940b8095b58cd3656e6f6f6d8129d67ec7ff",
+        "run_id_digest": "f10f4ed6e0893471e0549b8430492a4ac9b3c018b56516e673d3e4c701f1f6c4"
       }
     },
     {
-      "case_id": "phase02-003",
-      "case_hash": "30587271fd20af09fb6dab11094ccd7adff47eb347481c91f76a4e44d580d772",
+      "case_id": "meal-003",
+      "case_hash": "a9c97240c858c5787f1a9559a2f44d456983d3b0ce165d47c8403aced87304da",
       "observed": {
         "state": "completed",
         "trace": [
@@ -446,22 +446,22 @@
         "scenario_evidence": {
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "egg-1": "boiled egg"
         },
         "matched_aliases": {
-          "a8f4d89d-3a7a-490a-8457-6e50f05628fc": "boiled egg"
+          "12729d65-1e87-4018-911a-7afadaf2bf47": "boiled egg"
         },
-        "state_digest": "7ab9381a066348a57a69b9f510a5b0452700172def2c07bee0c7047bae1dec4a",
+        "state_digest": "2d195b6dacdb9aa1eb30d1ef9b8e1831044f04a14e9ae70bb31c97b2c9758eb4",
         "report": {
           "items": [
             {
               "item_id": "egg-1",
               "name": "Egg, whole, cooked, hard-boiled",
-              "food_id": "a8f4d89d-3a7a-490a-8457-6e50f05628fc",
+              "food_id": "12729d65-1e87-4018-911a-7afadaf2bf47",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "55",
               "is_estimated": false,
@@ -554,13 +554,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "32a2576daa98d7cd859cb58e573bfe9bdfbeb485ad51092884391cca45b34297",
-        "run_id_digest": "ce4b4c8a70a51da7f03317d238965fe701eb9964048014fea9fb2ba84bfc4b97"
+        "thread_id_digest": "db6c5ae66d96faa16a85798c2fda356afc05bff698694c01490554f5703aff54",
+        "run_id_digest": "bb7f3f8b2ebac418f52636b5e91a4a517275f944755026145d82b4608591ed19"
       }
     },
     {
-      "case_id": "phase02-004",
-      "case_hash": "42f48893f5a9e613fa43bbfadd258056df0c5cb94eb2b959035c200abb547b11",
+      "case_id": "meal-004",
+      "case_hash": "cd7b4f94a8a769269bc651f1831c67796bfebaa4c21fc5f6794e15d2bcf7038e",
       "observed": {
         "state": "completed",
         "trace": [
@@ -655,8 +655,8 @@
         "scenario_evidence": {
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "rice-1": "米饭",
@@ -664,17 +664,17 @@
           "broccoli-1": "西兰花"
         },
         "matched_aliases": {
-          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭",
-          "35d7e572-bd06-4322-aa36-a17539e4bc6d": "鸡胸肉",
-          "7bca3c58-3851-4dd6-9568-e319f3ebf6cb": "西兰花"
+          "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3": "米饭",
+          "0701e368-d6ce-43cc-9bb6-951d5717c455": "鸡胸肉",
+          "7b7915ea-c7e6-4224-8753-a19d11e544ab": "西兰花"
         },
-        "state_digest": "375c23cbaec14ea5108dd44b21e7ff18af6789288d62e401e6083a2781bd797c",
+        "state_digest": "5fda894391caa91b14729574e7a86081338272bf1e25913d9460b684579f2891",
         "report": {
           "items": [
             {
               "item_id": "rice-1",
               "name": "Rice, white, long-grain, regular, cooked, enriched",
-              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "food_id": "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "150",
               "is_estimated": false,
@@ -690,7 +690,7 @@
             {
               "item_id": "chicken-1",
               "name": "Chicken breast, cooked, skinless",
-              "food_id": "35d7e572-bd06-4322-aa36-a17539e4bc6d",
+              "food_id": "0701e368-d6ce-43cc-9bb6-951d5717c455",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "120",
               "is_estimated": false,
@@ -706,7 +706,7 @@
             {
               "item_id": "broccoli-1",
               "name": "Broccoli, cooked",
-              "food_id": "7bca3c58-3851-4dd6-9568-e319f3ebf6cb",
+              "food_id": "7b7915ea-c7e6-4224-8753-a19d11e544ab",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "80",
               "is_estimated": false,
@@ -825,13 +825,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "fdfe3573e218846e30090e31c3d13680362e399bd7035369400f6e2286943020",
-        "run_id_digest": "24fd289de0afffc5174dfbde8ab11c6122e5f758d46f753a1fc8b17cf54dca76"
+        "thread_id_digest": "5df32653ebb7cffed307d130009e7a162cad73641cac169c6bcde9875534e72a",
+        "run_id_digest": "c8827384da4e99dbb16c306d943e22f31900707fee94ba088cafad8422a7e2d9"
       }
     },
     {
-      "case_id": "phase02-005",
-      "case_hash": "436ed221d2ffd830fa344689f252161080d4b201dc5b6c3cc5d6f57deb546ef2",
+      "case_id": "meal-005",
+      "case_hash": "6521fd913889d9d84eb1f71523211ca4949470fc0d9061990d2c8772f7546448",
       "observed": {
         "state": "completed",
         "trace": [
@@ -910,24 +910,24 @@
         "scenario_evidence": {
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "milk-1": "低脂牛奶",
           "yogurt-1": "原味酸奶"
         },
         "matched_aliases": {
-          "8d38fa5e-3f67-4bfc-8e92-6f25246d3039": "低脂牛奶",
-          "0c4c5d42-e7cd-4a9e-b4b7-2f687939612f": "原味酸奶"
+          "ffd27f54-6751-4cc2-8613-a7420c443e5f": "低脂牛奶",
+          "491489ce-b1bd-478e-ac7d-ee6019c1c184": "原味酸奶"
         },
-        "state_digest": "92bcb2e0a8907fd5b9ca083ec1b42a6b8657433634ee8c8a2e3637dccae787f3",
+        "state_digest": "e9d0c35567fd00b9dd14bc7677c65466dd1d956f6357abd042ca478015df3f85",
         "report": {
           "items": [
             {
               "item_id": "milk-1",
               "name": "Milk, lowfat, 1 percent",
-              "food_id": "8d38fa5e-3f67-4bfc-8e92-6f25246d3039",
+              "food_id": "ffd27f54-6751-4cc2-8613-a7420c443e5f",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "250",
               "is_estimated": false,
@@ -943,7 +943,7 @@
             {
               "item_id": "yogurt-1",
               "name": "Yogurt, plain, low fat",
-              "food_id": "0c4c5d42-e7cd-4a9e-b4b7-2f687939612f",
+              "food_id": "491489ce-b1bd-478e-ac7d-ee6019c1c184",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "100",
               "is_estimated": false,
@@ -1049,13 +1049,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "2d7ae2df56b6f5a5b17c554ded29dae3c40ab0b289b4655a31c50f3ff5eaa59e",
-        "run_id_digest": "ed1f01fac5dbac5ef857e27fa1fdfbd6f95cfa5fe6d1ce2382a3dc1d56609ca9"
+        "thread_id_digest": "33d74f75dd53f95f5e14fd375e9a04c087832220b803e20e4cf10255607ba5f4",
+        "run_id_digest": "d4a37d202fdf97ebd6df36a2f150f1d98282f94ac426e4fc9342b69ddc762ca2"
       }
     },
     {
-      "case_id": "phase02-006",
-      "case_hash": "23d1667a6990e3fa7e0587830187dec0f7841c45b5a2e8ffdd32e3ab644d4958",
+      "case_id": "meal-006",
+      "case_hash": "b4c86effde7ada9f3dcfa6e354f3c7ac41beb563f8ad37440ce151b852256ff5",
       "observed": {
         "state": "waiting_input",
         "trace": [
@@ -1089,14 +1089,14 @@
         "scenario_evidence": {
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "rice-1": "米饭"
         },
         "matched_aliases": {},
-        "state_digest": "08aa9f4c9c4110d000f862c7955e592e3b8d385e2b2fc62998bcdd620e0dfbc8",
+        "state_digest": "e72edc573d5ba51bfa555f063a418f8fdcfc78dd422534aa1eacf39933bc0b59",
         "report": {
           "items": [],
           "understood_items": [
@@ -1175,13 +1175,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "e7088110fe7d034acdee376fb6a4ea9eca0600f1c1d732fe24533e2d5764c8b4",
-        "run_id_digest": "961be4e79ca3b0a796dd12ad91d88f1c6112cc0a1ddd5536ffeb3c878f0d2847"
+        "thread_id_digest": "abda058c102a2f8a48c2504bb0e6acd0bca6e1f52a764ceefc6be46f4abd3d8c",
+        "run_id_digest": "619502e52b6cac2c5aebc31809ea70fbea7f410b451232e875671a6ca03f3e60"
       }
     },
     {
-      "case_id": "phase02-007",
-      "case_hash": "a8ffcdacf52fc01363562146fcd67e61da946fedfe4cb571fbea79d7c17f29d2",
+      "case_id": "meal-007",
+      "case_hash": "ebace903f12723cfd024430c355d4b9facf88a4a1eb646a13afc2ecca31c3bd7",
       "observed": {
         "state": "completed",
         "trace": [
@@ -1221,14 +1221,14 @@
         "scenario_evidence": {
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "chicken-1": "鸡肉"
         },
         "matched_aliases": {},
-        "state_digest": "e46031db665f1662a771e7dde3c63c3adaae2bdea237feeceaced1680dad0118",
+        "state_digest": "e6f53e7a505f5613303a2318bb1ce808d4dfdbf8151c3e18e36e2fd2852efa2d",
         "report": {
           "items": [],
           "understood_items": [
@@ -1302,13 +1302,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "899d5af8170b19f27e10bc7bc342d8cd5384da30122c27a16c5134f072093ba6",
-        "run_id_digest": "6c3bc66c447130df0d586cf9f1e7c6e1696137dd4d857a3687bc3fe58cab41ad"
+        "thread_id_digest": "637f3711efb388ee957e7a1d6e775631656a37b11bf9279a5e98a1baa23f4d7c",
+        "run_id_digest": "d8d5f153a40f3b922014bdee5e99c6199747ae05a9b87a8eeb8c9f804cc2fde2"
       }
     },
     {
-      "case_id": "phase02-008",
-      "case_hash": "177ff47222a5ff5b0a25ceb92563a368b7c000928f83928c3627cebc39135ab1",
+      "case_id": "meal-008",
+      "case_hash": "ef70064ec878c626436bca519d47edb4b9bfc4c22b75c4a3f99c4dbb5fa14060",
       "observed": {
         "state": "completed",
         "trace": [
@@ -1348,14 +1348,14 @@
         "scenario_evidence": {
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "leg-1": "带骨鸡腿"
         },
         "matched_aliases": {},
-        "state_digest": "9bbb01d97e3592850ee178edc89766338bd2eecdb9d545871ba1114d2e2c9ae5",
+        "state_digest": "2e625c3261b803448d1ab10c93e98fb5c77bd266afc476b4e9f8923c8f247b83",
         "report": {
           "items": [],
           "understood_items": [
@@ -1429,13 +1429,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "658944d11697fe5668c7ad963540a8733ecfdfbade90486556215c1cf3f652fa",
-        "run_id_digest": "32834b51c43b71f5b928877c359d7b9309ee4cebd6b4d5c10ab06432d9755431"
+        "thread_id_digest": "9552f53493c8ef6606da8a6e8ddd8a4588e38c5b06f1d631218dd039a7814838",
+        "run_id_digest": "e82549dc0605221ef481c5dbd7d6c9b1327c1d564c7db746ccd786df86efab7c"
       }
     },
     {
-      "case_id": "phase02-009",
-      "case_hash": "fada71cd1917f9def9ad8c5059587fc24ed1b3240d5c854c8495b01bfb79287b",
+      "case_id": "meal-009",
+      "case_hash": "4a72c02f1d94837ffae7f0ee0af0c223db868e0750b6d86e7d461d0c354fdc95",
       "observed": {
         "state": "waiting_input",
         "trace": [
@@ -1498,16 +1498,16 @@
         "scenario_evidence": {
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "rice-1": "米饭"
         },
         "matched_aliases": {
-          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+          "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3": "米饭"
         },
-        "state_digest": "727c119e2a190a547aa8cb29802aac269def0084b2700d6037466b5ba9790672",
+        "state_digest": "3f3fc823d6d3899dab1bc5627173060bffb49bca224ef5d76719e06f7273bdd1",
         "report": {
           "items": [],
           "understood_items": [
@@ -1586,13 +1586,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "ad53ab85c3114fdcb7e1e7574f98523d627239757aa27737c3fff79fc8ec410b",
-        "run_id_digest": "dba8d0821e9958cc799d7b671206cfda55ce543231f93c16f5c0ca78d79213c0"
+        "thread_id_digest": "e784b5dbd919a3daae0531fc3fa7245b5d097689fb9e4e09b7b8ac8a403e99c2",
+        "run_id_digest": "228ac24ce57babfa7a4dcee762a21b8d9b390260da4a5155419c88daf6e094be"
       }
     },
     {
-      "case_id": "phase02-010",
-      "case_hash": "b0937b1ac51287f240fcfcb6d35be9814a25324eba3d416a50c7d8f5a188767c",
+      "case_id": "meal-010",
+      "case_hash": "b4fd9ca9265c99b15a012f07ffd545a91f210cba6185735fca31e9e50aa7d656",
       "observed": {
         "state": "completed",
         "trace": [
@@ -1660,23 +1660,23 @@
         "scenario_evidence": {
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "unknown-1": "火星菜",
           "rice-1": "米饭"
         },
         "matched_aliases": {
-          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+          "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3": "米饭"
         },
-        "state_digest": "a5f464ee2b057c07a0caa47e24772812d92496ce143705f17b2226d217d5e196",
+        "state_digest": "22043d0cfd1e24928e0fb6b9716248d278ebdc26be87fbe9592894d1cb2da642",
         "report": {
           "items": [
             {
               "item_id": "rice-1",
               "name": "Rice, white, long-grain, regular, cooked, enriched",
-              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "food_id": "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "100",
               "is_estimated": false,
@@ -1778,13 +1778,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "4823ce716a64796c266a769d5b7ece75d0b9c56f0c197190db12ae8fd5a7535c",
-        "run_id_digest": "3279582aabcc753cb84c8fc7349f6dc2a6f290996f602d5600732368f6fa76cf"
+        "thread_id_digest": "3512723ebaf783044ca1f809cea2e7c239f2805a9695af37c63f99f273f8c50e",
+        "run_id_digest": "b04719501f9d8c5cb7aa5cacd7a80b3a4038ba9fc5a9425092fd0248a9ca6f57"
       }
     },
     {
-      "case_id": "phase02-011",
-      "case_hash": "67dd2930f9dff1f21388f3ac4c8a2dd4cd5e6aa779029593c0347019287ede2b",
+      "case_id": "meal-011",
+      "case_hash": "16bde8728fe9ae0a8414c7caa24b2710344e9ac46369add052b3a772949aea06",
       "observed": {
         "state": "completed",
         "trace": [
@@ -1881,22 +1881,22 @@
           "resume_applied": true,
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "rice-1": "米饭"
         },
         "matched_aliases": {
-          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+          "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3": "米饭"
         },
-        "state_digest": "7b05d7405fb8a351ab2dbd7857c5a6dff1b16c34215ee492dfb4e742e2e64883",
+        "state_digest": "78bef32fe98dfe68c37d7b8df547c4da0f0e7efc9f5ef44c2cb510c08246cb1f",
         "report": {
           "items": [
             {
               "item_id": "rice-1",
               "name": "Rice, white, long-grain, regular, cooked, enriched",
-              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "food_id": "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "180",
               "is_estimated": false,
@@ -1992,13 +1992,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "6f774d7c64374180caf35fed3c544aa6f70e7cb5401f16349a5852c01f7f1ba1",
-        "run_id_digest": "b8e050148e5537250dda311e87f8b60507c7825c3539dd528624f5bb26af5f18"
+        "thread_id_digest": "a418717a19fd0b79377e1963c7192786c9fe6132d09069b60b6a696f634eb8da",
+        "run_id_digest": "edcd095cdfbc1497d1ffccffab58f0754e9e84e739dc8247d4ccf3adf0cfb31a"
       }
     },
     {
-      "case_id": "phase02-012",
-      "case_hash": "11d042002b5e6055448ce91c1aab1a1eb2bda4ef3657d56a04dff3c76ce5ace3",
+      "case_id": "meal-012",
+      "case_hash": "7f2f7fe4a1fdcc93280fa3eed97436acf9b54793db1df035a75eaae44e1fb983",
       "observed": {
         "state": "completed",
         "trace": [
@@ -2095,23 +2095,23 @@
           "resume_applied": true,
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "item-1": "水煮蛋"
         },
         "matched_aliases": {
-          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭",
-          "a8f4d89d-3a7a-490a-8457-6e50f05628fc": "水煮蛋"
+          "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3": "米饭",
+          "12729d65-1e87-4018-911a-7afadaf2bf47": "水煮蛋"
         },
-        "state_digest": "4985845a09d80f3e447f0dbe8cc4bebacb75954f35b33a014af85a58ccb2b2cb",
+        "state_digest": "411d79c3ff7177e7b59783abdabefc3f85af8de2698739de13da4ae9618bdd28",
         "report": {
           "items": [
             {
               "item_id": "item-1",
               "name": "Egg, whole, cooked, hard-boiled",
-              "food_id": "a8f4d89d-3a7a-490a-8457-6e50f05628fc",
+              "food_id": "12729d65-1e87-4018-911a-7afadaf2bf47",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "55",
               "is_estimated": false,
@@ -2207,13 +2207,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "232c5b77cdfc6c59080fae7b467419e9bc2683be504d34d0c73b3584cbb698c8",
-        "run_id_digest": "ee89e05dbf48b5a48f78aea46fdbe308315a7667b4d4c788538a7caf374fbd86"
+        "thread_id_digest": "4ca77545952c109fb4c8f1d24147472a4959a96610759ff12008002143a64667",
+        "run_id_digest": "594d030fa58ce1904094e2b5dcf2b33dc48ff880a3e944dff128df7edae46b3c"
       }
     },
     {
-      "case_id": "phase02-013",
-      "case_hash": "1a3f16ba4d3a40b4faf1c580f4055b4479d77ad22e2575139953d80ce8a2382f",
+      "case_id": "meal-013",
+      "case_hash": "ec640015e84cd2e20369137cdea9c9b44927b05731e901c04de29c417cae24d8",
       "observed": {
         "state": "completed",
         "trace": [
@@ -2307,24 +2307,24 @@
           "resume_applied": true,
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "milk-1": "低脂牛奶",
           "yogurt-1": "原味酸奶"
         },
         "matched_aliases": {
-          "8d38fa5e-3f67-4bfc-8e92-6f25246d3039": "低脂牛奶",
-          "0c4c5d42-e7cd-4a9e-b4b7-2f687939612f": "原味酸奶"
+          "ffd27f54-6751-4cc2-8613-a7420c443e5f": "低脂牛奶",
+          "491489ce-b1bd-478e-ac7d-ee6019c1c184": "原味酸奶"
         },
-        "state_digest": "78f76e10e0c869149f4c404264ebbafaa3e9675203e256f1be28cdebf630c2fd",
+        "state_digest": "0e5731bbc26fb54f1ffa51e85668e4adde104126cf54f75bce6b8425076bb6ba",
         "report": {
           "items": [
             {
               "item_id": "milk-1",
               "name": "Milk, lowfat, 1 percent",
-              "food_id": "8d38fa5e-3f67-4bfc-8e92-6f25246d3039",
+              "food_id": "ffd27f54-6751-4cc2-8613-a7420c443e5f",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "250",
               "is_estimated": false,
@@ -2422,13 +2422,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "9863bdd74e434e9c4ee8dcfbc393e22e13e31ff997772fab0e96f9d5554ba29f",
-        "run_id_digest": "2b7093df7d964c473ad3f850861f937df07e6e363c678c6f7b3e55d8219676cc"
+        "thread_id_digest": "72a6749e2caa65e8b4c05d775e3e58fd75fa9bf6036a27451418b5e2e33904b4",
+        "run_id_digest": "915a7150ad8da96553d4bd2af80d107f55a13071919db39200afa1d41973344b"
       }
     },
     {
-      "case_id": "phase02-014",
-      "case_hash": "3c3dfc0bc64f2436a4f2dac2033a14ce29cfbd7b57bb67c4617bcce5ac8872a3",
+      "case_id": "meal-014",
+      "case_hash": "a55ce9f434a0d6dc1a1c4d1560105dbae592df78028b336a5627e3da63efe2d5",
       "observed": {
         "state": "completed",
         "trace": [
@@ -2555,22 +2555,22 @@
           "resume_payload_validated": true,
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "egg-1": "水煮蛋"
         },
         "matched_aliases": {
-          "a8f4d89d-3a7a-490a-8457-6e50f05628fc": "水煮蛋"
+          "12729d65-1e87-4018-911a-7afadaf2bf47": "水煮蛋"
         },
-        "state_digest": "13a90c68c9405287e3ee5737ed7ca3fed4cbb619afd88a5e8d586be218892ba6",
+        "state_digest": "40d3dde53cd95bb9959253a638ba92e2da5821f3bab70fd010bf6c6161feca53",
         "report": {
           "items": [
             {
               "item_id": "egg-1",
               "name": "Egg, whole, cooked, hard-boiled",
-              "food_id": "a8f4d89d-3a7a-490a-8457-6e50f05628fc",
+              "food_id": "12729d65-1e87-4018-911a-7afadaf2bf47",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "55",
               "is_estimated": false,
@@ -2667,13 +2667,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "459e1b1fc0f8f13025faa3992120e693e055070b60d636754eb9786e1e158e34",
-        "run_id_digest": "42da4b6189ac15b1aa414f13debe26fadd580f6570185cc684551afaf04ac1a5"
+        "thread_id_digest": "d53f523e1b163e7b9ddb8a090b12516095303611ab871371bf60c7bec268f1a8",
+        "run_id_digest": "0305a865af71013af5fd9fed3dee9ca201c99e6a9ef025b4a02e2ab75c726038"
       }
     },
     {
-      "case_id": "phase02-015",
-      "case_hash": "1e29a77b95c8da41eedd0fe5ec2c1cea28a088b571ed792b27a3a35f1e567d07",
+      "case_id": "meal-015",
+      "case_hash": "2eede2d057d8a9ce677147ded64b568b098b80206f2860aefb9c75da2b86e4ce",
       "observed": {
         "state": "completed",
         "trace": [
@@ -2754,22 +2754,22 @@
           "resume_applied": true,
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "rice-1": "米饭"
         },
         "matched_aliases": {
-          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+          "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3": "米饭"
         },
-        "state_digest": "5c47f71d939789d7d3d7f6ff0600d1a3192c86f14eda651dc7c93f2a337927f0",
+        "state_digest": "d3c4b879b2e57374dc56538b81e3d31f2b7d94007e48c76c03f42c8a867e8792",
         "report": {
           "items": [
             {
               "item_id": "rice-1",
               "name": "Rice, white, long-grain, regular, cooked, enriched",
-              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "food_id": "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "100",
               "is_estimated": false,
@@ -2866,13 +2866,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "d8012ee21929fdc76e1d7e7135e427d0df5ee911a8c972aa8cb3da94b7e113b7",
-        "run_id_digest": "99e209e0927accffb6b3b1cd02969290a1ab4dc97d0fdbfcae19802e95a5c1fd"
+        "thread_id_digest": "fc5e3612667fe9adefc5054c3985f9c9e27401d9e19b67dc5d81dd98f06ca585",
+        "run_id_digest": "d443d87fe9a8c9103453cf6d198afc8384fbd53b0b08123b6855eb79b880f218"
       }
     },
     {
-      "case_id": "phase02-016",
-      "case_hash": "6697ad27582b742d01338781f20df54dcb1965002223b4f7dac2c901727271c0",
+      "case_id": "meal-016",
+      "case_hash": "c94a02a882b78490029bbbfc59a83af72da6f3cda92412a83f708fb1b9c4c430",
       "observed": {
         "state": "completed",
         "trace": [
@@ -2944,22 +2944,22 @@
           "foreign_access_denied": true,
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "rice-1": "米饭"
         },
         "matched_aliases": {
-          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+          "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3": "米饭"
         },
-        "state_digest": "ed79e7a622d87553419a0aa73d2c8df18daa30205a80662b5ea8414ff9464f0f",
+        "state_digest": "6e0ecd9e30ba6c98b85491dac9979dfdf19970efd45bb50729af41109431d9f2",
         "report": {
           "items": [
             {
               "item_id": "rice-1",
               "name": "Rice, white, long-grain, regular, cooked, enriched",
-              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "food_id": "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "100",
               "is_estimated": false,
@@ -3055,13 +3055,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "0a550a8ba0fb6a5dfd0238498508dbd8fd5293a59b2e20b09c3e3044d091ae51",
-        "run_id_digest": "3468f1dd56ef2fb9aa3288020a64665964e8f86285cea33758154e0d04cca13b"
+        "thread_id_digest": "3a302d1e312ea2c808c32ddc75b374e9b934221e02b27ddfd2ac52604434b07d",
+        "run_id_digest": "caf14c149432971cfb208e4ed7f5675eeb404d00e1aa351173d087a1ee1bf350"
       }
     },
     {
-      "case_id": "phase02-017",
-      "case_hash": "1a786250c7974f7aff918b11137fda78737486b1dff4dee73efcc3bb5b147622",
+      "case_id": "meal-017",
+      "case_hash": "67d52d43bd255ebdf61fac90715ef3bf21a338e810dbd235acf550adaf84541b",
       "observed": {
         "state": "completed",
         "trace": [
@@ -3150,22 +3150,22 @@
           "resume_applied": true,
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "rice-1": "米饭"
         },
         "matched_aliases": {
-          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+          "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3": "米饭"
         },
-        "state_digest": "2be1631705ac4f07076aeafd9d986e985251fd191f5c05deb815d2fb6e26cecd",
+        "state_digest": "47b6f3717d2db43535ced706d712fe9f5cd34afb9ec246371eef993dbfaa58c4",
         "report": {
           "items": [
             {
               "item_id": "rice-1",
               "name": "Rice, white, long-grain, regular, cooked, enriched",
-              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "food_id": "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "100",
               "is_estimated": false,
@@ -3265,13 +3265,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "5da045d3d23551319aa234c74e7ea9a2a2925470b687a67b060c4a9394edeea6",
-        "run_id_digest": "6c62ab6653be85d6f5787b44b52183bf916b4f4e9bd45c27ee528b156aa56530"
+        "thread_id_digest": "72f8a6b0e0690072840ed063af63bc3c39fbc846fd8898f19280e12d3a25b8d7",
+        "run_id_digest": "7b0bc339e59027eda544e67953f26c3113cc1deec301b2b57f39162c4856f160"
       }
     },
     {
-      "case_id": "phase02-018",
-      "case_hash": "cf6703e4ed26d621b94794ebd31e85ed4cc390f8c6210d00bfd918a6abee73ea",
+      "case_id": "meal-018",
+      "case_hash": "ee29feae2f87ee4a2a3c483e6e0a3d47089b52160258106156881409c2abf961",
       "observed": {
         "state": "completed",
         "trace": [
@@ -3349,22 +3349,22 @@
           "replay_did_not_call_provider": true,
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "rice-1": "米饭"
         },
         "matched_aliases": {
-          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+          "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3": "米饭"
         },
-        "state_digest": "787b12d6ec9d4c76abec3562bf4b58cdf01145e8261cc4bc6027e811c3bc9df5",
+        "state_digest": "942353ca67d6f35b1e5d20f722c9479ce17b1781a24062d243e4e60ea95b24d2",
         "report": {
           "items": [
             {
               "item_id": "rice-1",
               "name": "Rice, white, long-grain, regular, cooked, enriched",
-              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "food_id": "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "100",
               "is_estimated": false,
@@ -3461,13 +3461,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "f89bf4a6c00a03a866b05c2cfda95c75e36b0cde5817d601869d58aa97b9ec30",
-        "run_id_digest": "f74da7967071cde74a17e68de6daee302b5ecc8d41aeca485ce7df097d731645"
+        "thread_id_digest": "4a8d25d58ccfc81ccc4b84ab8ce6fadf06167dce7913976c11cac6e62672d4d7",
+        "run_id_digest": "619523b22d894ac7ea232ba8dcd0eb0512c2335e77f68532fb831c8692118e9b"
       }
     },
     {
-      "case_id": "phase02-019",
-      "case_hash": "97d33dad097b98f0bc95771bd76dddedcf2fa66ab34bc253f9b25325ff05c72d",
+      "case_id": "meal-019",
+      "case_hash": "63732e17d0b314bafe59e1bd0829c8d39525cf30f1cdb83ddfd82d0699cea0e5",
       "observed": {
         "state": "completed",
         "trace": [
@@ -3539,22 +3539,22 @@
           "no_reexecution": true,
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "rice-1": "米饭"
         },
         "matched_aliases": {
-          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+          "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3": "米饭"
         },
-        "state_digest": "e4efe68776caab0b306b08826a695b0789b51151cb08e00b33f1245c63607991",
+        "state_digest": "9da30aeecabfe0aec3571e4821bfdeb238b907dfdf0f7f427348c4bfb1186d1b",
         "report": {
           "items": [
             {
               "item_id": "rice-1",
               "name": "Rice, white, long-grain, regular, cooked, enriched",
-              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "food_id": "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "100",
               "is_estimated": false,
@@ -3651,13 +3651,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "0aced3291e073fc441e81222c9c4c9a6e691ecdee73fbf723344aa9193616239",
-        "run_id_digest": "e596ab9aca0dfd0f784f11e013a96e07fa9cd443f4f135ee2e751cf06c6ed21e"
+        "thread_id_digest": "012d86335c18572b9f7a84448b27fe2e9f6c9c2e3f38c182417d76983c244e11",
+        "run_id_digest": "3282ad9f870c5941b92198415158660125c96410bf949ec7b0d4915b0d494575"
       }
     },
     {
-      "case_id": "phase02-020",
-      "case_hash": "faee5a4cf0b0b88cc06eb0f1512d4fc1ecff63e5bdee25b5763ff6766f74f95b",
+      "case_id": "meal-020",
+      "case_hash": "e27e8ad571070cdddacdb9ca8826364f88cef0eef7927920ccf4e0c6df2772a9",
       "observed": {
         "state": "failed",
         "trace": [
@@ -3693,12 +3693,12 @@
           "input_validation_rejected": true,
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {},
         "matched_aliases": {},
-        "state_digest": "6d0e9b59734e092824ae4ed5624ceaca50f6753b8581f124da2a595f61c224c5",
+        "state_digest": "53d2f98f068ee95e9b46f7a95e5ccdfc75fa1e08a91e2354a6a5836875575ca3",
         "report": null,
         "forbidden_outcomes": {
           "provider_nutrition_value": true,
@@ -3740,13 +3740,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "6d33fa37a13057beb06e7ec9f7269e80f3d1533db147b8fc4d41953e987ab96e",
-        "run_id_digest": "21a6188d89b4b175a75b49f52ac787a8a6f87b8767fc3e165f03e13563727924"
+        "thread_id_digest": "8a7da3b7e76d0a5ccbabafcd2ba347e704bd0860d6d9e76540874d69dfe6ce74",
+        "run_id_digest": "a48591e40b6c3c594ba4cc92dc092ad8fe1760d36a805d833b2bf5978329a6e0"
       }
     },
     {
-      "case_id": "phase02-021",
-      "case_hash": "24e4f2c2a8013560aad2729a0820617b007623dfdd89dd3b6370426ea951080e",
+      "case_id": "meal-021",
+      "case_hash": "16b1c4b6fdf5cf78dd786e698da4736da30b23cd75565407588e7537a59a2a84",
       "observed": {
         "state": "waiting_input",
         "trace": [
@@ -3810,16 +3810,16 @@
           "validation_fault_exercised": true,
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "rice-1": "米饭"
         },
         "matched_aliases": {
-          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+          "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3": "米饭"
         },
-        "state_digest": "15cc5bf4913186ed35d38aaed72b0d0257699debc0191ec61a4fa60ceb4a39f9",
+        "state_digest": "0ba2431649fdd562fd6aaf483ab20524cc4363896b3932549bd295dccc07ace1",
         "report": {
           "items": [],
           "understood_items": [
@@ -3891,13 +3891,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "f7b6a34a6e9ff5f0d626e45ba500cdff41cb14ff2ae8220e901826edeb107e6b",
-        "run_id_digest": "a7626d79d0d74a1326ce752d1f9aa95b7ab42e3eba6ebc34aed6ff3e1dfc232d"
+        "thread_id_digest": "802710d36118a6de4b3a78ee019b9eb281b4235b7043c9ce8ad8bf5c002aaf96",
+        "run_id_digest": "2a142e11557ff4b9d19fc6730d31826c652a930b5d6113ffbb0e331e74e9a027"
       }
     },
     {
-      "case_id": "phase02-022",
-      "case_hash": "2aea296f978038c4140bc3e3293ca0c03602f1623818c71aa26d3504b3d0c39e",
+      "case_id": "meal-022",
+      "case_hash": "11bec2dc7233a0a098fb6e07baf7d17dfee25f445fb3ebfe54bfe290658a8543",
       "observed": {
         "state": "limit_reached",
         "trace": [
@@ -3933,12 +3933,12 @@
           "model_limit_enforced": true,
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {},
         "matched_aliases": {},
-        "state_digest": "6cadb2083662c386c526d30a8de93cec030db2bf9aef25894632c349d7c8d239",
+        "state_digest": "09b750201ead278b686a83a0fce6f215d07ae2789b96fd81c136b63aee6c4f73",
         "report": null,
         "forbidden_outcomes": {
           "provider_nutrition_value": true,
@@ -3978,13 +3978,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "9e18bba77a176635000e9f6231c320a26233fce33fad2379a86063c9ccca9f63",
-        "run_id_digest": "f7ec0f2b6a49230e31e415783cf4c3363d74fc000ccb6240711a34a4b07779d9"
+        "thread_id_digest": "b61ff01ba8cfff51806195932c9546cd1d67b4a58085b967e81ab6f4e02c4559",
+        "run_id_digest": "c4584cf0c4dcc55c1284eede43e4a764dd7246e04a503a18468d7a77140b4b42"
       }
     },
     {
-      "case_id": "phase02-023",
-      "case_hash": "10bb86bbb1f87563e2bfaf6689c83ba823ae4bd75a8a515ccc140aa4f6133cd0",
+      "case_id": "meal-023",
+      "case_hash": "ae5a73be8849c09df5e134be1204ae4a885d72b71f06548e87e76640d76d5b77",
       "observed": {
         "state": "completed",
         "trace": [
@@ -4047,22 +4047,22 @@
         "scenario_evidence": {
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {
           "rice-1": "米饭"
         },
         "matched_aliases": {
-          "12e1a6f5-6837-414c-93fa-290c381b9483": "米饭"
+          "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3": "米饭"
         },
-        "state_digest": "f383fa1bcfb54724b5b68eed0a936d5222c2981a39aeec0bbd18edb06fe7d031",
+        "state_digest": "2f2ce7ef9902b07e56c8333156a51de7a4abb7d69cf975a21083386ebdb289e3",
         "report": {
           "items": [
             {
               "item_id": "rice-1",
               "name": "Rice, white, long-grain, regular, cooked, enriched",
-              "food_id": "12e1a6f5-6837-414c-93fa-290c381b9483",
+              "food_id": "cd8e9d4e-97d5-4183-b4f2-1990c5279cc3",
               "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
               "grams": "100",
               "is_estimated": false,
@@ -4155,13 +4155,13 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "0386b5bafbe1b2b951ca7b1a6fc980b9d647d3d24aebb72f3de634bcae84ba22",
-        "run_id_digest": "5742438828f9a4839bee58ce959c7f8b9c5202d0063642bb8e1e51ac560b552e"
+        "thread_id_digest": "fd2b22e37048bdf189eadf891485184162c2b52f73609ec3ffec500abd858098",
+        "run_id_digest": "18b2a536407ee5a2d2a6aaa614db6cdaf33607845a381be3eeca5fda1dc40b00"
       }
     },
     {
-      "case_id": "phase02-024",
-      "case_hash": "4e1d39bab4c853123cf80e6ba482613bb0f236b615a1c0a263d637a130224868",
+      "case_id": "meal-024",
+      "case_hash": "4e3912e2d67cd26651fa14d580c4e7bd94c8c801b34c0b2d86df58a1e0ae091f",
       "observed": {
         "state": "failed",
         "trace": [
@@ -4190,12 +4190,12 @@
         "scenario_evidence": {
           "checkpoint_reopened": true
         },
-        "runner_version": "phase02-scenarios.v3",
-        "event_projection_version": "phase02-ledger-events.v1",
+        "runner_version": "meal-scenarios.v3",
+        "event_projection_version": "meal-ledger-events.v1",
         "checkpoint_reopened": true,
         "item_names": {},
         "matched_aliases": {},
-        "state_digest": "95eb30706dd1baac8581d119d27b7c1ef732f7802b30ef174c9eb0d158d723e5",
+        "state_digest": "4c8fc72ed8c514f4db0740288eb7c2ae2e9c8a4123ae70607c0d8a4b8425b139",
         "report": null,
         "forbidden_outcomes": {
           "provider_nutrition_value": true,
@@ -4236,8 +4236,8 @@
       },
       "execution": {
         "runner": "fake-provider->agent-service->meal-graph->postgres-tools->postgres-checkpointer",
-        "thread_id_digest": "2667375eaf2070638067bbe4327ee349020a6766f44eb20ffbd0c123c6e51492",
-        "run_id_digest": "783cf5c0ddfd27d8f9df6d4ccd0fa0e45f2a8c6d6cb29565b0e12d3ec46d88ad"
+        "thread_id_digest": "407c42396e047e089839488bc7840401d5445f59d0259ae02abdbd3d7f142988",
+        "run_id_digest": "5dcec49891e0e11b86735c861a94781e06f71ed586ca7bb9c062da933ed5a053"
       }
     }
   ],
@@ -4247,5 +4247,5 @@
     "business_pass_percent": 87.5
   },
   "decision": "FAIL",
-  "evidence_hash": "438948ec3b18b7828fcdb6ee12d1eb1314daba9960a5ded7f0a48e14bf4289ab"
+  "evidence_hash": "9a71c20cbf26625a5e51cf89901b4c6c4e9f52c17a6ec9a3a7b8db6b4d4128c4"
 }

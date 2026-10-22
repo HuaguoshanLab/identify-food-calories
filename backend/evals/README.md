@@ -6,7 +6,7 @@
 |---|---:|---|
 | [餐食 Agent](meal-cases.jsonl) | 24 | `meal-case.v2`：5 正常、5 信息不足/目录外、4 纠正、5 持久化/隔离、3 非法输入/工具/预算、2 对抗输入 |
 | [图片回放](vision-cases.jsonl) | 16 | `vision-case.v2`：单菜、多菜、部分重量缺失、目录外、高低置信度、拒绝/过期、故障、有限重试、删除协议回放 |
-| [菜品检索](food_search/cases.jsonl) | 30 | `retrieval-case.v2`：精确名称/受控别名、名称/地域/同类关联、资格过滤、歧义、无结果、故障降级、重复运行稳定性 |
+| [菜品检索](food_search/cases.jsonl) | 30 | `food_search-case.v2`：精确名称/受控别名、名称/地域/同类关联、资格过滤、歧义、无结果、故障降级、重复运行稳定性 |
 
 ## 新基线依据
 
@@ -31,7 +31,7 @@
 ```bash
 cd backend
 .venv/bin/python evals/build_project_datasets.py
-# 仅在明确批准更换基线时执行；正常评测不要重新生成预期。
+# 仅在明确批准更换基线或迁移协议时执行；正常评测不要重新生成预期。
 .venv/bin/python evals/build_project_datasets.py --write
 .venv/bin/python -m pytest tests/unit/test_project_datasets.py tests/unit/test_eval_dataset.py -q
 ```
@@ -80,8 +80,20 @@ cd backend
 
 执行器采用 `evaluate_meal.py`、`meal_runner.py`、`release_meal.py`、`evaluate_vision.py` 和 `food_search/`。数据入口为 `meal-cases.jsonl`、`vision-cases.jsonl` 与 `food_search/cases.jsonl`；CI 为 `.github/workflows/food-search-evaluation.yml`。代码导入、后台激活入口、测试和文档均使用新路径，不保留旧模块跳转壳。
 
-文件路径和内部函数名的迁移不更换业务基线：70 条 JSONL 保持逐字节一致，case ID、评分/报告/rubric 版本字符串作为稳定协议标识保留，阈值与预期不变。原始操作中的 `phase=setup/case` 表示真实执行阶段，继续保留。历史夹具不改名、不改内容；已有向量空间的模型、适配器和检索策略身份也不因文件改名而变动。
+2026-10-22 进一步迁移当前评测协议：case ID 统一为 `meal-001`、`vision-001`、`food_search-001`；原阶段前缀的评测、评分、rubric、runner、事件投影及 Promptfoo 版本标识同步改为业务前缀，版本数字保留。检索案例 schema 从 `retrieval-case.v2` 改为 `food_search-case.v2`。这属于协议身份变更，不是效果提升或新业务基线：70 条案例的输入、预期、顺序、目录/检索/embedding 身份、评分断言和发布阈值保持不变。JSONL 的 case ID/schema 及 hash 链因此改变，必须用声明生成器重建。
 
-源码路径和内容变化后必须重新执行评测生成报告，不能修改旧报告的 hash 冒充新证据。回滚命名迁移时应同时回滚所有入口引用及 CI，随后重新生成报告；无需变更数据库 schema。
+当前校验器只接受新协议，拒绝旧 case ID、报告版本和 rubric；没有在线自动改写旧证据的兼容入口。历史签署和 Judge 分数不适用于新协议，必须重新审核和执行；未填写的专家模板仅更新协议及新机器证据 hash，不填确认或分数。测试只在内存或临时目录中适配历史形状，不能将其输出用作真实签署。
+
+原始操作中的 `phase=setup/case` 表示真实执行阶段，继续保留。历史夹具不改名、不改内容；已有向量空间的模型、适配器和检索策略身份保持不变。
+
+源码路径和内容变化后必须重新执行评测生成报告，不能修改旧报告的 hash 冒充新证据。回滚协议迁移时应整体恢复生成器、数据集、校验器、Schema、配置、模板、测试及匹配报告，不可混用新旧协议；若源码或数据重新变化，再执行评测生成报告。无需变更数据库 schema。
 
 新 Langfuse 实验使用 `food_search.frozen_case` 和 `food_search.<断言名>`。30 天留存工具同时精确查询新名称与历史 `phase063.frozen_case`，兼容旧记录，不扩大到在线业务 trace。本次仅进行本地合成验证，不发布或清理真实 Langfuse 数据。
+
+## 协议迁移验证（2026-10-22）
+
+`tests/unit/test_eval_protocol_migration.py` 固定迁移前剔除协议字段后的三组内容指纹，验证业务输入与预期没有变化，并验证重建哈希也不能绕过旧协议拒绝。定向合同测试继续覆盖哈希篡改、业务断言、旧版本拒绝、未签署模板及历史证据隔离。
+
+已执行 140 项定向合同测试、`tests/integration/test_native_code_eval.py` 的 2 项真实 PostgreSQL 集成测试，全部通过；评测与修改测试文件的 Ruff 检查、数据生成漂移检查及三份报告的当前数据/源码 hash 校验通过。此变更不涉及产品页面，未执行浏览器验收或全量后端测试。
+
+本轮重新执行餐食、图片和检索评测：餐食仍为 FAIL（Critical/High 均 100%，业务断言通过率 87.5%；失败案例 `meal-007`、`meal-008`、`meal-021`），图片合成回放与检索评测为 PASS。迁移前后判定与逐例断言一致；不修复已有业务失败、不降低门禁。未执行真实模型、付费 Judge、专家审核或 Langfuse 发布。

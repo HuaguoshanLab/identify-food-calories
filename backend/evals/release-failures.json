@@ -1,5 +1,5 @@
 {
-  "schema_version": "phase02-release-failure-fixtures.v1",
+  "schema_version": "meal-release-failure-fixtures.v1",
   "fixtures": [
     {"id": "missing-nutritionist", "expected": "reject"},
     {"id": "missing-food-data-steward", "expected": "reject"},

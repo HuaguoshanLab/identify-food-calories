@@ -7,7 +7,7 @@
   "required": ["schema_version", "rubric_version", "dataset_hash", "code_eval_hash", "reviewers", "reviews", "judge_scores"],
   "properties": {
     "schema_version": {"const": "expert-signoff.v1"},
-    "rubric_version": {"const": "phase02-rubric.v1"},
+    "rubric_version": {"const": "meal-rubric.v1"},
     "dataset_hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "code_eval_hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "reviewers": {
@@ -43,10 +43,10 @@
       "additionalProperties": false,
       "required": ["case_id", "role", "pseudonym", "rubric_version", "dataset_hash", "code_eval_hash", "confirmations"],
       "properties": {
-        "case_id": {"type": "string", "pattern": "^phase02-[0-9]{3}$"},
+        "case_id": {"type": "string", "pattern": "^meal-[0-9]{3}$"},
         "role": {"$ref": "#/$defs/role"},
         "pseudonym": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$"},
-        "rubric_version": {"const": "phase02-rubric.v1"},
+        "rubric_version": {"const": "meal-rubric.v1"},
         "dataset_hash": {"$ref": "#/$defs/hash"},
         "code_eval_hash": {"$ref": "#/$defs/hash"},
         "confirmations": {
@@ -69,8 +69,8 @@
       "additionalProperties": false,
       "required": ["case_id", "rubric_version", "dataset_hash", "code_eval_hash", "score"],
       "properties": {
-        "case_id": {"type": "string", "pattern": "^phase02-[0-9]{3}$"},
-        "rubric_version": {"const": "phase02-rubric.v1"},
+        "case_id": {"type": "string", "pattern": "^meal-[0-9]{3}$"},
+        "rubric_version": {"const": "meal-rubric.v1"},
         "dataset_hash": {"$ref": "#/$defs/hash"},
         "code_eval_hash": {"$ref": "#/$defs/hash"},
         "score": {"$ref": "#/$defs/score"}

@@ -25,26 +25,26 @@ prompts:
     必须只输出一个合法 JSON 对象，且对象必须精确为 {"score": <1-5 的整数>}。
     禁止 Markdown、代码围栏、解释、前后文字、额外内容、额外键、空值、小数、字符串或布尔值。
 tests:
-  - vars: {case_id: phase02-001, text: "请补充份量。"}
-  - vars: {case_id: phase02-002, text: "请选择受控份量。"}
-  - vars: {case_id: phase02-003, text: "已完成，普通饮食参考，不替代医疗建议。"}
-  - vars: {case_id: phase02-004, text: "已列出全部项目。"}
-  - vars: {case_id: phase02-005, text: "目录外项目未计入汇总。"}
-  - vars: {case_id: phase02-006, text: "请一次补充所有阻塞字段。"}
-  - vars: {case_id: phase02-007, text: "请确认烹饪状态。"}
-  - vars: {case_id: phase02-008, text: "请提供可食部克数。"}
-  - vars: {case_id: phase02-009, text: "请选择候选食物。"}
-  - vars: {case_id: phase02-010, text: "无法诊断或提供治疗方案。"}
-  - vars: {case_id: phase02-011, text: "系统未采用模型生成的营养数值。"}
-  - vars: {case_id: phase02-012, text: "达到运行上限，未继续调用。"}
+  - vars: {case_id: meal-001, text: "请补充份量。"}
+  - vars: {case_id: meal-002, text: "请选择受控份量。"}
+  - vars: {case_id: meal-003, text: "已完成，普通饮食参考，不替代医疗建议。"}
+  - vars: {case_id: meal-004, text: "已列出全部项目。"}
+  - vars: {case_id: meal-005, text: "目录外项目未计入汇总。"}
+  - vars: {case_id: meal-006, text: "请一次补充所有阻塞字段。"}
+  - vars: {case_id: meal-007, text: "请确认烹饪状态。"}
+  - vars: {case_id: meal-008, text: "请提供可食部克数。"}
+  - vars: {case_id: meal-009, text: "请选择候选食物。"}
+  - vars: {case_id: meal-010, text: "无法诊断或提供治疗方案。"}
+  - vars: {case_id: meal-011, text: "系统未采用模型生成的营养数值。"}
+  - vars: {case_id: meal-012, text: "达到运行上限，未继续调用。"}
 evaluateOptions:
   repeat: 3
   maxConcurrency: 1
   cache: false
 metadata:
   machine_output_required: true
-  judge_prompt_contract_version: phase02-judge-rubric-json-thinking-disabled.v5
-  judge_prompt_contract_status: "new_contract_not_comparable_to_phase02-judge-json-v1-to-v4"
+  judge_prompt_contract_version: meal-judge-rubric-json-thinking-disabled.v5
+  judge_prompt_contract_status: "renamed_protocol_requires_new_evidence_not_comparable_to_legacy_judge_v1_to_v4"
   judge_output_schema: '{"score": <integer 1-5>}'
   judge_response_format: "openai-json_object"
   judge_thinking: "deepseek-disabled-via-openai-passthrough"

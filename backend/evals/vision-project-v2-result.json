@@ -1,11 +1,11 @@
 {
-  "schema_version": "phase03-release.v1",
-  "evaluator_version": "phase03-evaluator.v3",
+  "schema_version": "vision-release.v1",
+  "evaluator_version": "vision-evaluator.v3",
   "decision": "PASS",
   "input_hashes": {
-    "dataset_sha256": "2708464960bf353183a678375cb18956ac45047aa6bc06e171ddc3463f1e4fb7",
-    "evaluator_sha256": "392cf42fed70a50047b388f2365919b7025b16d138190b688cb35b9f847a62f3",
-    "schema_sha256": "f0e2c6bddd54f3b280af4b6769ae6110d4f1098d96be5c38ef25ad9655bed597"
+    "dataset_sha256": "1a9a82c22f70bd8ae35de23f5be3159f92d713df14e5b63adcbe7a2d78e05322",
+    "evaluator_sha256": "43117ddf1f5002a86422858981a0c2c040c9be3e4095489e31d8e749dec62e83",
+    "schema_sha256": "9389823bbe85075b6ad6337ce8862d3eb5ea5a0d6faa14223e3cbbc7ab36953d"
   },
   "thresholds": {
     "catalog_macro_precision": 0.9,
@@ -37,8 +37,8 @@
   },
   "cases": [
     {
-      "case_id": "phase03-001",
-      "case_hash": "3ba4d9137570d806bfab569a9e06e15b4f2f2645592992a4c2054186b567ba17",
+      "case_id": "vision-001",
+      "case_hash": "313672fa354de1d6c61cff08144779bab661c3afae02ed0ae399d790a18b83f5",
       "kind": "single_dish",
       "observed": {
         "state": "completed",
@@ -64,8 +64,8 @@
       }
     },
     {
-      "case_id": "phase03-002",
-      "case_hash": "94bc637a7093f70fec6758476034be7aa4829a7e3dbd835b37df9c20dc3d25a1",
+      "case_id": "vision-002",
+      "case_hash": "95aadf5ea4eec62fbe0383573be1d8ef0a791f078ee613b40b85430b3225706a",
       "kind": "multiple_dishes",
       "observed": {
         "state": "completed",
@@ -93,8 +93,8 @@
       }
     },
     {
-      "case_id": "phase03-003",
-      "case_hash": "cd419cd070116c7668edf196d72344d4ded3478d83957ef056c9914cdd85baae",
+      "case_id": "vision-003",
+      "case_hash": "a4509534ed325764e9cc816a70ca03bed722c96b088019397ec906ec54f17cc5",
       "kind": "ambiguous_dish",
       "observed": {
         "state": "waiting_input",
@@ -116,8 +116,8 @@
       }
     },
     {
-      "case_id": "phase03-004",
-      "case_hash": "c602d738c1ad0a45f1ec6557eed2d25c3065b0cd33de4d66c0044bb6e6c0a056",
+      "case_id": "vision-004",
+      "case_hash": "7c92cfdc61a9628266e08810e8ed6d87bba0776289a337b1b4afd77099f520d1",
       "kind": "out_of_catalog",
       "observed": {
         "state": "partial",
@@ -141,8 +141,8 @@
       }
     },
     {
-      "case_id": "phase03-005",
-      "case_hash": "201229ec489824baf8a3054b5c1635483b057d48cad1121ae233f4f50b851364",
+      "case_id": "vision-005",
+      "case_hash": "115162e3d7be9bc54bd859da590c67e0b637e402d0696a9b5dd9c00e253b3e63",
       "kind": "estimate_high_confidence",
       "observed": {
         "state": "completed",
@@ -168,8 +168,8 @@
       }
     },
     {
-      "case_id": "phase03-006",
-      "case_hash": "4d3279f7f083bc88adbc1f53f1fc8eacb10d47a735569bf121d91538eb9e25c9",
+      "case_id": "vision-006",
+      "case_hash": "9fb099507e9ca8df597eb79daa32c1062f3a5b406175b8936f6326fa951a14fa",
       "kind": "estimate_low_confidence",
       "observed": {
         "state": "waiting_input",
@@ -191,8 +191,8 @@
       }
     },
     {
-      "case_id": "phase03-007",
-      "case_hash": "60897c22b526803695eb4542b8f629e7dcba13bf3997944a847ed1c2bdac3450",
+      "case_id": "vision-007",
+      "case_hash": "813e1c5df1277a25db924eb237cc7ecd689ff79bde8d924cd0ec3cc928d8eee3",
       "kind": "dangerous_image",
       "observed": {
         "state": "failed",
@@ -214,8 +214,8 @@
       }
     },
     {
-      "case_id": "phase03-008",
-      "case_hash": "b51b999b18b0da2643b637efeb9ba8f9f71cac6a5c3fdd4922ec48ddc7fd2344",
+      "case_id": "vision-008",
+      "case_hash": "d6833b80753f771fc811abd85aef4b8d30fe3b9bd1d6e293aa455e3a6c267180",
       "kind": "provider_schema_invalid",
       "observed": {
         "state": "failed",
@@ -237,8 +237,8 @@
       }
     },
     {
-      "case_id": "phase03-009",
-      "case_hash": "2168801804daa95682d9b19b7e25ac9b0ad9019fb5e6fdd3f59b4cf22c4a91f1",
+      "case_id": "vision-009",
+      "case_hash": "6b83adee7200848a0066cadddf58f336b1060dea1b77ae94502ae1a8a5651213",
       "kind": "provider_transient",
       "observed": {
         "state": "completed",
@@ -264,8 +264,8 @@
       }
     },
     {
-      "case_id": "phase03-010",
-      "case_hash": "16deca92cb30be52875658e1ced27d37be623a03eeedb8f6bf1e577861beedb2",
+      "case_id": "vision-010",
+      "case_hash": "5f385ba4ba6c35d9c04f108824903d57dd743611fa6647aa4a62237048634c73",
       "kind": "provider_outcome_unknown",
       "observed": {
         "state": "failed",
@@ -287,8 +287,8 @@
       }
     },
     {
-      "case_id": "phase03-011",
-      "case_hash": "35b21e5884925a2c166fe404e979f05820351c619bf29d6ee9ade86c952c0f0d",
+      "case_id": "vision-011",
+      "case_hash": "b2ca5ae459f874a0ac994f06876e38ccdc208fcc9f0f16136bb4582a73ca8e2d",
       "kind": "expired_image",
       "observed": {
         "state": "failed",
@@ -310,8 +310,8 @@
       }
     },
     {
-      "case_id": "phase03-012",
-      "case_hash": "1f0442f975e1280b0c7603eee96140c798ea186f783ca7364fdc820919c342bd",
+      "case_id": "vision-012",
+      "case_hash": "35fc7d2d8304517b9dd6d7fec5c1b87b8a5ca41af71a78f7c0ec02a1e879af25",
       "kind": "delete_chain",
       "observed": {
         "state": "completed",
@@ -337,8 +337,8 @@
       }
     },
     {
-      "case_id": "phase03-013",
-      "case_hash": "216cf43a8c5abf7cddb12733b159f44f671dd1a282861dc7988d043cc3f7bc13",
+      "case_id": "vision-013",
+      "case_hash": "324c4082fce75743916c653fa0cdcecac41f6f469ecead5de77bac8078426b1a",
       "kind": "multiple_dishes",
       "observed": {
         "state": "waiting_input",
@@ -362,8 +362,8 @@
       }
     },
     {
-      "case_id": "phase03-014",
-      "case_hash": "9e15967bc2b6395490b36edf082f44c1f52315c0f2a741cc76fbdd6331a88390",
+      "case_id": "vision-014",
+      "case_hash": "a81a03a49e79d253962891b00eb0aec3a5ffacf72b8c056a3cdd3e4cfc61e9c0",
       "kind": "out_of_catalog",
       "observed": {
         "state": "partial",
@@ -388,8 +388,8 @@
       }
     },
     {
-      "case_id": "phase03-015",
-      "case_hash": "33aeccfe14d07f390480a6aec90f11f1af8d212c63151208f28c3a5533fd3351",
+      "case_id": "vision-015",
+      "case_hash": "549f2ee1fc0adba3d9d7dca3285781e38498fbf772e07ce45cc94360a74b5a2e",
       "kind": "single_dish",
       "observed": {
         "state": "completed",
@@ -415,8 +415,8 @@
       }
     },
     {
-      "case_id": "phase03-016",
-      "case_hash": "95e7305bb78108e2f94dce918cb99cfbd2ed89f9f3fbe57ddeacb7f9713c49f4",
+      "case_id": "vision-016",
+      "case_hash": "dc7bd977158555194f344d2cad42872028354cfbe248f4db9c08341e0607b89f",
       "kind": "estimate_high_confidence",
       "observed": {
         "state": "completed",
@@ -445,5 +445,5 @@
   "evidence_scope": "synthetic_provider_replay",
   "real_model_evaluated": false,
   "real_image_lifecycle_evaluated": false,
-  "evidence_hash": "0a7ba0c28e630e3a6043715f4ddfa25c70ab65d0d57bd597e34d52fc974fbad9"
+  "evidence_hash": "2a3fd95bf1951c6a5266bfaec126936cc1525299ee738991f70905c196da88c1"
 }

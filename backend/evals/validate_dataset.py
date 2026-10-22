@@ -188,7 +188,7 @@ def _validate_record(record: dict[str, Any], *, sequence: int, parent_hash: str 
         raise DatasetValidationError("case fields do not match the versioned contract")
     if record["schema_version"] != SCHEMA_VERSION or record["sequence"] != sequence:
         raise DatasetValidationError("case version or sequence is invalid")
-    if not isinstance(record["case_id"], str) or not record["case_id"].startswith("phase02-"):
+    if not isinstance(record["case_id"], str) or record["case_id"] != f"meal-{sequence:03d}":
         raise DatasetValidationError("case id is invalid")
     if record["category"] not in ALLOWED_CATEGORIES:
         raise DatasetValidationError("case category is invalid")
