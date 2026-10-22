@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from app.core.tracing import current_tracing, traced
 from app.core.logging import observed
+from app.providers.vision.tracing import vision_input_summary, vision_output_summary
 
 import base64
 import json
@@ -96,7 +97,7 @@ class QwenVisionModelProvider:
         )
 
     @observed("provider")
-    @traced("agent.vision", model_call=True)
+    @traced("agent.vision", model_call=True, input_summary=vision_input_summary, output_summary=vision_output_summary)
     async def analyze_meal_image(self, request: VisionMealRequest) -> VisionMealResult:
         if request.pixel_budget > self._max_pixels:
             raise ProviderCallError(kind=ProviderFailureKind.PERMANENT, code="VISION_PIXEL_BUDGET_EXCEEDED")

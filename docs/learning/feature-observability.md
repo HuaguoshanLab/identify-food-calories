@@ -81,7 +81,8 @@ LANGFUSE_ENVIRONMENT=development
 - `backend/app/agent/api.py::_execute` 根据流程和命令生成固定的 `operation.name`。`LangfuseTracingRuntime.span` 将其显示为“餐食分析 · 文字输入 / 图片识别 / 补充信息 / 修正结果”或“饮食规划 · 生成餐单 / 调整餐单 / 补充信息”；Phoenix 仍保留 `agent.run` span 名称。已有历史记录不会自动改名。
 - 运行根 Observation 的命令摘要与结果统计会同步到 Trace Input/Output，子步骤不会覆盖它们。Langfuse Web 3.x 的 Trace 总览与 Observation 有独立的输入输出字段；仅调用 Observation 的 `update()` 会使总览仍显示 `null`。兼容逻辑封装在 `_LangfuseTracingSpan.update`，使用固定 SDK 4.14 的 `set_trace_io()`；该兼容 API 已被 SDK 标记为弃用，升级 SDK 或服务端时需重新核验。
 - `agent.provider`、`agent.vision`、`agent.embedding` 使用 Generation 类型并设置模型名，其他步骤使用 Span。DeepSeek 的 `cost_details` 是美元；Qwen、Embedding 的人民币费用放在 `cost.cny` 与 `cost.currency=CNY` 中，不把人民币数值冒充美元。没有做汇率换算，平台自动估算的美元费用不能替代本地人民币账本。
-- `traced` 装饰器仅记录固定操作名、耗时、闭合决策（如 PASS/ASK/BLOCK）和模型用量，不序列化参数或完整返回值。Qwen 不上传原图、图片引用或识别正文，Embedding 不上传输入文本或向量；周复盘仅发送计数摘要到追踪，不发送周事实或建议正文。
+- `traced` 默认仅记录固定操作名、耗时、闭合决策（如 PASS/ASK/BLOCK）和模型用量，不序列化参数或完整返回值。视觉 Provider 显式传入 `providers/vision/tracing.py` 的两个摘要函数：Input 白名单为 `mime_type`、`width`、`height`、`byte_size`、`prompt_version`、`schema_version`；Output 每项只保留 `food_name`、`estimated_grams`、`confidence`，最多 20 项。不复制图片引用、摘要哈希、请求/项目 ID、烹饪描述、份量线索、完整提示词或模型原始响应。食物名继续清洗邮箱、手机号和 Bearer；包含 URL、文件路径、图片文件名、Base64/长编码串或疑似密钥时隐藏该名称。未知克数保留 `null`，它是视觉估计，不是受控营养计算结果。Embedding 不上传输入文本或向量；周复盘不发送周事实或建议正文。
+- 视觉 Input 在调用前写入，失败时仍可检查安全摘要；只有通过 Provider DTO 校验的结果才生成 Output。摘要构造与导出失败不改变业务结果，Phoenix 忽略业务载荷。Fake 和真实 Qwen 使用同一投影规则；Fake 的调用记录仍只保存计量。
 - `TracingContextMiddleware` 把当前应用的追踪实例放进请求上下文；FastAPI 同步依赖、`asyncio.to_thread` 和 `SessionWorker` 的上下文复制会继续关联同一调用链，请求结束后清除上下文。后台 Provider 和图片清理资源持有生命周期注入的实例。
 - `backend/app/agent/checkpoint_tracing.py::TracedCheckpointSaver` 委托真实 Saver 完成读写、历史迭代和删除，保持原序列化、版本和 interrupt/resume 行为，不上传检查点内容。中断节点会显示“等待用户补充”，恢复执行产生新 Trace；`agent.run` 的业务累计耗时可能含等待时间，不能与本次 Span 延迟混为一谈。
 - 补充信息或修正时，`agent/api.py::submit_agent_input` 在解析恢复命令之前开启根 Trace。`agent.input.prepare` 包含预读检查点，后续 `_execute` 复用根步骤；异步请求返回 202 时仅退出 HTTP 上下文，后台任务负责在执行及资源释放后结束 Span。`TraceOperation` 将“离开当前上下文”和“结束计时”分开，避免预读变成孤立 Trace，也避免后台步骤超过根步骤结束时间。
@@ -127,6 +128,7 @@ cd backend
 uv run pytest tests/unit/test_langfuse_export.py \
   tests/unit/test_agent_trace_operations.py \
   tests/unit/test_input_trace_lifecycle.py \
+  tests/unit/test_vision_trace_payloads.py \
   tests/unit/test_tracing_coverage.py \
   tests/unit/test_runtime_foundation.py \
   tests/test_reasoning_provider.py -q
@@ -139,6 +141,8 @@ uv run pytest tests/unit/test_langfuse_export.py \
 同日随后修复后台重复清理与 Trace 刷屏：定向测试 488 项、PostgreSQL 35 项、Playwright 9 项通过，另验证 0033 迁移往返；真实浏览器确认正常分析和规划，以及 204 条审计清理合并为一条计数摘要。原问题、持久化标记、保留正式业务来源、完整批次计时与历史记录边界见[后台清理批次验收](../verification/2026-10-21-retention-tracing-batch.md)。
 
 同日进一步修复补充信息与修正操作的预读检查点脱离根 Trace，并区分上下文检索和校验名称。同步/异步恢复、后台异常与取消、无效输入和真实浏览器追踪核对见[输入追踪生命周期验收](../verification/2026-10-21-input-trace-lifecycle.md)。
+
+2026-10-22 增加视觉识别安全 Input/Output 摘要。字段白名单、脱敏及故障隔离测试、真实图片上传和 Langfuse 页面结果见[视觉追踪摘要验收](../verification/2026-10-22-vision-trace-payloads.md)。
 
 常见错误：未设置 `LANGFUSE_BASE_URL` 会连接 SDK 默认云地址；只把变量传给 Docker Compose 不会让 FastAPI 读取到它们；宿主机与容器中的 `127.0.0.1` 指向不同运行环境。
 

@@ -20,7 +20,7 @@ Provider SDK → app/providers/<kind>/（DTO + Port + Factory + Adapter）
 
 Agent 请求和后台执行通过 `agent/api.py` 的 `_service_scope` 各自拥有独立 Session；`SessionWorker` 将其创建、同步账本操作和关闭串行放在同一工作线程。图的异步 Provider/Checkpointer 调用留在事件循环；领域工具自身创建的 Session 仍在工具工作线程内关闭。取消请求需等待已经开始的同步操作完成，不能一边查询一边关闭 Session。
 
-运行追踪由 `core/tracing.py` 提供请求/任务上下文和无载荷装饰器，图节点与领域操作只调用此窄基础设施接口。`agent/checkpoint_tracing.py` 在应用装配时包装真实 Checkpointer，委托原读写、版本和序列化，不让图层访问数据库或导出图状态；追踪故障不能替换业务结果或中断信号。
+运行追踪由 `core/tracing.py` 提供请求/任务上下文及默认无载荷的装饰器，图节点与领域操作只调用此窄基础设施接口。需要业务摘要时必须由所属模块提供显式字段投影；视觉摘要在 `providers/vision/tracing.py` 定义，核心追踪层不依赖 Provider DTO，也不自动序列化参数或返回值。`agent/checkpoint_tracing.py` 在应用装配时包装真实 Checkpointer，委托原读写、版本和序列化，不让图层访问数据库或导出图状态；追踪故障不能替换业务结果或中断信号。
 
 补充输入的根追踪在解析恢复命令之前开始，预读检查点归入 `agent.input.prepare`。异步分发通过 `TraceOperation` 移交 Span 的结束责任：HTTP 任务在自身上下文退出，Supervisor 持有的任务在执行及资源释放后结束根 Span；不得跨任务退出同一个 SDK 上下文管理器，也不得额外建立第二个 `agent.run`。
 

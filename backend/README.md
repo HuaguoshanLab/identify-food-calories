@@ -166,7 +166,7 @@ LANGFUSE_BASE_URL=http://127.0.0.1:3001
 LANGFUSE_ENVIRONMENT=development
 ```
 
-重启 FastAPI 后配置才会生效。开发环境可选 Langfuse；生产环境仍只允许 Phoenix。Phoenix 只发送白名单运行指标；开发 Langfuse 另有清洗后的文字分析和检索摘要。新增的图节点、营养/规划工具、记忆、图片安全、检查点、保存和归档只记录必要指标，不上传身份、健康档案、偏好原文、图片、向量、完整 Prompt 或思维链；周复盘不上传事实或建议正文。Qwen 和 Embedding 的人民币费用以 `cost.cny`、`cost.currency=CNY` 标记，不填入美元费用字段。详细覆盖范围和验收边界见上方教学文档。
+重启 FastAPI 后配置才会生效。开发环境可选 Langfuse；生产环境仍只允许 Phoenix。Phoenix 只发送白名单运行指标；开发 Langfuse 另有清洗后的文字分析、检索与视觉识别摘要。视觉 Input 仅含格式、尺寸、字节数和版本，Output 仅含食物名、估算克数和置信度；不上传原图、Base64、图片引用或完整模型响应。新增的图节点、营养/规划工具、记忆、图片安全、检查点、保存和归档只记录必要指标，不上传身份、健康档案、偏好原文、向量、完整 Prompt 或思维链；周复盘不上传事实或建议正文。Qwen 和 Embedding 的人民币费用以 `cost.cny`、`cost.currency=CNY` 标记，不填入美元费用字段。详细覆盖范围和验收边界见上方教学文档。
 
 `.env.example` 当前开启 `REASONING_PROVIDER_MODE=deepseek`、`VISION_PROVIDER_MODE=qwen` 和 `EMBEDDING_PROVIDER_MODE=dashscope`，但不包含密钥。真实功能需要分别填写 `DEEPSEEK_API_KEY`、`QWEN_API_KEY` 和 `DASHSCOPE_API_KEY`，并确认对应模型、端点和价格快照适用于自己的服务配置。不能只填 DeepSeek Key 就认为图片识别和向量检索也可用。
 

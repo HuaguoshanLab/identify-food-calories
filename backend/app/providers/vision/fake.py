@@ -1,8 +1,9 @@
-"""Scriptable Vision fake whose trace cannot become an image or model-output store."""
+"""Scriptable Vision fake retaining metrics and exposing only explicit debug summaries."""
 
 from __future__ import annotations
 
 from app.core.tracing import current_tracing, traced
+from app.providers.vision.tracing import vision_input_summary, vision_output_summary
 
 from collections import deque
 from dataclasses import dataclass
@@ -61,7 +62,7 @@ class FakeVisionModelProvider:
     def queue_error(self, *, kind: ProviderFailureKind, code: str) -> None:
         self._outcomes.append(ProviderCallError(kind=kind, code=code, safe_message="Scripted vision provider failure."))
 
-    @traced("agent.vision", model_call=True)
+    @traced("agent.vision", model_call=True, input_summary=vision_input_summary, output_summary=vision_output_summary)
     async def analyze_meal_image(self, request: VisionMealRequest) -> VisionMealResult:
         del request  # The fake trace is intentionally incapable of retaining image references.
         outcome = self._outcomes.popleft() if self._outcomes else (

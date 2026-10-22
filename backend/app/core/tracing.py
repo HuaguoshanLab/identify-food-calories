@@ -593,9 +593,26 @@ def trace_operation(runtime: TracingRuntime, name: str, attributes: Mapping[str,
                 operation.finish()
 
 
-def traced(name: str, *, model_call: bool = False) -> Callable[[Any], Any]:
-    """Trace fixed operations and counters without serializing arguments, state or return bodies."""
+def traced(
+    name: str, *, model_call: bool = False,
+    input_summary: Callable[[Any], object] | None = None,
+    output_summary: Callable[[Any], object] | None = None,
+) -> Callable[[Any], Any]:
+    """Record metrics; payloads require an explicit projection owned by the calling module."""
     def decorate(function: Any) -> Any:
+        def summarize(span: TracingSpan | None, projection: Callable[[Any], object] | None, value: object, field: str) -> None:
+            if span is None or projection is None:
+                return
+            try:
+                payload = projection(value)
+                if field == "input":
+                    span.update(input=payload)
+                else:
+                    span.update(output=payload)
+            except Exception:
+                # A failed debug projection must not change inference or its original error.
+                pass
+
         def begin(instance: object, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
             attributes: dict[str, object] = {"node.name": name, "tracing.version": "runtime-tracing.v2"}
             if name.startswith("nutrition."):
@@ -639,6 +656,7 @@ def traced(name: str, *, model_call: bool = False) -> Callable[[Any], Any]:
                     # CNY amounts must never be passed into Langfuse's USD cost_details.
                     attributes.update({"cost.currency": "CNY", "cost.cny": float(usage.cost_cny)})
             span.update(attributes=attributes, usage_details=usage_details)
+            summarize(span, output_summary, result, "output")
 
         def safe_finish(span: TracingSpan | None, result: object, started: float) -> None:
             try:
@@ -651,6 +669,7 @@ def traced(name: str, *, model_call: bool = False) -> Callable[[Any], Any]:
             async def async_call(instance: object, *args: Any, **kwargs: Any) -> Any:
                 started = time.monotonic()
                 with begin(instance, args, kwargs) as span:
+                    summarize(span, input_summary, args[0] if args else kwargs.get("request"), "input")
                     result = await function(instance, *args, **kwargs)
                     safe_finish(span, result, started)
                     return result
@@ -660,6 +679,7 @@ def traced(name: str, *, model_call: bool = False) -> Callable[[Any], Any]:
         def sync_call(instance: object, *args: Any, **kwargs: Any) -> Any:
             started = time.monotonic()
             with begin(instance, args, kwargs) as span:
+                summarize(span, input_summary, args[0] if args else kwargs.get("request"), "input")
                 result = function(instance, *args, **kwargs)
                 safe_finish(span, result, started)
                 return result

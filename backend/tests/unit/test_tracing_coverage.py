@@ -4,7 +4,6 @@ import asyncio
 from contextlib import contextmanager
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import Mock
 
 import pytest
 
@@ -189,24 +188,28 @@ def test_http_context_reaches_sync_dependencies_and_is_cleared():
 
 def test_model_metrics_never_export_images_vectors_or_treat_cny_as_usd():
     from app.providers.embedding.dto import EmbeddingRequest
-    from app.providers.vision.dto import VisionMealRequest
     from app.providers.vision.fake import FakeVisionModelProvider
+    from tests.test_qwen_vision_provider import _request
 
     client = Client()
     with tracing_scope(runtime(client)):
         vision = FakeVisionModelProvider(fallback_meal=True)
         embedding = FakeEmbeddingProvider()
         embedding.queue_result(((0.123456789,) * 1024,))
-        asyncio.run(vision.analyze_meal_image(Mock(spec=VisionMealRequest)))
+        request = _request()
+        asyncio.run(vision.analyze_meal_image(request))
         asyncio.run(embedding.embed(EmbeddingRequest(names=("米饭",), text_type="query", model_alias="test")))
     assert [record["as_type"] for record in client.records] == ["generation", "generation"]
     for record in client.records:
-        assert "usage_details" in record["updates"][0]
-        assert record["updates"][0]["metadata"]["cost.currency"] == "CNY"
-        assert record["updates"][0]["metadata"]["cost.cny"] == float(Decimal(0))
-        assert "cost_details" not in record["updates"][0]
+        metrics = next(update for update in record["updates"] if "usage_details" in update)
+        assert metrics["metadata"]["cost.currency"] == "CNY"
+        assert metrics["metadata"]["cost.cny"] == float(Decimal(0))
+        assert "cost_details" not in metrics
     assert "0.123456789" not in str(client.records)
-    assert "米饭" not in str(client.records)
+    assert request.image.locator not in str(client.records)
+    assert request.image.digest_sha256 not in str(client.records)
+    assert "米饭" not in str(client.records[1])
+    assert not any("input" in update or "output" in update for update in client.records[1]["updates"])
 
 
 def test_checkpoint_wrapper_preserves_native_interrupt_reopen_resume_and_deletion():
