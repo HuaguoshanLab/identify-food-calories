@@ -4,7 +4,7 @@
 
 - rubric：`meal-rubric.v1`
 - dataset SHA-256：`b13e522e053b8dc0afc67a735e23aa334e940989e81f736d5a50e0d94147a955`
-- code-eval：`meal-project-v2-result.json`，SHA-256：`aa4abecfe68adbd9f7f5dfdac311c67638f48653a40cf2832bd03647d750fde5`
+- code-eval：`meal-project-v2-result.json`，SHA-256：`ac1c7efe0930579fbdd680797d4a9532162047ae4dbe5ff4eb67fdf3d955aee4`
 
 填写前必须重新验证当前机器证据；若数据或源码变化，必须重新执行评测并重新审核。当前餐食报告仍为 FAIL，本表不构成发布通过。
 

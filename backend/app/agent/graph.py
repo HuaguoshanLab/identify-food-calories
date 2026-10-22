@@ -184,7 +184,7 @@ class MealAnalysisGraph:
         self._compiled: Any = self._build_graph().compile(checkpointer=cast(Any, checkpointer))
 
     def _build_graph(self) -> StateGraph[_MealGraphState]:
-        """Build the native meal workflow; provider and tool phases stay independently resumable."""
+        """Build the native meal workflow; provider and tool steps stay independently resumable."""
 
         graph: Any = StateGraph(_MealGraphState)
         graph.add_node("prepare_input", self._meal_prepare_node)

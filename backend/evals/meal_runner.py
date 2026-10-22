@@ -99,7 +99,7 @@ class Recorder:
         self.records.append({"phase": self.phase, "operation": operation, **metadata})
 
     def trace(self) -> list[str]:
-        # The frozen trace is a phase inventory; raw per-item calls retain their order.
+        # The frozen trace is an operation inventory; raw per-item calls retain their order.
         return project_trace(self.records)
 
 
