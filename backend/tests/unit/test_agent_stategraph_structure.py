@@ -9,7 +9,7 @@ from app.agent.tools import NutritionToolAdapter, PlanningToolAdapter
 from app.providers.reasoning.fake import FakeReasoningModelProvider
 
 
-def test_meal_graph_has_real_phase_nodes() -> None:
+def test_meal_graph_has_independent_workflow_nodes() -> None:
     graph = MealAnalysisGraph(
         provider=FakeReasoningModelProvider(),
         tools=cast(NutritionToolAdapter, object()),
@@ -29,7 +29,7 @@ def test_meal_graph_has_real_phase_nodes() -> None:
     } <= nodes
 
 
-def test_planning_graph_has_real_phase_nodes() -> None:
+def test_planning_graph_has_independent_workflow_nodes() -> None:
     graph = DietPlanningGraph(tools=cast(PlanningToolAdapter, object()))
 
     nodes = set(graph._compiled.get_graph().nodes)  # noqa: SLF001 - architecture guard

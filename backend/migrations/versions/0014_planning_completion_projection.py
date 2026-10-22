@@ -4,8 +4,8 @@ Revision ID: 0014
 Revises: 0013
 Create Date: 2026-09-02
 
-Phase 5 owns 0011/0012 and Phase 06-01 owns 0013. This migration deliberately
-continues the single linear chain instead of recreating the obsolete 0012 revision.
+Follow dashboard time attribution (0013) to preserve a single linear
+Alembic chain.
 """
 
 from __future__ import annotations

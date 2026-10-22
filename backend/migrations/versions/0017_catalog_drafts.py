@@ -1,8 +1,6 @@
 """Add mutable, revisioned nutrition catalog drafts with server audit evidence.
 
-The historical plan reserved ``0015``, but later Phase 06 work legitimately
-occupied revisions through ``0016``. This migration must therefore follow 0016
-to preserve Alembic's single linear head.
+Follow admin audit (0016) to preserve a single linear Alembic chain.
 
 Revision ID: 0017
 Revises: 0016

@@ -1,1 +1,1 @@
-"""Offline-safe frozen retrieval evidence for Phase 06.3."""
+"""Offline-safe frozen evaluation evidence for food search."""

@@ -1,8 +1,6 @@
 """Add immutable catalog publication evidence and future-use eligibility history.
 
-The original Phase 06 plan reserved 0016, but 0016 and 0017 were already
-committed by preceding work. User-authorized renumbering therefore continues the
-single Alembic chain from the actual 0017 head rather than creating a fork.
+Follow catalog drafts (0017) to preserve a single linear Alembic chain.
 
 Revision ID: 0018
 Revises: 0017

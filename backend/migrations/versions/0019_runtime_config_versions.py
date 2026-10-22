@@ -1,8 +1,7 @@
 """Add immutable non-secret reasoning runtime configuration snapshots.
 
-Phase 06's draft reserved 0017, but completed catalog work already occupies
-0017 and 0018. The user authorized this successor to continue the actual
-single-head lineage instead of creating a parallel revision.
+Follow catalog publication eligibility (0018) to preserve a single linear
+Alembic chain.
 
 Revision ID: 0019
 Revises: 0018

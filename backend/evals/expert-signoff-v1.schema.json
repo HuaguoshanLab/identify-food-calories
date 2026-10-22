@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "food-agent/evals/expert-signoff-v1",
-  "title": "Phase 2 hash-bound dual-expert signoff with stable reviewer identities",
+  "title": "Meal evaluation hash-bound dual-expert signoff with stable reviewer identities",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "rubric_version", "dataset_hash", "code_eval_hash", "reviewers", "reviews", "judge_scores"],
