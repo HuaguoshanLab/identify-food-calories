@@ -1,172 +1,75 @@
-# 07 追问与恢复：保留进度，只重算受影响的项
+# 07 追问与恢复：信息补齐后再计算
 
 [返回功能学习总目录](README.md)
 
-缺信息时保存已知内容并追问，收到回复后沿同一对话继续。例如只缺米饭重量，就补克数，不重新识别整顿饭。
+餐食缺重量、做法或可食部信息时，Agent 暂停并保留进度。用户在同一对话补充后，只处理受影响项目；确定性工具拒绝结果时，安全终止。
 
-## 1. 先看一个实际例子
+## 核心能力
 
-小林输入米饭但没写重量，系统已经暂停。他回复 150g。我们看后端怎样找回原来的米饭项，而不是重新把整段话交给模型。
+- 缺做法时，要求补充明确食物名称，再重新检索目录。用户只回复“熟”不能授权系统猜一种菜。
+- 含骨头等不可食部分时，要求实际食用的可食部克数，不自动推算去骨比例。
+- 同一道菜缺多个字段时逐项追问，尚未回答的字段保留；答案非法时继续等待。
+- 工具返回 `BLOCK` 时进入 `failed/stop`，清除报告；不会把目录或数值校验失败误报为缺重量。
 
-这个例子贯穿下面的执行过程。示例数据用于理解代码，不是线上测量或真实模型效果证明。
+## 业务背景
 
-## 2. 为什么需要这样实现
+“鸡肉180g”未说明做法，营养值可能不同；“带骨鸡腿180g”也不能把整重当食用重量。这些是需要澄清的信息，不能直接当成目录外食物完成一份部分报告。真正目录外且信息完整的食物仍按原合同披露为未计入项。
 
-一顿饭有两道菜，其中一道缺克数。每次回复都把整顿饭交给模型重做，既浪费调用，也可能改坏原来正确的结果。
+模型负责给出食物观察和缺失字段，目录工具决定可计算身份，营养工具负责数值。追问不会把模型变成营养计算器。
 
-## 3. 一张图看懂全过程
+## 整体执行流程
 
 ```mermaid
 flowchart TD
-    N0["发现缺失字段"]
-    N1["保存问题与等待状态"]
-    N0 --> N1
-    N2["用户向同一对话回复"]
-    N1 --> N2
-    N3["校验答案归属和格式"]
-    N2 --> N3
-    N4["标记变化项"]
-    N3 --> N4
-    N5["重查目录并计算，保存新状态"]
-    N4 --> N5
+    A[模型观察与缺失字段] --> B{信息是否充分}
+    B -->|否| C[生成问题并 interrupt 保存检查点]
+    C --> D[同一对话收到公开 input 请求]
+    D --> E[校验答案归属、名称长度和重量]
+    E -->|非法| C
+    E -->|有效| B
+    B -->|是| F[重查目录、确定性计算与校验]
+    F -->|ASK| C
+    F -->|BLOCK 或非可用校验结果| G[failed / stop，清除旧报告]
+    F -->|PASS 或 WARN| H[报告与来源、披露未计入项]
 ```
 
-图展示主线，失败与追问分支在第 5 节对照阅读。
+PostgreSQL 业务账本保存用户归属、运行和事件；LangGraph PostgreSQL Checkpointer 保存短期图状态。浏览器通过实际 API 与 SSE 获取结果，不能直接修改检查点。
 
-用户端提交分析时带 `Prefer: respond-async`。后端先保存线程和运行记录并立即返回，执行任务由应用生命周期持有；浏览器随后连接 SSE，服务端持续读取已落库的安全事件，直到等待输入、完成或失败。旧客户端不带该请求头时仍可等待同步结果。每次执行领取唯一 PostgreSQL 租约，结束后按持有者精确释放；进程异常退出时由租约过期允许其他实例恢复。
+## 关键代码
 
-## 4. 跟着这个例子读代码
+- [graph.py](../../backend/app/agent/graph.py)：`_meal_parse_node` 保存缺失字段；`_resolve` 在检索前生成做法/可食部问题；`_apply_resume` 原子校验答案，只移除已经回答的字段。`_meal_interrupt_node` 调用原生 `interrupt()`，`ainvoke` 使用 `Command(resume=...)` 恢复。
+- [service.py](../../backend/app/agent/service.py)：`resume_payload_for_text` 将公开文本转为答案；克数和可食部统一走 `parse_weight_grams`，做法转为明确名称。Service 在执行前校验用户对线程的所有权。
+- [weight.py](../../backend/app/agent/weight.py)：统一单位换算与范围校验，不推断食物份量或营养。
+- [AnalyzePage.tsx](../../frontend/src/features/agent/components/AnalyzePage.tsx)：做法名称输入、可食部重量输入和候选选择，都通过同一公开补充接口提交。
 
-以下为当前源码的连续节选，省略外围处理，不能单独运行。每一步都说明调用位置和数据去向。
-
-### 4.1 先找回这条对话的状态
-
-**收到什么**
-
-Service 已校验用户拥有该对话；恢复请求带同一 thread_id 与图类型。
-
-**代码在哪里**
-
-[backend/app/agent/service.py](../../backend/app/agent/service.py) 的 `AgentService._load_checkpoint`。
+以下只展示答案形状，省略外围校验，不能单独执行：
 
 ```python
-saver = checkpointer
-checkpoint_tuple = await saver.aget_tuple(  # type: ignore[attr-defined]
-    {"configurable": {"thread_id": str(thread_id), "checkpoint_ns": checkpoint_namespace_for_kind(graph_kind)}}
-)
-if checkpoint_tuple is None:
-    return None
-values = checkpoint_tuple.checkpoint.get("channel_values", {})
-raw_state = values.get("agent_state")
-return state_codec_for_kind(graph_kind).model_validate(raw_state) if isinstance(raw_state, dict) else None
+# 用户补充具体做法对应的名称，后端随后重新检索目录。
+{"answers": {"chicken": {"name": "鸡胸肉"}}}
+# 用户提供实际食用重量；公开接口也接受 "0.12kg" 并统一换算。
+{"answers": {"chicken": {"grams": "120"}}}
 ```
 
-**为什么这样写**
+恢复时增加项目输入版本，标记 `is_dirty`（需要重算）。未受影响且已有有效计算的项目保留。修正后遇到 BLOCK 时，上一份成功报告也必须清除。
 
-Checkpoint 用线程和命名空间定位进度，不能只靠一句回答猜对话。读出的字典还要用正确 State 类型校验。
+## 难懂语法
 
-**处理后变成什么，交给谁**
+- `tuple`：不可变序列，适合保存有界状态；更新时生成新序列。
+- `model_copy(update=...)`：生成新的 Pydantic 状态；它本身不替代输入校验，名称和重量要先校验。
+- `interrupt()` / `Command(resume=...)`：前者持久化暂停，后者让真实图继续执行。新建 Graph 对象后仍可从相同线程的检查点恢复。
+- `continue`：跳过当前食物的后续检索/计算，其他食物仍可处理。
 
-取回米饭项、未回答问题与预算；没有快照就没有这份可恢复进度，不能凭空假设前文。交给图的 resume 处理。
-
-> 语法小注：`get(..., {})` 为缺失字段提供空对象；随后仍需要 model_validate。
-
-### 4.2 先验证答案，再标记需要重算
-
-**收到什么**
-
-本例答案字典以米饭 item_id 为键。不是只传裸字符串让代码猜是哪道菜。
-
-**代码在哪里**
-
-[backend/app/agent/graph.py](../../backend/app/agent/graph.py) 的 `_apply_resume`。
-
-```python
-answers = payload.get("answers")
-if not isinstance(answers, dict) or not answers:
-    return state
-questions = {question.item_id: question for question in state.clarification_questions}
-if not set(answers).issubset(questions):
-    return state
-changed: dict[str, StateMealItem] = {item.item_id: item for item in state.items}
-for item_id, answer in answers.items():
-    question = questions[item_id]
-    item = changed.get(item_id)
-    if item is None or not isinstance(answer, dict):
-        return state
-```
-
-**为什么这样写**
-
-答案的 ID 必须属于当前问题，每个答案必须是对象。先构造 changed 副本，非法输入返回原状态，避免半套修改。
-
-**处理后变成什么，交给谁**
-
-后续 grams 分支写 grams=150、提高 input_version 并设 is_dirty=True；待回答列表去掉已补齐问题。下一动作是重新解析目录。
-
-> 语法小注：`set(answers).issubset(questions)` 检查答案键是否全部在问题集合里。
-
-### 4.3 只有变化项继续工作
-
-**收到什么**
-
-状态里可能同时有已算完的菜、被排除的菜和刚补重量的米饭。
-
-**代码在哪里**
-
-[backend/app/agent/graph.py](../../backend/app/agent/graph.py) 的 `_resolve`。
-
-```python
-for item in state.items:
-    if item.item_id in unaccounted:
-        updated.append(item.model_copy(update={"is_dirty": False, "nutrients": None}))
-        continue
-    if not item.is_dirty and item.nutrients is not None:
-        updated.append(item)
-        continue
-    if item.grams is None and item.portion_description is None:
-        questions.append(_grams_question(item))
-        updated.append(item.model_copy(update={"is_dirty": False}))
-        continue
-```
-
-**为什么这样写**
-
-已算完且不脏的项直接保留；排除项不参与数值；仍缺重量的项继续提问。只有需要处理的项进入后面的目录和营养工具。
-
-**处理后变成什么，交给谁**
-
-米饭进入重查与计算，其余有效项保留。Service 保存新状态，前端读到报告或下一条问题。
-
-> 语法小注：`continue` 跳过本项剩余步骤，循环仍可处理其他菜。
-
-## 5. 换一种输入，会走哪条路
-
-| 情况 | 判断与处理 | 应观察的结果 |
-|---|---|---|
-| 回答未知 item_id | 保留原状态 | 不改任何菜 |
-| 重量非法 | 重量解析拒绝 | 仍等待 |
-| 目录已变化 | 重新查询并要求确认 | 不使用旧授权 |
-
-## 6. 自己验证一次
-
-在仓库根目录执行现有测试，使用后端已安装的测试环境：
+## 验证方法
 
 ```bash
 cd backend
-.venv/bin/python -m pytest tests/unit/test_runtime_foundation.py -q
+.venv/bin/python -m pytest tests/unit/test_meal_clarification_failures.py \
+  tests/unit/test_runtime_foundation.py tests/unit/test_weight_input.py -q
+.venv/bin/python tests/run_pg.py --env-file .env.test.example -- \
+  .venv/bin/python -m evals.run run --report /tmp/agent-clarification-fixed.json
 ```
 
-重点运行 test_graph_aggregates_questions_and_resume_does_not_repeat_parse，观察 Provider 调用次数；再看 test_graph_partial_and_correction_recalculate_only_dirty_item 的局部重算。
+回归测试覆盖原问题、补充恢复、多字段顺序、非法答案后重试、BLOCK 和清除旧报告；固定评测的输入、预期和判定标准保持不变。运行结果和浏览器范围见 [本次验证记录](../verification/2026-10-22-meal-clarification-fix.md)。Fake 测试和合成浏览器观察不证明真实模型理解准确率。
 
-本轮运行范围与结果见[总目录验证记录](README.md)。替身测试证明指定输入下的代码行为，不能替代真实模型效果、数据库并发或页面验收。
-
-## 7. 读完应该能回答什么
-
-1. 凭什么找到之前的状态？
-2. is_dirty 怎样避免重复工作？
-3. 保存进度能否保证所有外部调用绝不重复？
-
-源码阅读顺序：[agent/service.py](../../backend/app/agent/service.py) → [agent/graph.py](../../backend/app/agent/graph.py)。先跟本例函数走一遍，再展开旁支。
-
-当前应用手动使用 LangGraph Checkpoint，并构造 Command 的 resume 内容交给自定义状态机，没有调用 interrupt()。未知外部调用结果仍需要单独处理。
+常见错误：仅生成问题而不实现答案恢复；补完一个字段就删除其他缺失字段；把 BLOCK 转成克数追问；失败后仍向用户展示上一份成功报告。

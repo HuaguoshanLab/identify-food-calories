@@ -10,7 +10,6 @@
 - React Hook Form、Zod 与 `@hookform/resolvers` 负责客户端表单体验；FastAPI 始终是输入校验权威。
 - Tailwind CSS、shadcn、Base UI 与 Lucide 是批准的 UI 工具。
 - Vitest、Testing Library、MSW 与 Playwright 负责前端和跨栈测试。
-- `promptfoo==0.122.0` 仅作为已批准、lockfile 固定的发布评测 CLI；不得用于用户端运行时，也不得用临时 `npx` 下载替代。
 - 禁止导入 backend 源码、数据库客户端、服务端密钥或 Next.js 运行时。
 
 ## 本地运行
@@ -40,6 +39,8 @@ Vite 同时运行 React 与 Tailwind CSS v4 插件；Vitest 使用 jsdom 和 Tes
 npm run test:e2e
 ```
 
+做法、可食部追问和工具 BLOCK 的专项回归使用 `npm run test:e2e -- --config playwright.clarification.config.ts`。专项配置只替换 Provider 观察及工具故障，认证、公开 API、Graph、营养计算与 PostgreSQL 恢复走真实实现。
+
 该命令覆盖认证与 Records 的隔离真实 E2E；Records 当前窗口、跨 IANA 冲突与零 dashboard-read 合约由 `frontend/tests/e2e/records-dashboard.spec.ts` 守护。已实测的公开页面路径、结果及浏览器与 Playwright 的分层证据见 [`../docs/verification/2026-09-04-dashboard-admin-browser.md`](../docs/verification/2026-09-04-dashboard-admin-browser.md)。
 
 ### 看板与后台联调
@@ -57,7 +58,7 @@ npm test -- --run \
 npm test -- --run src/features/agent/components/SafeProgressStages.test.tsx src/features/agent/stream/useAgentEventStream.test.ts
 ```
 
-Promptfoo 的真实 Provider 评测需要当次明确的费用授权；授权后只允许使用已有 lockfile 的 CLI：`npx --no-install promptfoo`。不能运行 `npx promptfoo` 或 `npx -y`，因为它们会绕过锁定版本并下载未知依赖。
+Agent 评测统一在后端执行，不依赖前端 npm 工具。Fake 回归、真实模型采集与费用边界见 [评测说明](../backend/evals/README.md)。
 
 Playwright 先从仓库根启动并等待隔离的 `postgres-test` 与 Mailpit，再从 `backend/` 通过 `.env.test.example` 和 `tests/run_pg.py` 启动唯一初始化器。初始化器只使用 guard 返回的测试 URL，固定执行安全 reset、迁移、Checkpointer setup、seed apply，再启动 FastAPI；`DATABASE_URL` 始终保留开发哨兵，`TEST_DATABASE_URL` 始终保留隔离库。认证用例从 Mailpit HTTP test API 读取刚发送的验证码，绝不伪造验证码、令牌或调用内部服务；应用进程由 Playwright 进程组清理，Docker 测试服务可被后续用例安全复用。
 

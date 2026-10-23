@@ -59,7 +59,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
 
-GRAPH_VERSION = "meal-agent-graph.v2"
+GRAPH_VERSION = "meal-agent-graph.v3"
 LOGGER = logging.getLogger(__name__)
 _EXPLICIT_GRAMS = re.compile(
     r"(?<![\d.])(\d+(?:\.\d+)?)\s*(?:g(?![A-Za-z])|克)", re.IGNORECASE
@@ -577,13 +577,23 @@ class MealAnalysisGraph:
             if answer.get("exclude") is True:
                 changed[item_id] = item.model_copy(update={"is_dirty": False, "nutrients": None})
                 continue
-            if question.field == "grams":
+            if question.field in {"grams", "edible_portion"}:
                 grams = _decimal_answer(answer.get("grams"))
                 if grams is None:
                     return state
                 changed[item_id] = item.model_copy(
-                    update={"grams": grams, "input_version": _next_version(item.input_version), "is_dirty": True}
+                    update={"grams": grams, "portion_description": None, "nutrients": None, "input_version": _next_version(item.input_version), "is_dirty": True}
                 )
+                continue
+            if question.field == "preparation":
+                name = answer.get("name")
+                if not isinstance(name, str) or not name.strip() or len(name.strip()) > 200:
+                    return state
+                changed[item_id] = item.model_copy(update={
+                    "normalized_name": name.strip(), "search_query": name.strip(),
+                    "food_id": None, "catalog_version": None, "nutrients": None,
+                    "input_version": _next_version(item.input_version), "is_dirty": True,
+                })
                 continue
             if question.field == "food":
                 candidate_id = answer.get("candidate_id")
@@ -608,11 +618,14 @@ class MealAnalysisGraph:
             return state
         unresolved = tuple(question for question in state.clarification_questions if question.item_id not in answers)
         excluded = tuple(item_id for item_id, answer in answers.items() if isinstance(answer, dict) and answer.get("exclude") is True)
+        answered_fields = {item_id + ":" + questions[item_id].field for item_id in answers}
         return state.model_copy(
             update={
                 "items": tuple(changed.values()),
                 "clarification_questions": unresolved,
-                "missing_fields": tuple(question.item_id + ":" + question.field for question in unresolved),
+                "missing_fields": tuple(marker for marker in state.missing_fields
+                                        if marker not in answered_fields
+                                        and marker.rsplit(":", 1)[0] not in excluded),
                 "unaccounted_items": tuple(dict.fromkeys((*state.unaccounted_items, *excluded))),
                 "dirty_item_ids": tuple(item_id for item_id, item in changed.items() if item.is_dirty),
                 "status": AgentRuntimeStatus.ACCEPTED,
@@ -676,6 +689,22 @@ class MealAnalysisGraph:
                 continue
             if not item.is_dirty and item.nutrients is not None:
                 updated.append(item)
+                continue
+            # Missing preparation/edible weight must be resolved before a catalog miss
+            # can classify the item as unaccounted. Ask one field per item at a time.
+            pending_field = next((field for field in ("preparation", "edible_portion")
+                                  if item.item_id + ":" + field in state.missing_fields), None)
+            if any(question.item_id == item.item_id for question in questions):
+                updated.append(item)
+                continue
+            if pending_field is not None:
+                questions.append(ClarificationQuestion(
+                    item_id=item.item_id, field=pending_field,
+                    message=(f"请补充“{item.normalized_name}”的明确食物名称（包含做法）。"
+                             if pending_field == "preparation" else
+                             f"请补充“{item.normalized_name}”去除骨头等未食用部分后，实际食用的克数。"),
+                ))
+                updated.append(item.model_copy(update={"is_dirty": False, "nutrients": None}))
                 continue
             if item.grams is None and item.portion_description is None:
                 questions.append(_grams_question(item))
@@ -753,6 +782,16 @@ class MealAnalysisGraph:
             )
             tool_calls += 1
             summaries.append(_summary(item.item_id, "validate", validation.action.value, validation))
+            if calculation.action.value == "BLOCK" or validation.action.value not in {"PASS", "WARN", "ASK"}:
+                # A tool rejection is not missing user weight. Terminate and discard
+                # any earlier report so a correction cannot expose stale success.
+                return state.model_copy(update={
+                    "status": AgentRuntimeStatus.FAILED, "next_action": AgentNextAction.STOP,
+                    "report": None, "clarification_questions": (), "messages": (),
+                    "validation_issues": (validation.rule_id,),
+                    "tool_summaries": tuple(summaries),
+                    "budget": state.budget.model_copy(update={"tool_calls": tool_calls}),
+                })
             if calculation.nutrients is None or calculation.food is None or validation.action.value not in {"PASS", "WARN"}:
                 questions.append(_grams_question(item))
                 updated.append(item.model_copy(update={"is_dirty": False, "nutrients": None}))
@@ -779,12 +818,19 @@ class MealAnalysisGraph:
                     }
                 )
             )
+        pending_details = tuple(
+            marker for marker in state.missing_fields
+            if marker.rsplit(":", 1)[-1] in {"preparation", "edible_portion"}
+        )
+        missing_fields = tuple(dict.fromkeys((
+            *pending_details, *(question.item_id + ":" + question.field for question in questions),
+        )))
         result = state.model_copy(
             update={
                 "items": tuple(updated),
                 "tool_summaries": tuple(summaries),
                 "clarification_questions": tuple(questions),
-                "missing_fields": tuple(question.item_id + ":" + question.field for question in questions),
+                "missing_fields": missing_fields,
                 "unaccounted_items": tuple(dict.fromkeys(unaccounted)),
                 "dirty_item_ids": (),
                 "messages": (),

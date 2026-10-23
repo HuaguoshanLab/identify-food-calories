@@ -74,7 +74,7 @@ class PersistedAgentGraph(Protocol):
     ) -> MealAgentState | DietPlanningState | None: ...
 
 
-GRAPH_VERSION = "meal-agent-graph.v2"
+GRAPH_VERSION = "meal-agent-graph.v3"
 PROMPT_VERSION = "reasoning-parse.v2"
 TOOL_VERSION = "nutrition-tools-v1"
 VISION_OPERATION_VERSION = "vision-meal.v1"
@@ -690,8 +690,11 @@ class AgentService:
             return candidate
         if state.next_action is AgentNextAction.ASK_USER and len(state.clarification_questions) == 1:
             question = state.clarification_questions[0]
-            if question.field == "grams":
+            if question.field in {"grams", "edible_portion"}:
                 return {"answers": {question.item_id: {"grams": format(parse_weight_grams(text), "f")}}}
+            if question.field == "preparation":
+                name = text.strip()
+                return {"answers": {question.item_id: {"name": name}}} if 0 < len(name) <= 200 else None
             if question.field == "food":
                 normalized = " ".join(text.casefold().split())
                 for index, food in enumerate(question.candidates, start=1):

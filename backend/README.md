@@ -308,3 +308,7 @@ uv run python tests/run_pg.py --env-file .env.test.example -- \
 三维分类编辑与配餐接入：`POST /api/v1/admin/recipe-candidates/classification-review` 接收版本、分类依据、修改原因和幂等键，执行当前 RBAC、整批版本检查和逐项审计。后台每行“编辑分类”可修改三个维度。`whole_meal`/`both` 可整餐参选；`component`/`both` 中的主食、蛋白质菜、蔬菜可参与午晚餐组合；缺少分类或角色/用途待确认的不参选，不回退旧角色。汤羹、饮品、水果等组成项尚无组合模板。食材标签只补充已知类别忌口匹配，不代表完整过敏原检查。
 
 本轮没有新增切换开关。修正分类通过同一编辑接口完成并留审计；代码异常可回退本轮代码，保留 0030 字段与已保存分类，避免删数据。新 CSV 可直接填写分类；七列无分类文件导入后需补齐或编辑才能参选。
+
+## Agent 评测与发布验收
+
+统一使用 `uv run python -m evals.run`，用例、Fake 回归、真实模型采集/回放、版本比较、发布阻断和 Langfuse 镜像见 [评测说明](evals/README.md)。日常回归只用 Fake Provider 与隔离 PostgreSQL；真实模型采集单独显式授权，独立标签未审核不能作为发布依据。

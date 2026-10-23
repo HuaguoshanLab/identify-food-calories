@@ -502,3 +502,31 @@ it('确认保存提交明确早餐与补录时间，重复点击不会重复提�
   expect(await screen.findByText('保存失败，请稍后重试。')).toBeInTheDocument()
   expect(screen.getByRole('radio', { name: '早餐' })).toHaveAttribute('aria-checked', 'true')
 })
+
+
+describe('meal detail clarification', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+  it.each([
+    ['preparation', '明确做法的食物名称', '熟鸡胸肉', { name: '熟鸡胸肉' }],
+    ['edible_portion', '实际食用的可食部克数', '0.12kg', { grams: '0.12kg' }],
+  ] as const)('submits %s through the public input API', async (field, label, value, answer) => {
+    const threadId = '11111111-1111-4111-8111-111111111111'
+    window.history.replaceState({}, '', `/app/analyze?thread=${threadId}`)
+    const payloads: unknown[] = []
+    const request = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.endsWith('/events')) return new Response('')
+      if (path.endsWith('/input')) {
+        payloads.push(JSON.parse(JSON.parse(String(init?.body)).text))
+        return new Response(JSON.stringify({ thread_id: threadId, status: 'waiting' }), { status: 202 })
+      }
+      return new Response(JSON.stringify({ thread_id: threadId, status: 'waiting', revision: 1, report: {
+        questions: [{ item_id: 'chicken', field, message: '请补充餐食信息', candidates: [] }],
+      } }))
+    })
+    renderPage(request)
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText(label), value)
+    await user.click(screen.getByRole('button', { name: '提交补充信息' }))
+    await waitFor(() => expect(payloads).toEqual([{ answers: { chicken: answer } }]))
+  })
+})

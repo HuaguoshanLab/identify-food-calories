@@ -38,7 +38,7 @@ const CONTROLLED_FOOD_DISPLAY_NAMES: Readonly<Record<string, string>> = {
 type AnalysisStatus = 'idle' | 'validating-image' | 'uploading-image' | 'submitting' | 'deleting' | 'error' | 'completed'
 type ReportItem = { item_id?: string; name: string; grams: string; energy_kcal?: string; protein_g?: string; fat_g?: string; carbohydrate_g?: string; is_estimated?: boolean }
 type Candidate = { item_id: string; food_id: string; catalog_version: string; label: string }
-type ClarificationQuestion = { item_id: string; field: 'grams' | 'food'; message: string; candidates: Candidate[] }
+type ClarificationQuestion = { item_id: string; field: 'grams' | 'food' | 'preparation' | 'edible_portion'; message: string; candidates: Candidate[] }
 type AnalysisReport = {
   items?: ReportItem[]
   understood_items?: Array<{ item_id: string; name: string; grams: string | null }>
@@ -131,6 +131,7 @@ export function AnalyzePage() {
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string>()
   const [selectedCandidates, setSelectedCandidates] = useState<Record<string, string>>({})
   const [gramAnswers, setGramAnswers] = useState<Record<string, string>>({})
+  const [preparationAnswers, setPreparationAnswers] = useState<Record<string, string>>({})
   const [expandedFoodItems, setExpandedFoodItems] = useState<Record<string, boolean>>({})
   const [correction, setCorrection] = useState('')
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -170,6 +171,7 @@ export function AnalyzePage() {
     if (activeThreadRef.current !== next.thread_id || next.status !== 'waiting') {
       setSelectedCandidates({})
       setGramAnswers({})
+      setPreparationAnswers({})
       setFollowupError('')
     }
     activeThreadRef.current = next.thread_id
@@ -331,7 +333,10 @@ export function AnalyzePage() {
         // stable across catalog publications.
         if (candidate) answers[question.item_id] = { candidate_id: candidate.food_id, catalog_version: candidate.catalog_version }
       }
-      if (question.field === 'grams' && gramAnswers[question.item_id]?.trim()) answers[question.item_id] = { grams: gramAnswers[question.item_id].trim() }
+      if ((question.field === 'grams' || question.field === 'edible_portion') && gramAnswers[question.item_id]?.trim()) answers[question.item_id] = { grams: gramAnswers[question.item_id].trim() }
+    }
+    for (const question of report?.questions ?? []) {
+      if (question.field === 'preparation' && preparationAnswers[question.item_id]?.trim()) answers[question.item_id] = { name: preparationAnswers[question.item_id].trim() }
     }
     if (Object.keys(answers).length !== (report?.questions?.length ?? 0)) { setFollowupError('请完成所有补充项；系统不会替你自动选择候选。'); return }
     void submitFollowup({ answers })
@@ -356,6 +361,7 @@ export function AnalyzePage() {
       const response = await deleteAgentThread(request, snapshot.thread_id)
       if (!response.ok) throw new Error('agent deletion request failed')
       setSnapshot(undefined); setDescription(''); setCorrection(''); setSelectedCandidates({}); setGramAnswers({})
+      setPreparationAnswers({})
       setProgressStage(undefined)
       setProgress('删除请求已提交：分析、事件流和本地缓存已关闭，数据将在 24 小时内清理。')
       setStatus('idle'); setDeleteOpen(false)
@@ -396,7 +402,7 @@ export function AnalyzePage() {
       {progressStage ? <SafeProgressStages onRetry={isBusy ? undefined : retryAnalysis} stage={progressStage} /> : progress ? <Alert aria-live="polite" role="status"><RefreshCw aria-hidden="true" className={isBusy ? 'size-4 animate-spin motion-reduce:animate-none' : 'size-4'} /><AlertTitle>{progress}</AlertTitle></Alert> : null}
       {missingExpectedContent ? <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>分析内容尚未同步</AlertTitle><AlertDescription className="space-y-3"><p>系统状态已更新，但问题或报告尚未加载。请重新加载本次分析。</p><Button className="h-11 w-full" onClick={() => { setStreamGeneration((generation) => generation + 1); if (snapshot) void refreshSnapshot(snapshot.thread_id) }} type="button" variant="outline"><RefreshCw aria-hidden="true" className="size-4" />重新加载分析结果</Button></AlertDescription></Alert> : null}
       {recovery ? <Alert variant={recoveryCode === 'OUTCOME_UNKNOWN' ? 'default' : 'destructive'}><CircleAlert aria-hidden="true" /><AlertTitle>{recovery.title}</AlertTitle><AlertDescription className="space-y-3"><p>{recovery.body}</p>{recoveryCode === 'OUTCOME_UNKNOWN' ? <Button className="h-11 w-full" onClick={startNewImageAnalysis} type="button" variant="outline">{recovery.action}</Button> : <Button className="h-11 w-full" onClick={recoveryCode === 'RUNTIME_FAILURE' || recoveryCode === 'CHECKPOINT_PERSIST_FAILED' ? retryAnalysis : focusTextFallback} type="button" variant="outline">{recovery.action}</Button>}</AlertDescription></Alert> : null}
-      {waiting ? <Card aria-label="集中补充信息" className="space-y-3"><CardHeader><h2 className="flex items-center gap-2 text-xl font-semibold"><CircleAlert aria-hidden="true" className="size-5" />需要补充的信息</h2></CardHeader><CardContent className="space-y-3">{report.understood_items?.length ? <div className="space-y-1 text-sm"><h3 className="font-semibold">已理解的项目</h3>{report.understood_items.map((item) => <p key={item.item_id}>{displayFoodName(item.name)}{item.grams ? ` · ${item.grams}g` : ' · 份量待确认'}</p>)}</div> : null}{report.questions?.map((question) => <fieldset className="space-y-2" key={`${question.item_id}-${question.field}`}><legend className="text-sm font-medium">{question.message}</legend>{question.field === 'grams' ? <div className="space-y-1"><Label htmlFor={`${question.item_id}-grams`}>克数</Label><Input className="h-11" id={`${question.item_id}-grams`} aria-describedby="meal-weight-help" onChange={(event) => setGramAnswers((current) => ({ ...current, [question.item_id]: event.target.value }))} placeholder="例如：100 克" value={gramAnswers[question.item_id] ?? ''} /></div> : null}{question.field === 'food' ? <div className="grid gap-2">{question.candidates.slice(0, 3).map((candidate) => <button aria-pressed={selectedCandidates[question.item_id] === candidate.food_id} className="min-h-11 cursor-pointer rounded-lg border border-input px-3 py-2 text-left text-sm transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-primary/10" key={candidate.food_id} onClick={() => setSelectedCandidates((current) => ({ ...current, [question.item_id]: candidate.food_id }))} type="button">{displayFoodCandidate(candidate.label)}</button>)}</div> : null}</fieldset>)}<p className="text-[13px] text-muted-foreground" id="meal-weight-help">数字默认克；支持 g、kg、克、公斤、千克、公克、斤、市斤、两、市两。1 市斤＝500 克，1 市两＝50 克；每项最多 2000 克。</p>{followupError ? <p className="text-sm text-destructive" role="alert">{followupError}</p> : null}<Button className="h-11 w-full" disabled={isBusy} onClick={submitClarification} type="button">提交补充信息</Button></CardContent></Card> : null}
+      {waiting ? <Card aria-label="集中补充信息" className="space-y-3"><CardHeader><h2 className="flex items-center gap-2 text-xl font-semibold"><CircleAlert aria-hidden="true" className="size-5" />需要补充的信息</h2></CardHeader><CardContent className="space-y-3">{report.understood_items?.length ? <div className="space-y-1 text-sm"><h3 className="font-semibold">已理解的项目</h3>{report.understood_items.map((item) => <p key={item.item_id}>{displayFoodName(item.name)}{item.grams ? ` · ${item.grams}g` : ' · 份量待确认'}</p>)}</div> : null}{report.questions?.map((question) => <fieldset className="space-y-2" key={`${question.item_id}-${question.field}`}><legend className="text-sm font-medium">{question.message}</legend>{question.field === 'grams' || question.field === 'edible_portion' ? <div className="space-y-1"><Label htmlFor={`${question.item_id}-grams`}>{question.field === 'edible_portion' ? '实际食用的可食部克数' : '克数'}</Label><Input className="h-11" id={`${question.item_id}-grams`} aria-describedby="meal-weight-help" onChange={(event) => setGramAnswers((current) => ({ ...current, [question.item_id]: event.target.value }))} placeholder="例如：100 克" value={gramAnswers[question.item_id] ?? ''} /></div> : null}{question.field === 'preparation' ? <div className="space-y-1"><Label htmlFor={`${question.item_id}-preparation`}>明确做法的食物名称</Label><Input className="h-11" id={`${question.item_id}-preparation`} maxLength={200} onChange={(event) => setPreparationAnswers((current) => ({ ...current, [question.item_id]: event.target.value }))} placeholder="填写实际食物名称和做法" value={preparationAnswers[question.item_id] ?? ''} /></div> : null}{question.field === 'food' ? <div className="grid gap-2">{question.candidates.slice(0, 3).map((candidate) => <button aria-pressed={selectedCandidates[question.item_id] === candidate.food_id} className="min-h-11 cursor-pointer rounded-lg border border-input px-3 py-2 text-left text-sm transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-primary/10" key={candidate.food_id} onClick={() => setSelectedCandidates((current) => ({ ...current, [question.item_id]: candidate.food_id }))} type="button">{displayFoodCandidate(candidate.label)}</button>)}</div> : null}</fieldset>)}<p className="text-[13px] text-muted-foreground" id="meal-weight-help">数字默认克；支持 g、kg、克、公斤、千克、公克、斤、市斤、两、市两。1 市斤＝500 克，1 市两＝50 克；每项最多 2000 克。</p>{followupError ? <p className="text-sm text-destructive" role="alert">{followupError}</p> : null}<Button className="h-11 w-full" disabled={isBusy} onClick={submitClarification} type="button">提交补充信息</Button></CardContent></Card> : null}
       {report?.is_partial ? <Alert><CircleAlert aria-hidden="true" /><AlertTitle>{hasCalculatedItems ? '当前总量不完整' : '无法生成营养报告'}</AlertTitle><AlertDescription>{hasCalculatedItems ? <>以下项目未计入总量：{displayUnaccountedItems(report.unaccounted_items, report.understood_items)}。</> : <>未匹配菜品：{displayUnaccountedItems(report.unaccounted_items, report.understood_items)}。</>} 请补充信息或改用目录中的菜品后重新分析。</AlertDescription></Alert> : null}
       {(snapshot?.status === 'completed' || correctionPending) && report?.totals && canDisplayReport ? <div className="space-y-4">
         <Card aria-label="估算总热量" className="gap-3 border-primary/20 bg-accent py-5 [--card-spacing:--spacing(5)]"><CardContent className="px-4"><p className="text-sm font-medium text-muted-foreground">{report.is_partial ? '已计入项目的估算总热量' : '估算总热量'}</p><p className="mt-0.5 flex items-baseline gap-1 tabular-nums"><span className="text-3xl font-bold leading-9 text-foreground">{report.totals.energy_kcal}</span><span className="text-[13px] font-medium text-muted-foreground">kcal</span></p><p className="mt-1 text-[13px] leading-5 text-muted-foreground">数值由受控营养目录计算，实际份量可能有偏差。</p></CardContent></Card>

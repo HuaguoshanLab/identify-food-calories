@@ -11,6 +11,7 @@
 - 餐食、规划、周复盘的图节点，以及模型、营养工具、记忆、图片安全、Checkpoint、保存和归档步骤使用固定中文名称；内部标识保留在 `span.name`。
 - 检索 Span 从归一化和数据库查询之前开启，精确匹配、旧目录、混合检索、降级和异常均在其生命周期内；成功结果另有精确的 `latency.ms`。
 - 后台保留清理合并为“后台维护 · 数据清理批次摘要”，只记录有实际工作或失败的批次；不把每个检查点、图片或记忆重试导出成独立 Trace，空轮询不导出。
+- 合成评测可导入 Dataset：查看每例输入、预期与实际结果，以及 Recall@3、MRR@3 和分母明确的业务准确率；通过与否仍由本地评测器判定。
 
 ## 业务背景
 
@@ -111,13 +112,21 @@ LANGFUSE_ENVIRONMENT=development
 
 ## 验证方法
 
-先验证已有冻结评测发布器：
+先在独立 PostgreSQL 测试库运行统一评测，再把已复核的报告导入 Dataset：
 
 ```bash
 cd backend
-uv run --env-file ../.env.langfuse --extra dev \
-  python evals/food_search/langfuse_publish.py --publish-langfuse
+uv run python tests/run_pg.py --env-file .env.test.example -- \
+  uv run python -m evals.run run --report /tmp/agent-evaluation.json
+uv run --env-file ../.env.langfuse python -m evals.run publish \
+  --report /tmp/agent-evaluation.json --publish-langfuse --as-dataset
 ```
+
+执行链路是“本地运行 Agent → 确定性评测器评分 → 校验报告与源码 hash → 创建 Dataset Item → 写入实际结果和 Score → 关联 Run Item → 公开 API 回读覆盖数”。`backend/evals/langfuse_dataset.py` 负责投影与指标，`langfuse_v3.py` 适配固定 3.63 服务端的公开接口。`stable_id()` 用 UUID5 从相同内容生成相同标识，避免重复发布新增 Item/Score；它不证明数据真实。
+
+Langfuse Datasets 的 Items 页显示合成输入、预期和判定标准，Runs 页显示版本与聚合指标，进入 Run 可逐例查看实际结果。Score 只保留中文核心数值指标：召回率@3、倒数排名均值@3 各统计 20 条有正向标签的检索用例；检索决策正确率统计 30 条；食物与克数准确率、营养总量准确率各统计 20 条；用例通过率统计 63 条。逐项断言放在 Output 的 `evaluation.checks`，失败原因放在 `failures`，能核实的预期与实际值一并展示；原运行器未保留的细节明确标注，不补造根因。该投影位于 `backend/evals/langfuse_results.py`，不参与重新判断业务对错。完整定义、发布边界和命令见 [评测说明](../../backend/evals/README.md#langfuse)。当前没有穷尽相关性标签，不计算 Precision@3；Fake 回归分数不代表真实模型能力。镜像 Trace 的时间和费用也不是原 Agent 运行的时间和费用。
+
+2026-10-22 已实际导入并在本地页面确认 63 条 Item/Run Item、六项数值分数均为 1.0。发布器/评测协议测试 39 项通过；没有执行真实模型采集或独立人工审核。
 
 然后启动后端并完成一次真实文字餐食分析，在 Langfuse Tracing 页面应看到“餐食分析 · 文字输入”，展开后可检查“模型理解 · 识别食物与份量”和“营养检索 · 匹配食物目录”。Trace Input 应包含 `operation` 与 `kind`，Output 应包含状态、模型/工具调用次数和耗时；图片、补充信息、修正和餐单操作应显示各自名称。开发环境允许显示经过边界清洗的餐食文字与模型 JSON；页面中不应出现邮箱、手机号、图片 Base64、密钥、Authorization 或思维链。
 

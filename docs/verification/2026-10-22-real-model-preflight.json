@@ -1,0 +1,77 @@
+{
+  "checked_at": "2026-10-22T07:14:19.621055+00:00",
+  "decision": "BLOCKED",
+  "paid_inference_requests": 0,
+  "model_dataset": {
+    "path": "backend/evals/model-cases.json",
+    "version": "agent-model-text-2026-10-22.v1",
+    "cases": 8,
+    "evidence": "independent_draft",
+    "review": null,
+    "dataset_sha256": "c4e97725da783ffe9c18c336766660d55934e032399de65d84d3bced506cb6f7",
+    "cases_sha256": "800efac29a636a308735fd7b596203b46eddff9cb1c58bb8d487c88e8133a30d",
+    "suites": [
+      "meal"
+    ]
+  },
+  "deepseek": {
+    "configured_model": "deepseek-v4-flash",
+    "models_api_http_status": 200,
+    "available_models": [
+      "deepseek-flash",
+      "deepseek-v4-pro"
+    ],
+    "configured_model_listed": false,
+    "adapter_requires_model": "deepseek-v4-flash",
+    "legacy_alias_still_accepted_per_official_docs": true,
+    "canonical_model": "deepseek-flash",
+    "served_revision_per_official_docs": "DeepSeek-V4.1-Flash-1017",
+    "configured_prices_usd_per_m": {
+      "input": "0.14",
+      "output": "0.28"
+    },
+    "official_peak_prices_usd_per_m": {
+      "input_cache_miss": "0.30",
+      "output": "1.20"
+    },
+    "sources": [
+      "https://api-docs.deepseek.com/updates/",
+      "https://api-docs.deepseek.com/quick_start/pricing/"
+    ],
+    "identity_and_price_snapshot_current": false
+  },
+  "retrieval": {
+    "existing_regression_uses_fake_embedding": true,
+    "independently_reviewed_query_relevance_dataset": false,
+    "real_embedding_quality_runner": false
+  },
+  "langfuse": {
+    "health_status": 200,
+    "project_auth_status": 200,
+    "dataset_export_modes": [
+      "fake",
+      "model-replay with independently_reviewed text labels"
+    ],
+    "real_dataset_export_contract_tests_passed": true,
+    "real_dataset_export_live_verified": false,
+    "dataset_prefix_for_real_text": "food-agent/real-text/",
+    "fake_records_changed": false
+  },
+  "blockers": [
+    "independent_label_review_missing",
+    "real_retrieval_labels_and_runner_missing",
+    "model_identity_and_price_snapshot_stale",
+    "per_run_paid_budget_pending"
+  ],
+  "not_verified": [
+    "paid_inference_endpoint",
+    "dashscope_live_embedding",
+    "real_catalog_vector_readiness",
+    "actual_inference_cost_and_quality",
+    "real_text_dataset_live_export"
+  ],
+  "test_database": {
+    "ready": true,
+    "schema_version": "0033"
+  }
+}
