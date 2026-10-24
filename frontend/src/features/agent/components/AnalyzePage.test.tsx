@@ -145,6 +145,7 @@ describe('AnalyzePage', () => {
     expect(screen.queryByText(/已选择：/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '移除已选图片' }))
     expect(screen.queryByRole('img', { name: '已选择的餐食图片' })).not.toBeInTheDocument()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:meal-preview')
     expect(screen.getByRole('button', { name: '从相册选择' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: '食物明细' })).toBeInTheDocument()
     expect(screen.getByText('估算重量')).toBeInTheDocument()
@@ -158,6 +159,22 @@ describe('AnalyzePage', () => {
       createObjectURL: { configurable: true, value: originalCreateObjectUrl },
       revokeObjectURL: { configurable: true, value: originalRevokeObjectUrl },
     })
+  })
+
+  it('shows service rejection without blaming image safety', async () => {
+    const user = userEvent.setup()
+    const threadId = '11111111-1111-4111-8111-111111111111'
+    const request = vi.fn(async (path: string) => {
+      if (path.endsWith('/images')) return new Response(JSON.stringify({ error: {
+        code: 'AGENT_RUNTIME_UNAVAILABLE', message: '当前分析服务暂不可用，请稍后重试。', request_id: '22222222-2222-4222-8222-222222222222',
+      } }), { status: 503 })
+      return new Response(JSON.stringify({ thread_id: threadId, status: 'partial', revision: 0 }))
+    })
+    renderPage(request)
+    await user.upload(screen.getByLabelText('从相册选择上传'), new File(['meal'], 'meal.jpg', { type: 'image/jpeg' }))
+    expect(await screen.findByText('当前分析服务暂不可用，请稍后重试。')).toBeInTheDocument()
+    expect(screen.getByText('本次图片分析未完成')).toBeInTheDocument()
+    expect(screen.queryByText('这张图片无法安全分析')).not.toBeInTheDocument()
   })
 
   it('keeps unsupported files local and places the safe error beside upload controls', async () => {
@@ -272,6 +289,35 @@ describe('AnalyzePage', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('本次分析暂未完成'))
     expect(screen.getByRole('alert')).toHaveTextContent('图片未能识别')
     expect(screen.queryByText('分析任务正在运行。')).not.toBeInTheDocument()
+  })
+
+  it('updates the selected meal slot and resets it for a new analysis', async () => {
+    const user = userEvent.setup()
+    let run = 0
+    const request = vi.fn(async (path: string) => {
+      if (path.endsWith('/events')) return new Response('')
+      if (path === '/agent/threads') run += 1
+      return new Response(JSON.stringify({
+        thread_id: run === 1 ? '11111111-1111-4111-8111-111111111111' : '22222222-2222-4222-8222-222222222222',
+        status: 'completed', revision: 1,
+        report: { items: [{ name: '米饭', grams: '100', energy_kcal: '130' }], totals: { energy_kcal: '130' } },
+      }))
+    })
+    renderPage(request)
+    await useTextInput(user)
+    await user.type(screen.getByLabelText('餐食描述'), '米饭 100 克')
+    await user.click(screen.getByRole('button', { name: '开始分析' }))
+    await screen.findByRole('radiogroup', { name: '餐次' })
+    const initial = screen.getByRole('radio', { checked: true }).textContent!
+    const alternative = initial === '早餐' ? '午餐' : '早餐'
+    await user.click(screen.getByRole('radio', { name: alternative }))
+    expect(screen.getByRole('radio', { name: alternative })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('radio', { name: initial })).toHaveAttribute('aria-checked', 'false')
+    await user.click(screen.getByRole('button', { name: '重新分析' }))
+    await user.click(screen.getByRole('button', { name: '开始分析' }))
+    await waitFor(() => expect(run).toBe(2))
+    await waitFor(() => expect(screen.getByRole('radio', { name: initial })).toHaveAttribute('aria-checked', 'true'))
+    expect(screen.getByRole('radio', { name: alternative })).toHaveAttribute('aria-checked', 'false')
   })
 
   it('renders authoritative nutrition values with Chinese controlled-food display names', async () => {

@@ -14,7 +14,7 @@ import { createAgentImageThread, createAgentThread, deleteAgentThread, getAgentT
 import { agentErrorResponseSchema, agentImageAcceptedResponseSchema, agentThreadSnapshotSchema, type AgentThreadSnapshot } from '../api/schemas.generated'
 import type { SafeStreamStage } from '../api/stream'
 import { useAgentEventStream } from '../stream/useAgentEventStream'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { confirmMealRecord, localMealTime, suggestedMealSlot, mealSlotLabels, mealMetadataFormSchema, type MealMetadataForm } from '@/features/records/api/client'
 import { SafeProgressStages } from './SafeProgressStages'
@@ -145,7 +145,7 @@ export function AnalyzePage() {
   const [followupError, setFollowupError] = useState('')
   const [streamGeneration, setStreamGeneration] = useState(0)
   const activeThreadRef = useRef<string | undefined>(undefined)
-  const selectedMealSlot = saveForm.watch('mealSlot')
+  const selectedMealSlot = useWatch({ control: saveForm.control, name: 'mealSlot' })
 
   const applySnapshot = useCallback(async (response: Response) => {
     const body = await response.json().catch(() => undefined)
@@ -195,14 +195,9 @@ export function AnalyzePage() {
     })
   }, [applySnapshot, authenticationStatus, request, snapshot?.thread_id])
   useEffect(() => {
-    if (!selectedImage || !ACCEPTED_IMAGE_TYPES.has(selectedImage.type) || typeof URL.createObjectURL !== 'function') {
-      setImagePreviewUrl(undefined)
-      return
-    }
-    const previewUrl = URL.createObjectURL(selectedImage)
-    setImagePreviewUrl(previewUrl)
-    return () => URL.revokeObjectURL(previewUrl)
-  }, [selectedImage])
+    if (!imagePreviewUrl) return
+    return () => URL.revokeObjectURL(imagePreviewUrl)
+  }, [imagePreviewUrl])
   useAgentEventStream({ threadId: snapshot?.thread_id, streamGeneration, request, onEvent: (event) => {
     if (snapshot?.status === 'retryable' || snapshot?.status === 'terminal' || snapshot?.status === 'completed') return
     setProgressStage(event.stage)
@@ -268,11 +263,15 @@ export function AnalyzePage() {
     event.target.value = ''
     if (!file) return
     setSelectedImage(file)
+    setImagePreviewUrl(ACCEPTED_IMAGE_TYPES.has(file.type) && typeof URL.createObjectURL === 'function'
+      ? URL.createObjectURL(file)
+      : undefined)
     void submitImage(file)
   }
 
   function clearSelectedImage() {
     setSelectedImage(undefined)
+    setImagePreviewUrl(undefined)
     setImageError(undefined)
   }
 
@@ -371,7 +370,7 @@ export function AnalyzePage() {
   }
 
   function startNewImageAnalysis() {
-    setSnapshot(undefined); setSelectedImage(undefined); setImageError(undefined); setProgress('请选择一张新的餐食图片。'); setStatus('idle')
+    setSnapshot(undefined); clearSelectedImage(); setProgress('请选择一张新的餐食图片。'); setStatus('idle')
     const url = new URL(window.location.href); url.searchParams.delete('thread')
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
   }
@@ -394,7 +393,7 @@ export function AnalyzePage() {
           <input accept="image/jpeg,image/png,image/webp" aria-describedby={imageError ? 'meal-image-error' : 'meal-image-help'} aria-label="拍照上传" capture="environment" className="sr-only" disabled={isBusy} onChange={handleImageChange} ref={cameraInputRef} tabIndex={-1} type="file" />
           <input accept="image/jpeg,image/png,image/webp" aria-describedby={imageError ? 'meal-image-error' : 'meal-image-help'} aria-label="从相册选择上传" className="sr-only" disabled={isBusy} onChange={handleImageChange} ref={galleryInputRef} tabIndex={-1} type="file" />
           {!imagePreviewUrl ? <p id="meal-image-help" className="text-[13px] leading-5 text-muted-foreground">支持 JPG、PNG、WebP，最大 10 MB。</p> : null}
-          {imageError ? <Alert id="meal-image-error" variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>这张图片无法安全分析</AlertTitle><AlertDescription>{imageError}</AlertDescription></Alert> : null}
+          {imageError ? <Alert id="meal-image-error" variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>本次图片分析未完成</AlertTitle><AlertDescription>{imageError}</AlertDescription></Alert> : null}
           <details className="rounded-lg border border-border p-3 text-[13px] leading-5 text-muted-foreground"><summary className="flex cursor-pointer list-none items-center gap-2 font-medium text-foreground"><ShieldCheck aria-hidden="true" className="size-5" />仅用于本次分析；完成或超时后删除。</summary><p className="pt-2">图片会由第三方视觉模型处理；本服务会在本次分析完成或超时后删除临时副本。</p></details>
           <Button className="h-9 w-full" disabled={isBusy} onClick={focusTextFallback} type="button" variant="outline"><MessageSquareText aria-hidden="true" className="size-4" />改为文字描述这餐</Button>
         </> : <form className="space-y-3" noValidate onSubmit={handleSubmit}><div className="space-y-2"><Label htmlFor="meal-description">餐食描述</Label><textarea aria-describedby={fieldError ? 'meal-description-error' : undefined} aria-invalid={Boolean(fieldError)} className="min-h-40 w-full resize-y rounded-xl border border-input bg-background/60 px-4 py-3 text-base leading-6 text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50" disabled={isBusy} id="meal-description" onChange={(event) => setDescription(event.target.value)} placeholder="例如：米饭 100 克" ref={textInputRef} value={description} />{fieldError ? <p id="meal-description-error" className="text-[13px] leading-5 text-destructive">{fieldError}</p> : null}</div><Button className="h-11 w-full" disabled={isBusy} ref={submitButtonRef} type="submit">{status === 'submitting' ? '正在分析…' : '开始分析'}</Button><Button className="h-9 w-full" disabled={isBusy} onClick={() => setInputMode('image')} type="button" variant="outline"><ImagePlus aria-hidden="true" className="size-4" />改为上传图片</Button></form>}
