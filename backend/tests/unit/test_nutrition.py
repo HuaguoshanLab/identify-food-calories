@@ -99,7 +99,12 @@ def test_unique_controlled_alias_is_selected_after_safe_normalization() -> None:
 
 
 def test_ambiguous_search_exposes_at_most_three_qualified_candidates() -> None:
-    candidates = [food(name=f"候选{i}", aliases=(f"候选{i}",)) for i in range(4)]
+    # Preserve the candidate-limit assertion with actual category evidence;
+    # generic display names alone no longer prove that a candidate is rice.
+    candidates = [
+        food(name=f"候选{i}", aliases=(f"候选{i}", f"米饭候选{i}"))
+        for i in range(4)
+    ]
 
     result = asyncio.run(
         NutritionService(repository=FakeNutritionRepository(candidates)).search_food_catalog(

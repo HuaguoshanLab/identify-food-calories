@@ -1,0 +1,509 @@
+{
+  "status": "COMPLETED_WITH_UNUSED_CAPTURE_WARNING",
+  "date": "2026-10-24",
+  "evaluation_decision": "PASS",
+  "approval_record": "docs/verification/2026-10-24-real-evaluation-approval.json",
+  "local_regression_record": "docs/verification/2026-10-24-food-base-category.json",
+  "source_manifest_sha256": "267cf250db006fcd7561ea4c208d43384d7a0f359c08be5ca5419617f2403271",
+  "policy_version": "food-identity-qualifiers.v2",
+  "frozen_expected_labels_thresholds_and_scoring_unchanged": true,
+  "current_real_graded_failures": [],
+  "comparison": {
+    "retrieval": {
+      "before_evidence_hash": "cf9ae1acbf71ed970341566f07c4b3114c5a144903140b616d0958dd9274e784",
+      "after_evidence_hash": "b0a4513883353975126059d9662b545344475f7da8f251587994bd2c9f76b481",
+      "before_summary": {
+        "total": 30,
+        "passed": 30,
+        "failed_ids": [],
+        "by_suite": {
+          "search": {
+            "total": 30,
+            "passed": 30
+          }
+        },
+        "ranking_positive_cases": 26,
+        "recall_at_3": 1.0,
+        "mrr_at_3": 1.0
+      },
+      "after_summary": {
+        "total": 30,
+        "passed": 30,
+        "failed_ids": [],
+        "by_suite": {
+          "search": {
+            "total": 30,
+            "passed": 30
+          }
+        },
+        "ranking_positive_cases": 26,
+        "recall_at_3": 1.0,
+        "mrr_at_3": 1.0
+      },
+      "assertion_regressions": [],
+      "candidate_changes": [
+        {
+          "case_id": "real-search-draft-002",
+          "query": "白米饭",
+          "before_ranking": [
+            "fdc:169756",
+            "fdc:169761"
+          ],
+          "after_ranking": [
+            "fdc:169756"
+          ]
+        },
+        {
+          "case_id": "real-search-draft-004",
+          "query": "白饭",
+          "before_ranking": [
+            "fdc:169756",
+            "fdc:169761",
+            "fdc:168833"
+          ],
+          "after_ranking": [
+            "fdc:169756"
+          ]
+        },
+        {
+          "case_id": "real-search-draft-015",
+          "query": "嫩豆腐",
+          "before_ranking": [
+            "fdc:169761",
+            "fdc:169910"
+          ],
+          "after_ranking": []
+        }
+      ],
+      "frozen_case_hashes_and_scoring_unchanged": true,
+      "before_channels": {
+        "exact": {
+          "total": 20,
+          "passed": 20,
+          "failed_ids": [],
+          "by_suite": {
+            "search": {
+              "total": 20,
+              "passed": 20
+            }
+          },
+          "ranking_positive_cases": 20,
+          "recall_at_3": 1.0,
+          "mrr_at_3": 1.0
+        },
+        "text+vector": {
+          "total": 10,
+          "passed": 10,
+          "failed_ids": [],
+          "by_suite": {
+            "search": {
+              "total": 10,
+              "passed": 10
+            }
+          },
+          "ranking_positive_cases": 6,
+          "recall_at_3": 1.0,
+          "mrr_at_3": 1.0
+        }
+      },
+      "after_channels": {
+        "exact": {
+          "total": 20,
+          "passed": 20,
+          "failed_ids": [],
+          "by_suite": {
+            "search": {
+              "total": 20,
+              "passed": 20
+            }
+          },
+          "ranking_positive_cases": 20,
+          "recall_at_3": 1.0,
+          "mrr_at_3": 1.0
+        },
+        "text+vector": {
+          "total": 10,
+          "passed": 10,
+          "failed_ids": [],
+          "by_suite": {
+            "search": {
+              "total": 10,
+              "passed": 10
+            }
+          },
+          "ranking_positive_cases": 6,
+          "recall_at_3": 1.0,
+          "mrr_at_3": 1.0
+        }
+      },
+      "same_catalog_names_and_document_vectors": true,
+      "same_all_used_query_vectors_float32": true
+    },
+    "text": {
+      "before_evidence_hash": "65bffc9b591c0c953aefa0d3630353336d29faa03e54dc83063b0658a4ec956f",
+      "after_evidence_hash": "6e48d71b057aade05fb97b048e86ea1aa739fa206c0fb923cec60ea7fc9dc478",
+      "before_summary": {
+        "total": 8,
+        "passed": 8,
+        "failed_ids": [],
+        "by_suite": {
+          "meal": {
+            "total": 8,
+            "passed": 8
+          }
+        },
+        "ranking_positive_cases": 0,
+        "recall_at_3": null,
+        "mrr_at_3": null
+      },
+      "after_summary": {
+        "total": 8,
+        "passed": 8,
+        "failed_ids": [],
+        "by_suite": {
+          "meal": {
+            "total": 8,
+            "passed": 8
+          }
+        },
+        "ranking_positive_cases": 0,
+        "recall_at_3": null,
+        "mrr_at_3": null
+      },
+      "assertion_regressions": [],
+      "candidate_changes": [],
+      "frozen_case_hashes_and_scoring_unchanged": true
+    }
+  },
+  "metric_changes": {
+    "retrieval": {
+      "case_pass_rate": {
+        "before": 1.0,
+        "after": 1.0,
+        "delta": 0.0,
+        "sample_count": 30
+      },
+      "retrieval_action_accuracy": {
+        "before": 1.0,
+        "after": 1.0,
+        "delta": 0.0,
+        "sample_count": 30
+      },
+      "recall_at_3": {
+        "before": 1.0,
+        "after": 1.0,
+        "delta": 0.0,
+        "sample_count": 26
+      },
+      "mrr_at_3": {
+        "before": 1.0,
+        "after": 1.0,
+        "delta": 0.0,
+        "sample_count": 26
+      }
+    },
+    "text": {
+      "case_pass_rate": {
+        "before": 1.0,
+        "after": 1.0,
+        "delta": 0.0,
+        "sample_count": 8
+      },
+      "food_and_grams_accuracy": {
+        "before": 1.0,
+        "after": 1.0,
+        "delta": 0.0,
+        "sample_count": 6
+      },
+      "nutrition_totals_accuracy": {
+        "before": 1.0,
+        "after": 1.0,
+        "delta": 0.0,
+        "sample_count": 6
+      }
+    }
+  },
+  "tofu_focus": {
+    "query": "嫩豆腐",
+    "case_id": "real-search-draft-015",
+    "before_candidate_ids": [
+      "fdc:169761",
+      "fdc:169910"
+    ],
+    "after_candidate_ids": [],
+    "before_cross_category_hits": [
+      {
+        "stable_id": "fdc:169761",
+        "name": "土豆"
+      },
+      {
+        "stable_id": "fdc:169910",
+        "name": "黑豆"
+      }
+    ],
+    "after_cross_category_hits": [],
+    "action": "ASK",
+    "selected_id": null,
+    "passed": true,
+    "note": "用户要求的独立专项核查；不更改原冻结判定或分数。"
+  },
+  "capture_warnings": [
+    {
+      "case_id": "real-search-draft-013",
+      "query": "牛肉末",
+      "error": {
+        "code": "PROVIDER_TIMEOUT",
+        "kind": "TRANSIENT"
+      },
+      "used_by_business_query": false,
+      "business_channel": "exact",
+      "case_passed": true,
+      "cost": "UNKNOWN; no usage returned; not assumed zero"
+    }
+  ],
+  "costs": {
+    "text": {
+      "model_http_requests": 8,
+      "input_tokens": 5918,
+      "cached_input_tokens": 4096,
+      "output_tokens": 440,
+      "usage_at_offpeak_cache_tariff_usd": "0.000549588",
+      "provider_peak_cache_miss_upper_estimate_usd": "0.0023034",
+      "reserved_budget_usd": "0.0232422",
+      "round_budget_cap_usd": "0.05",
+      "invoice_verified": false
+    },
+    "embedding": {
+      "http_requests": 40,
+      "successful_requests": 39,
+      "known_input_tokens": 470,
+      "known_usage_cost_cny": "0.00023500",
+      "unknown_charge_requests": [
+        {
+          "case_id": "real-search-draft-013",
+          "error": {
+            "code": "PROVIDER_TIMEOUT",
+            "kind": "TRANSIENT"
+          }
+        }
+      ],
+      "conservative_allowance_per_unknown_request_cny": "0.01",
+      "reserved_budget_cny": "0.40",
+      "round_budget_cap_cny": "0.60",
+      "invoice_verified": false,
+      "unknown_charge_assumed_zero": false,
+      "unknown_actual_charge_cny": null
+    },
+    "cumulative_budget": {
+      "text_model_http_requests": 24,
+      "text_model_http_cap": 32,
+      "text_reserved_upper_usd": "0.0697266",
+      "text_total_cap_usd": "0.10",
+      "embedding_http_requests": 120,
+      "embedding_reserved_upper_cny": "1.20",
+      "embedding_total_cap_cny": "1.40"
+    },
+    "full_actual_vendor_debit_total": "NOT_VERIFIED: one timed-out embedding request has no usage; itemized vendor invoices have not been reconciled.",
+    "cost_basis": "Actual returned token usage at published tariff; not budget reservation and not a reconciled vendor invoice."
+  },
+  "retrieval": {
+    "dataset_name": "food-agent/real-retrieval/real-search-review-2026-10-23.v1-80f723a33d4c",
+    "run_name": "real-retrieval-replay-267cf250db00-b0a451388335",
+    "dataset_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc",
+    "run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc/runs/cmvm48i830004o206amlvrfvv",
+    "case_count": 30,
+    "metrics": {
+      "case_pass_rate": {
+        "value": 1.0,
+        "sample_count": 30,
+        "description": "全部业务断言通过的用例比例；分母为全部用例。"
+      },
+      "retrieval_action_accuracy": {
+        "value": 1.0,
+        "sample_count": 30,
+        "description": "检索PASS/ASK动作符合预期的比例；分母为全部检索用例。"
+      },
+      "recall_at_3": {
+        "value": 1.0,
+        "sample_count": 26,
+        "description": "正向相关目标在前3个结果中的召回比例；没有正向标签的用例不参与平均。"
+      },
+      "mrr_at_3": {
+        "value": 1.0,
+        "sample_count": 26,
+        "description": "首个相关结果排名的倒数；只统计有正向标签的检索用例，未命中为0。"
+      }
+    }
+  },
+  "text": {
+    "dataset_name": "food-agent/real-text/agent-model-text-2026-10-22.v1-7fdb4a525c7d",
+    "run_name": "real-text-replay-267cf250db00-6e48d71b057a",
+    "dataset_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s",
+    "run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s/runs/cmvm49644004co206uzygwdcx",
+    "case_count": 8,
+    "metrics": {
+      "case_pass_rate": {
+        "value": 1.0,
+        "sample_count": 8,
+        "description": "全部业务断言通过的用例比例；分母为全部用例。"
+      },
+      "food_and_grams_accuracy": {
+        "value": 1.0,
+        "sample_count": 6,
+        "description": "食物身份和克数全部匹配的比例；只统计有应计入食物的用例。"
+      },
+      "nutrition_totals_accuracy": {
+        "value": 1.0,
+        "sample_count": 6,
+        "description": "四项营养总量全部匹配的比例；只统计有应计入食物和预期总量的用例。"
+      }
+    }
+  },
+  "compare_urls": {
+    "retrieval": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc/compare?runs=cmvm48i830004o206amlvrfvv&runs=cmvkke3200195o206k7vreis9",
+    "text": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s/compare?runs=cmvm49644004co206uzygwdcx&runs=cmvkkeqzx01ddo2066a09k2m3"
+  },
+  "index_binding": {
+    "catalog_sha256": "10f9dc63004dfb9a87eebf4e99899fef886f4134cf34d97ae2cdd68dc75b2e57",
+    "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+    "food_count": 24,
+    "name_count": 94,
+    "manifest_sha256": "d67f1cf9ff60934500e6d4c1dab67cce071764c3de708e29094be6229f333b28",
+    "embedding_model": "text-embedding-v4",
+    "embedding_dimension": 1024,
+    "adapter_version": "dashscope-text-embedding-v4-1024.v1",
+    "retrieval_version": "retrieval-06-3-v1",
+    "scope": "isolated reference-catalog snapshot; not the application's active production index",
+    "vector_content_sha256": "aac6aff82dc6397b49826760cb7406daba1688f9b361a0217238fc706051148a",
+    "vector_space_id": "5044d122-5e0d-4591-9994-99d106007e1e",
+    "publication_stable_ids": {
+      "b05a3df0-b6fa-4f80-a5fe-7da2c91ac1e9": "fdc:169756",
+      "23691769-46d1-4691-a541-6cc9e83be506": "fdc:172231",
+      "9ce08efc-ec17-4d71-95df-f66e6ec2328f": "fdc:171413",
+      "a6eb409d-c1e6-46d7-a10b-8981ee540fb6": "fdc:170457",
+      "499f70ba-0ea4-4c00-b612-a00cf7560e11": "fdc:169761",
+      "9454c94b-234c-4bd0-9fe8-d4ac646d5447": "fdc:171705",
+      "8ddeac86-3a44-41a9-8f86-af0565d98d3f": "fdc:171688",
+      "27dcefee-b4cc-43ed-8839-afe4b6243ebd": "fdc:168482",
+      "024f7f1d-9568-426c-8fa3-bf5816e1c319": "fdc:169910",
+      "776199bd-ae5d-409f-b1e5-1f53fe338f4a": "fdc:173944",
+      "6e2dd712-bb27-4b57-8f13-da764c1f71d1": "fdc:171265",
+      "36e765fc-d593-40a3-8fc5-091f39d518da": "fdc:168833",
+      "16e830d8-b660-42d4-a7dc-1342b2ddb92e": "fdc:168917",
+      "e6cb2325-7b15-4a21-9f19-756877077913": "fdc:169988",
+      "42f266d7-565f-4e8e-86ed-41a17142a075": "fdc:170000",
+      "4eaf92f1-3d1f-4510-b374-c31fc6fb4d32": "fdc:169292",
+      "d6aa69eb-f820-46e3-97cb-19550a4697b0": "fdc:1699101",
+      "f2e29b6d-418b-498b-b8da-946655f35378": "fdc:169911",
+      "f0847766-2920-41e0-beba-a8a70b862f86": "fdc:169963",
+      "c4ef68cc-9437-4bec-9df9-97c64cbeb643": "fdc:170405",
+      "ff4fff96-ac09-40ff-b09a-a25953aeeedf": "fdc:170408",
+      "7ec170ee-e9fb-4004-a80c-ce914b51a2b7": "fdc:170435",
+      "8c2ef0d0-3ddd-4e3e-8c5a-73d6cfe5d84d": "fdc:169640",
+      "77fde3df-d54a-4e4e-8f9a-f86f740616d4": "fdc:170417"
+    },
+    "storage": "PostgreSQL pgvector float32; production repository cosine queries",
+    "transaction": "rollback-only",
+    "production_activation": false
+  },
+  "langfuse_readback": {
+    "status": "PASS",
+    "checks": [
+      {
+        "kind": "retrieval",
+        "new_run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc/runs/cmvm48i830004o206amlvrfvv",
+        "old_run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc/runs/cmvkke3200195o206k7vreis9",
+        "historical_runs_retained": 2,
+        "unique_run_items": 30,
+        "unique_traces": 30,
+        "numeric_scores": 112,
+        "input_output_names_and_assertions_verified": true,
+        "trace_and_root_match": true,
+        "frozen_expected_outputs_unchanged": true,
+        "tofu_focus": {
+          "trace_id": "087d8852f2ae3a46b9a971d0e5ae396c",
+          "candidate_ids": [],
+          "action": "ASK",
+          "output_verified": true
+        }
+      },
+      {
+        "kind": "text",
+        "new_run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s/runs/cmvm49644004co206uzygwdcx",
+        "old_run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s/runs/cmvkkeqzx01ddo2066a09k2m3",
+        "historical_runs_retained": 2,
+        "unique_run_items": 8,
+        "unique_traces": 8,
+        "numeric_scores": 20,
+        "input_output_names_and_assertions_verified": true,
+        "trace_and_root_match": true,
+        "frozen_expected_outputs_unchanged": true
+      }
+    ],
+    "original_fake_run_retained": true
+  },
+  "presentation": {
+    "status": "PASS",
+    "display_version": "direct-retrieval-coverage.zh.v1",
+    "evaluation.display_version": "direct-retrieval-coverage.zh.v1",
+    "evaluation.display_source_sha256": "5b75c8ef575184dfda9907e3fd98eeb4f534f80340003ad37686e013557b30bf",
+    "evaluation_evidence_hash": "b0a4513883353975126059d9662b545344475f7da8f251587994bd2c9f76b481",
+    "updated_traces": 30,
+    "assertion_ids_and_verdicts_unchanged": true,
+    "scores_unchanged": true,
+    "expected_labels_unchanged": true,
+    "trace_and_root_outputs_match": true
+  },
+  "browser_verification": {
+    "status": "PASS",
+    "path": "Real retrieval Run comparison -> Dataset Item real-search-draft-015 -> inspect both Run outputs",
+    "observed_before": [
+      "fdc:169761",
+      "fdc:169910"
+    ],
+    "observed_after": [],
+    "screenshot": "outputs/01a1619c-74b5-7320-aa9e-142f37ee354c/真实评测基础类别复验-2026-10-24/Langfuse嫩豆腐前后对比.png"
+  },
+  "verification": {
+    "same_source_as_passed_1232_backend_tests": true,
+    "same_source_as_passed_63_fake_cases": true,
+    "current_source_report_rescoring": "PASS",
+    "historical_baseline_rescored_without_source_rebinding": true,
+    "all_38_new_traces_verified": true,
+    "all_historical_runs_preserved": true,
+    "no_second_capture_or_automatic_paid_rerun": true,
+    "meter_usage_matches_provider_dto": true,
+    "cost_meter_script_sha256": "69eef8927815d6e6d225f6f4738cdd2f74dce44d53f62755c64c8a749d949a90"
+  },
+  "privacy": {
+    "private_capture_directory": "backend/.eval-private/real-2026-10-24-base-category",
+    "provider_response_prose_or_chain_of_thought_saved_by_meter": false,
+    "raw_vectors_and_model_capture_gitignored": true,
+    "account_data_excluded_from_git": true
+  },
+  "evidence_scope": {
+    "reference_catalog_foods": 24,
+    "index_names": 94,
+    "positive_retrieval_cases": 26,
+    "non_exact_positive_cases": 6,
+    "real_retrieval_entrypoint": "direct service/repository",
+    "production_index_quality": false,
+    "real_retrieval_two_graph_consistency": false,
+    "real_images": false,
+    "online_end_to_end_latency": false,
+    "precision_at_3": null,
+    "precision_reason": "Non-exhaustive relevance labels; no precision claim."
+  },
+  "reports_directory": "outputs/01a1619c-74b5-7320-aa9e-142f37ee354c/真实评测基础类别复验-2026-10-24",
+  "full_product_release": "NOT_ESTABLISHED; production index, real-retrieval two-graph consistency and real image coverage still pending",
+  "artifact_sha256": {
+    "retrieval-report.json": "4e5c1de6049d32e4edc37462f6fa82d61a424137c3176c6f42ba9068283b8408",
+    "text-report.json": "57d6524963e3d19bfb749a64aa095931b20d8ab96f1b86840619b1bab1a42d36",
+    "comparison.json": "bc7b16fbd73b5cbd1c8e9e67932ef841929f5a9002f10f687aa2dde4b5f9debc",
+    "tofu-focus-audit.json": "7c2fe6e46c2764f13d0f76dfd668ac94b9797707303ee06d0f07acd78df830b4",
+    "billing-meter.json": "ff9a1951697537f8fdeca09349266a3d261313de41248bf9f2da3d8fd5b50f63",
+    "costs.json": "863bd564c20920d035548a8168e880f70397aad6c4bd2de5b7c5f69fbeab32e9",
+    "langfuse-readback.json": "b910e22c97f26a4c410e8a7c89465f11ba819ec2b8ad4637fee2ce6ac61f0be9",
+    "display-audit.json": "b31b7cbe992706a777e2d08724e6bf32013c1b82d0c88aca299e34518e3a5fc2"
+  }
+}

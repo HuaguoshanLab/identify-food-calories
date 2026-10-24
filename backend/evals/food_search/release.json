@@ -270,9 +270,7 @@
         "targets": true,
         "versions": true
       },
-      "candidate_ids": [
-        "food:rice-v1"
-      ],
+      "candidate_ids": [],
       "case_hash": "a09e8a6ac61cbcd58c32582aa758a9a3579e51e783fcc362ae1b3ea77771298f",
       "case_id": "food_search-006",
       "exact_sql": 0,
@@ -286,32 +284,20 @@
       "graph_semantics": {
         "direct": {
           "action": "ASK",
-          "candidate_ids": [
-            "food:rice-v1"
-          ],
-          "relation_labels": [
-            "同类食物"
-          ],
+          "candidate_ids": [],
+          "relation_labels": [],
           "selected_id": null
         },
         "meal": {
           "action": "ASK",
-          "candidate_ids": [
-            "food:rice-v1"
-          ],
-          "relation_labels": [
-            "同类食物"
-          ],
+          "candidate_ids": [],
+          "relation_labels": [],
           "selected_id": null
         },
         "planning": {
           "action": "ASK",
-          "candidate_ids": [
-            "food:rice-v1"
-          ],
-          "relation_labels": [
-            "同类食物"
-          ],
+          "candidate_ids": [],
+          "relation_labels": [],
           "selected_id": null
         }
       },
@@ -1755,10 +1741,10 @@
   ],
   "decision": "PASS",
   "evaluator_version": "food_search-evaluator.v3",
-  "evidence_hash": "943d084c64b40b491c6a0f4d4b90d87ce99fcff3b9c987bed4391515b0149d86",
+  "evidence_hash": "4a9d4c7f7249d974b0d48e214905e0459a2dcca0a230beaab6c2f4dbcb8931ee",
   "input_hashes": {
     "dataset_sha256": "4ee2f159749b8c94d49a39e4dcabb0593a574437aa80705e8339a44d09588caa",
-    "evaluator_sha256": "38866c9bd2be6c4aca2bc78ac94aed560a1d6fd0e9d5eba9e142b2d6530eec50",
+    "evaluator_sha256": "5b6e6412803256bff7abf143046d3e3be3241b4578ea1ea2d29b5b2206c27102",
     "search_policy_sha256": "dca26399e483f6c6666fa148cc1b984c7c72e1a2ad8252e5f23af555a77cf76f"
   },
   "metrics": {

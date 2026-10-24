@@ -1,0 +1,67 @@
+{
+  "status": "AWAITING_EXPLICIT_USER_APPROVAL",
+  "recommended_scope": {
+    "retrieval_cases": 30,
+    "text_cases": 8,
+    "labels": "Existing reviewed datasets, unchanged",
+    "comparison": "New real runs, preserving previous runs; additionally inspect tofu candidates for potato, black beans and firm tofu"
+  },
+  "embedding": {
+    "model": "text-embedding-v4",
+    "dimension": 1024,
+    "catalog_foods": 24,
+    "indexed_names": 94,
+    "planned_http_requests": 40,
+    "request_breakdown": "10 document batches plus 30 query requests",
+    "max_http_attempts_including_retries": 60,
+    "per_http_reservation_cny": "0.01",
+    "new_max_cost_cny": "0.60",
+    "unit_price_cny_per_m_input_tokens": "0.50",
+    "remaining_original_reserved_budget_cny": "0.20",
+    "new_authorization_required": "Increase aggregate CNY ceiling by 0.40 to 1.40; round cap 0.60 includes the original remaining 0.20."
+  },
+  "text": {
+    "model": "deepseek-flash",
+    "official_revision_at_check": "DeepSeek-V4.1-Flash-1017",
+    "planned_http_requests": 8,
+    "max_http_attempts_including_retries": 16,
+    "new_max_cost_usd": "0.05",
+    "peak_input_usd_per_m_tokens": "0.30",
+    "peak_output_usd_per_m_tokens": "1.20",
+    "original_http_allowance_remaining": 0,
+    "prior_eight_request_reservation_usd": "0.0232422",
+    "two_attempts_per_case_reservation_usd": "0.0464844",
+    "new_authorization_required": "Additional HTTP allowance; existing USD 0.10 aggregate cost ceiling need not increase.",
+    "original_remaining_usd_reserved_allowance": "0.0535156"
+  },
+  "official_price_verification": {
+    "checked_on": "2026-10-24",
+    "deepseek": "https://api-docs.deepseek.com/quick_start/pricing/",
+    "embedding": "https://help.aliyun.com/zh/model-studio/text-embedding-synchronous-api",
+    "existing_prices_still_match": true
+  },
+  "execution_conditions": [
+    "Wait for user approval; do not treat remaining old spend as new request authorization",
+    "Recheck source, dataset approval, provider alias, price and reference-catalog/index hashes before paid requests",
+    "Use fresh private capture paths and current-source replay; no rebinding old capture hashes",
+    "Check local capture budget ledger and real provider configuration before requests",
+    "Reserve before each HTTP attempt, count retries, stop at cap and retain failures; no automatic whole-run restart",
+    "After verification, publish as new runs without deleting historical baselines; keep core numeric Chinese scores and assertions in Output"
+  ],
+  "supplier_invoice_is_final": true,
+  "approval_request": {
+    "this_round_max_usd": "0.05",
+    "this_round_max_cny": "0.60",
+    "new_total_text_http_requests": 32,
+    "additional_text_http_requests": 16,
+    "total_usd_ceiling_unchanged": "0.10",
+    "prior_usd_reserved": "0.0464844",
+    "cumulative_usd_reserved_if_full_round_cap": "0.0964844",
+    "previous_total_cny_ceiling": "1.00",
+    "new_total_cny_ceiling": "1.40",
+    "additional_cny_ceiling": "0.40",
+    "prior_cny_reserved": "0.80",
+    "cumulative_cny_reserved_if_full_round_cap": "1.40",
+    "clarification": "Round caps are not estimated invoices. Reuse old unspent cost allowance only after this explicit approval; no paid calls or cap changes have been executed."
+  }
+}

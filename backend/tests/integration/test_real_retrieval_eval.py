@@ -40,6 +40,9 @@ def test_runner_uses_pgvector_and_rolls_back_snapshot(db_session, tmp_path):
         assert direct["action"] == "ASK"
         assert forbidden not in direct["candidate_ids"]
         assert forbidden not in by_id[case_id]["ranking"]
+    tofu = by_id["real-search-draft-015"]["graph_semantics"]["direct"]
+    assert tofu["candidate_ids"] == []
+    assert by_id["real-search-draft-015"]["ranking"] == []
     assert (
         db_session.scalar(
             select(func.count())

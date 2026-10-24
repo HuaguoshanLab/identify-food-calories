@@ -1,0 +1,36 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "kind": "retrieval",
+      "new_run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc/runs/cmvm48i830004o206amlvrfvv",
+      "old_run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc/runs/cmvkke3200195o206k7vreis9",
+      "historical_runs_retained": 2,
+      "unique_run_items": 30,
+      "unique_traces": 30,
+      "numeric_scores": 112,
+      "input_output_names_and_assertions_verified": true,
+      "trace_and_root_match": true,
+      "frozen_expected_outputs_unchanged": true,
+      "tofu_focus": {
+        "trace_id": "087d8852f2ae3a46b9a971d0e5ae396c",
+        "candidate_ids": [],
+        "action": "ASK",
+        "output_verified": true
+      }
+    },
+    {
+      "kind": "text",
+      "new_run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s/runs/cmvm49644004co206uzygwdcx",
+      "old_run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s/runs/cmvkkeqzx01ddo2066a09k2m3",
+      "historical_runs_retained": 2,
+      "unique_run_items": 8,
+      "unique_traces": 8,
+      "numeric_scores": 20,
+      "input_output_names_and_assertions_verified": true,
+      "trace_and_root_match": true,
+      "frozen_expected_outputs_unchanged": true
+    }
+  ],
+  "original_fake_run_retained": true
+}

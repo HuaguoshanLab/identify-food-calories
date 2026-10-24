@@ -165,7 +165,10 @@ class NutritionService:
         )
         return self._trace_result(
             result,
-            channel="text" if fallback_code != "none" else "text+vector",
+            # Describe recall evidence before the identity filter. Empty safe
+            # output must not erase a channel which actually returned evidence.
+            channel=("text" if fallback_code != "none" else
+                     "text+vector" if text_evidence or vector_evidence else "none"),
             fallback_code=fallback_code,
             started_at=started_at, trace_span=trace_span,
         )

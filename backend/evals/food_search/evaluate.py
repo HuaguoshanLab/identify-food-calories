@@ -546,6 +546,23 @@ class _EvaluationTracing:
         return None
 
 
+def _observed_match_channel(span: Mapping[str, object]) -> str:
+    """Project actual recall telemetry, independently of labels and final candidates."""
+
+    channel = span.get("match.channel")
+    fallback = span.get("fallback.code")
+    if not isinstance(fallback, str) or not fallback:
+        raise EvaluationContractError("missing recall channel evidence")
+    if fallback != "none":
+        if channel != "text":
+            raise EvaluationContractError("contradictory fallback channel evidence")
+        return "text_fallback"
+    channels = {"exact": "exact", "text+vector": "hybrid", "none": "none"}
+    if not isinstance(channel, str) or channel not in channels:
+        raise EvaluationContractError("missing or unknown recall channel evidence")
+    return channels[channel]
+
+
 class _FaultedSearchRepository:
     """A narrow real-repository wrapper used only to prove frozen failure modes."""
 
@@ -777,9 +794,10 @@ def build_release(*, session: Session, output: Path | None = None, dataset: Path
         excluded_ids = {str(snapshot[item]) for item in expected["excluded_food_ids"]}
         span = tracing.spans[-1] if tracing.spans else {}
         fallback = span.get("fallback.code")
-        channel = "exact" if result.action is NutritionAction.PASS else (
-            "text_fallback" if fallback != "none" else "none" if not result.candidates else "hybrid"
-        )
+        # Identity/eligibility filtering may legitimately remove every result.
+        # Measure the channel from the executed service, never infer it from
+        # final candidate presence or the frozen expected channel.
+        channel = _observed_match_channel(span)
         repeated = [
             (outcome.action.value, tuple(str(item.food_id) for item in outcome.candidates), str(trace.spans[-1].get("fallback.code")) if trace.spans else "none")
             for outcome, trace in outcomes

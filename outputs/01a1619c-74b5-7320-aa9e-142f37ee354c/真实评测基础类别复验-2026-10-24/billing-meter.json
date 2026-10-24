@@ -1,0 +1,147 @@
+{
+  "model_http_attempts": 8,
+  "usage_meter_http_entries": 8,
+  "usage": [
+    {
+      "started_utc": "2026-10-24T08:04:11.219075+00:00",
+      "http_status": 200,
+      "completed_utc": "2026-10-24T08:04:11.379525+00:00",
+      "usage": {
+        "input_tokens": 737,
+        "output_tokens": 36,
+        "total_tokens": 773,
+        "cached_input_tokens": 512
+      },
+      "served_model": "deepseek-flash",
+      "price_clock_utc": "2026-10-24T08:04:11+00:00",
+      "tariff": "off-peak-weekend",
+      "usage_tariff_cost_usd": "0.000056886",
+      "http_attempts_so_far": 1,
+      "reserved_usd_so_far": "0.0029034"
+    },
+    {
+      "started_utc": "2026-10-24T08:04:12.007133+00:00",
+      "http_status": 200,
+      "completed_utc": "2026-10-24T08:04:12.153816+00:00",
+      "usage": {
+        "input_tokens": 738,
+        "output_tokens": 47,
+        "total_tokens": 785,
+        "cached_input_tokens": 512
+      },
+      "served_model": "deepseek-flash",
+      "price_clock_utc": "2026-10-24T08:04:11+00:00",
+      "tariff": "off-peak-weekend",
+      "usage_tariff_cost_usd": "0.000063636",
+      "http_attempts_so_far": 2,
+      "reserved_usd_so_far": "0.0058053"
+    },
+    {
+      "started_utc": "2026-10-24T08:04:12.932405+00:00",
+      "http_status": 200,
+      "completed_utc": "2026-10-24T08:04:13.082988+00:00",
+      "usage": {
+        "input_tokens": 737,
+        "output_tokens": 48,
+        "total_tokens": 785,
+        "cached_input_tokens": 512
+      },
+      "served_model": "deepseek-flash",
+      "price_clock_utc": "2026-10-24T08:04:12+00:00",
+      "tariff": "off-peak-weekend",
+      "usage_tariff_cost_usd": "0.000064086",
+      "http_attempts_so_far": 3,
+      "reserved_usd_so_far": "0.0087048"
+    },
+    {
+      "started_utc": "2026-10-24T08:04:13.438249+00:00",
+      "http_status": 200,
+      "completed_utc": "2026-10-24T08:04:13.536757+00:00",
+      "usage": {
+        "input_tokens": 748,
+        "output_tokens": 101,
+        "total_tokens": 849,
+        "cached_input_tokens": 512
+      },
+      "served_model": "deepseek-flash",
+      "price_clock_utc": "2026-10-24T08:04:13+00:00",
+      "tariff": "off-peak-weekend",
+      "usage_tariff_cost_usd": "0.000097536",
+      "http_attempts_so_far": 4,
+      "reserved_usd_so_far": "0.0116178"
+    },
+    {
+      "started_utc": "2026-10-24T08:04:14.123362+00:00",
+      "http_status": 200,
+      "completed_utc": "2026-10-24T08:04:14.222573+00:00",
+      "usage": {
+        "input_tokens": 735,
+        "output_tokens": 62,
+        "total_tokens": 797,
+        "cached_input_tokens": 512
+      },
+      "served_model": "deepseek-flash",
+      "price_clock_utc": "2026-10-24T08:04:14+00:00",
+      "tariff": "off-peak-weekend",
+      "usage_tariff_cost_usd": "0.000072186",
+      "http_attempts_so_far": 5,
+      "reserved_usd_so_far": "0.0145185"
+    },
+    {
+      "started_utc": "2026-10-24T08:04:14.765078+00:00",
+      "http_status": 200,
+      "completed_utc": "2026-10-24T08:04:14.914399+00:00",
+      "usage": {
+        "input_tokens": 736,
+        "output_tokens": 33,
+        "total_tokens": 769,
+        "cached_input_tokens": 512
+      },
+      "served_model": "deepseek-flash",
+      "price_clock_utc": "2026-10-24T08:04:14+00:00",
+      "tariff": "off-peak-weekend",
+      "usage_tariff_cost_usd": "0.000054936",
+      "http_attempts_so_far": 6,
+      "reserved_usd_so_far": "0.0174210"
+    },
+    {
+      "started_utc": "2026-10-24T08:04:15.528019+00:00",
+      "http_status": 200,
+      "completed_utc": "2026-10-24T08:04:15.685219+00:00",
+      "usage": {
+        "input_tokens": 741,
+        "output_tokens": 69,
+        "total_tokens": 810,
+        "cached_input_tokens": 512
+      },
+      "served_model": "deepseek-flash",
+      "price_clock_utc": "2026-10-24T08:04:15+00:00",
+      "tariff": "off-peak-weekend",
+      "usage_tariff_cost_usd": "0.000077286",
+      "http_attempts_so_far": 7,
+      "reserved_usd_so_far": "0.0203277"
+    },
+    {
+      "started_utc": "2026-10-24T08:04:16.299918+00:00",
+      "http_status": 200,
+      "completed_utc": "2026-10-24T08:04:16.441225+00:00",
+      "usage": {
+        "input_tokens": 746,
+        "output_tokens": 44,
+        "total_tokens": 790,
+        "cached_input_tokens": 512
+      },
+      "served_model": "deepseek-flash",
+      "price_clock_utc": "2026-10-24T08:04:16+00:00",
+      "tariff": "off-peak-weekend",
+      "usage_tariff_cost_usd": "0.000063036",
+      "http_attempts_so_far": 8,
+      "reserved_usd_so_far": "0.0232422"
+    }
+  ],
+  "usage_tariff_total_usd": "0.000549588",
+  "source": "https://api-docs.deepseek.com/guides/responses_api/",
+  "price_source": "https://api-docs.deepseek.com/quick_start/pricing/",
+  "script_sha256": "69eef8927815d6e6d225f6f4738cdd2f74dce44d53f62755c64c8a749d949a90",
+  "export_policy": "Usage and cost metadata only; account data excluded."
+}

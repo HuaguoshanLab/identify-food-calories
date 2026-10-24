@@ -1,0 +1,140 @@
+{
+  "status": "COMPLETED_WITH_UNUSED_CAPTURE_WARNING",
+  "decision": "PASS",
+  "metric_changes": {
+    "retrieval": {
+      "case_pass_rate": {
+        "before": 1.0,
+        "after": 1.0,
+        "delta": 0.0,
+        "sample_count": 30
+      },
+      "retrieval_action_accuracy": {
+        "before": 1.0,
+        "after": 1.0,
+        "delta": 0.0,
+        "sample_count": 30
+      },
+      "recall_at_3": {
+        "before": 1.0,
+        "after": 1.0,
+        "delta": 0.0,
+        "sample_count": 26
+      },
+      "mrr_at_3": {
+        "before": 1.0,
+        "after": 1.0,
+        "delta": 0.0,
+        "sample_count": 26
+      }
+    },
+    "text": {
+      "case_pass_rate": {
+        "before": 1.0,
+        "after": 1.0,
+        "delta": 0.0,
+        "sample_count": 8
+      },
+      "food_and_grams_accuracy": {
+        "before": 1.0,
+        "after": 1.0,
+        "delta": 0.0,
+        "sample_count": 6
+      },
+      "nutrition_totals_accuracy": {
+        "before": 1.0,
+        "after": 1.0,
+        "delta": 0.0,
+        "sample_count": 6
+      }
+    }
+  },
+  "tofu_focus": {
+    "query": "嫩豆腐",
+    "case_id": "real-search-draft-015",
+    "before_candidate_ids": [
+      "fdc:169761",
+      "fdc:169910"
+    ],
+    "after_candidate_ids": [],
+    "before_cross_category_hits": [
+      {
+        "stable_id": "fdc:169761",
+        "name": "土豆"
+      },
+      {
+        "stable_id": "fdc:169910",
+        "name": "黑豆"
+      }
+    ],
+    "after_cross_category_hits": [],
+    "action": "ASK",
+    "selected_id": null,
+    "passed": true,
+    "note": "用户要求的独立专项核查；不更改原冻结判定或分数。"
+  },
+  "capture_warnings": [
+    {
+      "case_id": "real-search-draft-013",
+      "query": "牛肉末",
+      "error": {
+        "code": "PROVIDER_TIMEOUT",
+        "kind": "TRANSIENT"
+      },
+      "used_by_business_query": false,
+      "business_channel": "exact",
+      "case_passed": true,
+      "cost": "UNKNOWN; no usage returned; not assumed zero"
+    }
+  ],
+  "costs": {
+    "text": {
+      "model_http_requests": 8,
+      "input_tokens": 5918,
+      "cached_input_tokens": 4096,
+      "output_tokens": 440,
+      "usage_at_offpeak_cache_tariff_usd": "0.000549588",
+      "provider_peak_cache_miss_upper_estimate_usd": "0.0023034",
+      "reserved_budget_usd": "0.0232422",
+      "round_budget_cap_usd": "0.05",
+      "invoice_verified": false
+    },
+    "embedding": {
+      "http_requests": 40,
+      "successful_requests": 39,
+      "known_input_tokens": 470,
+      "known_usage_cost_cny": "0.00023500",
+      "unknown_charge_requests": [
+        {
+          "case_id": "real-search-draft-013",
+          "error": {
+            "code": "PROVIDER_TIMEOUT",
+            "kind": "TRANSIENT"
+          }
+        }
+      ],
+      "conservative_allowance_per_unknown_request_cny": "0.01",
+      "reserved_budget_cny": "0.40",
+      "round_budget_cap_cny": "0.60",
+      "invoice_verified": false,
+      "unknown_charge_assumed_zero": false,
+      "unknown_actual_charge_cny": null
+    },
+    "cumulative_budget": {
+      "text_model_http_requests": 24,
+      "text_model_http_cap": 32,
+      "text_reserved_upper_usd": "0.0697266",
+      "text_total_cap_usd": "0.10",
+      "embedding_http_requests": 120,
+      "embedding_reserved_upper_cny": "1.20",
+      "embedding_total_cap_cny": "1.40"
+    },
+    "full_actual_vendor_debit_total": "NOT_VERIFIED: one timed-out embedding request has no usage; itemized vendor invoices have not been reconciled.",
+    "cost_basis": "Actual returned token usage at published tariff; not budget reservation and not a reconciled vendor invoice."
+  },
+  "compare_urls": {
+    "retrieval": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc/compare?runs=cmvm48i830004o206amlvrfvv&runs=cmvkke3200195o206k7vreis9",
+    "text": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s/compare?runs=cmvm49644004co206uzygwdcx&runs=cmvkkeqzx01ddo2066a09k2m3"
+  },
+  "audit": "docs/verification/2026-10-24-real-evaluation.json"
+}

@@ -1,0 +1,241 @@
+{
+  "status": "LOCAL_REGRESSION_PASS_AWAITING_REAL_EVALUATION_BUDGET",
+  "date": "2026-10-24",
+  "base_commit": "736abb6",
+  "policy_version": "food-identity-qualifiers.v2",
+  "problem": "嫩豆腐误召回土豆、黑豆；此前未知软硬规则缺少基础类别前置检查。",
+  "business_change": "Known base categories require canonical/controlled-alias evidence. Canonical conflicts veto aliases and relation labels. Unknown tofu softness is allowed only within a proven tofu category. Filtering and reread use existing service paths.",
+  "known_category_count": 14,
+  "new_graded_real_metrics": null,
+  "real_reasoning_http_calls_this_turn": 0,
+  "real_embedding_http_calls_this_turn": 0,
+  "langfuse_upload_this_turn": false,
+  "source_manifest_sha256": "267cf250db006fcd7561ea4c208d43384d7a0f359c08be5ca5419617f2403271",
+  "changed_bound_sources": [
+    "app/nutrition/food_identity.py",
+    "app/nutrition/service.py",
+    "evals/food_search/evaluate.py"
+  ],
+  "frozen_files": {
+    "evals/cases.json": {
+      "before": "e135fce0270e5322a5338b974b3522b1881d2eafced6ce0822b340459dd5d084",
+      "after": "e135fce0270e5322a5338b974b3522b1881d2eafced6ce0822b340459dd5d084"
+    },
+    "evals/model-cases.json": {
+      "before": "c4e97725da783ffe9c18c336766660d55934e032399de65d84d3bced506cb6f7",
+      "after": "c4e97725da783ffe9c18c336766660d55934e032399de65d84d3bced506cb6f7"
+    },
+    "evals/model-cases-reviewed.json": {
+      "before": "7fdb4a525c7dd807b56ee7e9b6beed04841a25f760b932cda0b446c987d0488d",
+      "after": "7fdb4a525c7dd807b56ee7e9b6beed04841a25f760b932cda0b446c987d0488d"
+    },
+    "evals/retrieval-cases.json": {
+      "before": "80f723a33d4ce599ee5783a603b7a98ac81a9af8b418856d4634b3efa8c9ed6d",
+      "after": "80f723a33d4ce599ee5783a603b7a98ac81a9af8b418856d4634b3efa8c9ed6d"
+    },
+    "evals/retrieval-review-draft.json": {
+      "before": "3f1dfd23c1ccc47814520a9bbe72a5a1098035255065cf4f058068d968f0e886",
+      "after": "3f1dfd23c1ccc47814520a9bbe72a5a1098035255065cf4f058068d968f0e886"
+    },
+    "evals/food_search/cases.jsonl": {
+      "before": "4ee2f159749b8c94d49a39e4dcabb0593a574437aa80705e8339a44d09588caa",
+      "after": "4ee2f159749b8c94d49a39e4dcabb0593a574437aa80705e8339a44d09588caa"
+    },
+    "evals/scoring.py": {
+      "before": "6b9c98494abc29836f9dafc4d7f70a1efebe3c4a835dca0e2436b2faa071f979",
+      "after": "6b9c98494abc29836f9dafc4d7f70a1efebe3c4a835dca0e2436b2faa071f979"
+    },
+    "evals/contracts.py": {
+      "before": "3733e448517b95ba3a1d8672e6a7eb2df68db22c510a71ea2627f8dcb0c1b9ba",
+      "after": "3733e448517b95ba3a1d8672e6a7eb2df68db22c510a71ea2627f8dcb0c1b9ba"
+    },
+    "evals/retrieval_contracts.py": {
+      "before": "3ea48d759e512e13c2ec1e634f58d85c10af42a182595aef48032df4beaffaba",
+      "after": "3ea48d759e512e13c2ec1e634f58d85c10af42a182595aef48032df4beaffaba"
+    }
+  },
+  "original_judgment_assertion_ast_sha256": "eabccf89b8ac00428260d51ce703fd704aad17bc96530e62c1c68a716a5ca1a1",
+  "unchanged_functions": {
+    "_seed_snapshot": true,
+    "_release_payload": true,
+    "validate_release": true,
+    "verify_release": true,
+    "_relations_match": true,
+    "_target_recall": true,
+    "_release_metrics": true
+  },
+  "all_original_judgment_expressions_unchanged": true,
+  "observation_fix": {
+    "file": "backend/evals/food_search/evaluate.py",
+    "previous_issue": "Inferred recall channel from final candidate count; identity filtering could erase evidence of actual recall.",
+    "now": "Read the service telemetry; no candidates before filtering maps to none, recalled-but-filtered maps to hybrid, fallback maps to text_fallback. Missing/contradictory evidence rejects.",
+    "depends_on_expected_labels": false,
+    "frozen_case_006_after": {
+      "direct": {
+        "action": "ASK",
+        "candidate_ids": [],
+        "relation_labels": [],
+        "selected_id": null
+      },
+      "meal": {
+        "action": "ASK",
+        "candidate_ids": [],
+        "relation_labels": [],
+        "selected_id": null
+      },
+      "planning": {
+        "action": "ASK",
+        "candidate_ids": [],
+        "relation_labels": [],
+        "selected_id": null
+      }
+    },
+    "release_regenerated_by_actual_pg_execution": true,
+    "release_sha256": "96a06954285815d655e3a7d28037f6fe5f37536d6ff4d8b5e563ce1f4d57a265"
+  },
+  "verification": {
+    "initial_category_regression": {
+      "failed": 36,
+      "passed": 40,
+      "log": "category-before.log"
+    },
+    "initial_empty_recall_telemetry_regression": {
+      "failed": 2,
+      "description": "Raw empty recall incorrectly reported text+vector; helper contract tests also failed because the new helper did not exist yet."
+    },
+    "identity_unit_cases": 82,
+    "channel_unit_cases": 19,
+    "postgres_targeted_passed": 13,
+    "full_backend": {
+      "passed": 1232,
+      "failed": 0,
+      "warnings": 14
+    },
+    "ruff": "PASS",
+    "mypy_app": {
+      "status": "PASS",
+      "source_files": 146
+    },
+    "fake_frozen_regression": {
+      "total": 63,
+      "passed": 63,
+      "failed_ids": [],
+      "by_suite": {
+        "meal": {
+          "total": 25,
+          "passed": 25
+        },
+        "search": {
+          "total": 30,
+          "passed": 30
+        },
+        "vision": {
+          "total": 8,
+          "passed": 8
+        }
+      },
+      "ranking_positive_cases": 20,
+      "recall_at_3": 1.0,
+      "mrr_at_3": 1.0
+    },
+    "historical_real_captures_rejected_as_stale": {
+      "retrieval": true,
+      "text": true
+    },
+    "frozen_labels_and_thresholds_unchanged": true,
+    "browser_product_verification": "Not applicable: no user interface or public API contract changes; service/repository paths tested with PostgreSQL."
+  },
+  "budget_proposal": {
+    "status": "AWAITING_EXPLICIT_USER_APPROVAL",
+    "recommended_scope": {
+      "retrieval_cases": 30,
+      "text_cases": 8,
+      "labels": "Existing reviewed datasets, unchanged",
+      "comparison": "New real runs, preserving previous runs; additionally inspect tofu candidates for potato, black beans and firm tofu"
+    },
+    "embedding": {
+      "model": "text-embedding-v4",
+      "dimension": 1024,
+      "catalog_foods": 24,
+      "indexed_names": 94,
+      "planned_http_requests": 40,
+      "request_breakdown": "10 document batches plus 30 query requests",
+      "max_http_attempts_including_retries": 60,
+      "per_http_reservation_cny": "0.01",
+      "new_max_cost_cny": "0.60",
+      "unit_price_cny_per_m_input_tokens": "0.50",
+      "remaining_original_reserved_budget_cny": "0.20",
+      "new_authorization_required": "Increase aggregate CNY ceiling by 0.40 to 1.40; round cap 0.60 includes the original remaining 0.20."
+    },
+    "text": {
+      "model": "deepseek-flash",
+      "official_revision_at_check": "DeepSeek-V4.1-Flash-1017",
+      "planned_http_requests": 8,
+      "max_http_attempts_including_retries": 16,
+      "new_max_cost_usd": "0.05",
+      "peak_input_usd_per_m_tokens": "0.30",
+      "peak_output_usd_per_m_tokens": "1.20",
+      "original_http_allowance_remaining": 0,
+      "prior_eight_request_reservation_usd": "0.0232422",
+      "two_attempts_per_case_reservation_usd": "0.0464844",
+      "new_authorization_required": "Additional HTTP allowance; existing USD 0.10 aggregate cost ceiling need not increase.",
+      "original_remaining_usd_reserved_allowance": "0.0535156"
+    },
+    "official_price_verification": {
+      "checked_on": "2026-10-24",
+      "deepseek": "https://api-docs.deepseek.com/quick_start/pricing/",
+      "embedding": "https://help.aliyun.com/zh/model-studio/text-embedding-synchronous-api",
+      "existing_prices_still_match": true
+    },
+    "execution_conditions": [
+      "Wait for user approval; do not treat remaining old spend as new request authorization",
+      "Recheck source, dataset approval, provider alias, price and reference-catalog/index hashes before paid requests",
+      "Use fresh private capture paths and current-source replay; no rebinding old capture hashes",
+      "Check local capture budget ledger and real provider configuration before requests",
+      "Reserve before each HTTP attempt, count retries, stop at cap and retain failures; no automatic whole-run restart",
+      "After verification, publish as new runs without deleting historical baselines; keep core numeric Chinese scores and assertions in Output"
+    ],
+    "supplier_invoice_is_final": true,
+    "approval_request": {
+      "this_round_max_usd": "0.05",
+      "this_round_max_cny": "0.60",
+      "new_total_text_http_requests": 32,
+      "additional_text_http_requests": 16,
+      "total_usd_ceiling_unchanged": "0.10",
+      "prior_usd_reserved": "0.0464844",
+      "cumulative_usd_reserved_if_full_round_cap": "0.0964844",
+      "previous_total_cny_ceiling": "1.00",
+      "new_total_cny_ceiling": "1.40",
+      "additional_cny_ceiling": "0.40",
+      "prior_cny_reserved": "0.80",
+      "cumulative_cny_reserved_if_full_round_cap": "1.40",
+      "clarification": "Round caps are not estimated invoices. Reuse old unspent cost allowance only after this explicit approval; no paid calls or cap changes have been executed."
+    }
+  },
+  "limitations": [
+    "Finite 14-category lexical vocabulary, not an exhaustive food classifier; unknown query categories retain prior retrieval behavior.",
+    "Controlled aliases remain catalog authority when the canonical name has no recognized category.",
+    "May filter valid foods whose names/categories are not recognized; real recall/quality has not been remeasured.",
+    "Frozen relatedness labels remain non-exhaustive; no Precision claim.",
+    "Real evaluation remains fixed reference-catalog scope, not production index or real image quality."
+  ],
+  "rollback": "Revert the policy, telemetry and observer changes together and regenerate local release from that source version; keep historical real evidence immutable.",
+  "reports_directory": "outputs/01a1619c-74b5-7320-aa9e-142f37ee354c/基础类别本地回归-2026-10-24",
+  "artifact_sha256": {
+    "regression-report.json": "979d30af522ab149cbf185e452a59098312a1e4a33d3d6d68be21e8793d9e44d",
+    "backend-regression.log": "b964dc2765203796d6462fdfa72a162567af979846ea1b1946ae3d5739bc23a9",
+    "category-before.log": "02c65297dc65a8b3be1b5be462c79fb1cef91da781b7c991b57c22fbf3377ac3"
+  },
+  "unchanged_threshold_source": {
+    "path": "app/nutrition/search.py",
+    "sha256": "dca26399e483f6c6666fa148cc1b984c7c72e1a2ad8252e5f23af555a77cf76f"
+  },
+  "unchanged_fixture_wrappers": {
+    "_FaultedSearchRepository": true,
+    "_EvaluationTracing": true,
+    "_search_service": true
+  },
+  "subsequent_user_approval": "docs/verification/2026-10-24-real-evaluation-approval.json",
+  "subsequent_real_execution": "docs/verification/2026-10-24-real-evaluation.json",
+  "subsequent_execution_status": "COMPLETED_WITH_UNUSED_CAPTURE_WARNING"
+}

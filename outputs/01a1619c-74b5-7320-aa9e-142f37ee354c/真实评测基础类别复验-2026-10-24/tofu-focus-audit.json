@@ -1,0 +1,24 @@
+{
+  "query": "嫩豆腐",
+  "case_id": "real-search-draft-015",
+  "before_candidate_ids": [
+    "fdc:169761",
+    "fdc:169910"
+  ],
+  "after_candidate_ids": [],
+  "before_cross_category_hits": [
+    {
+      "stable_id": "fdc:169761",
+      "name": "土豆"
+    },
+    {
+      "stable_id": "fdc:169910",
+      "name": "黑豆"
+    }
+  ],
+  "after_cross_category_hits": [],
+  "action": "ASK",
+  "selected_id": null,
+  "passed": true,
+  "note": "用户要求的独立专项核查；不更改原冻结判定或分数。"
+}

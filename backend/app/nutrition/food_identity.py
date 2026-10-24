@@ -7,12 +7,28 @@ from functools import lru_cache
 
 from app.nutrition.schemas import FoodRelation, QualifiedFood
 
-FOOD_IDENTITY_POLICY_VERSION = "food-identity-qualifiers.v1"
+FOOD_IDENTITY_POLICY_VERSION = "food-identity-qualifiers.v2"
 
 # These are recognizable identity discriminators, not a universal food classifier.
 # Unknown queries keep the existing retrieval policy. Known subtype conflicts
 # are vetoed; dish, cut and preparation requirements need catalog evidence.
 _PATTERNS: dict[str, dict[str, str]] = {
+    "base_food": {
+        "tofu": r"豆腐|豆花|(?<![a-z])(?:tofu|(?:soy[ -]?)?bean[ -]+curd)(?![a-z])",
+        "potato": r"土豆(?!粉)|马铃薯|(?<![a-z])potato(?:es)?(?![a-z]|[ -]+(?:starch[ -]+)?noodles?)",
+        "beans": r"(?:黄|黑|红|绿|白|芸|蚕|豌|扁|大)豆(?!腐|浆|奶)|鹰嘴豆|(?<![a-z])(?:beans?|lentils?|chickpeas?)(?![a-z]|[ -]+curd)",
+        "rice": r"米饭|白饭|糙米|炒饭|拌饭|焖饭|盖饭|烩饭|煲仔饭|(?<![a-z])rice(?![a-z]|[ -]+(?:noodles?|vermicelli))",
+        "noodles": r"面条|挂面|意面|炒面|拌面|焖面|土豆粉|米粉|(?<![a-z])(?:noodles?|pasta|vermicelli)(?![a-z])",
+        "egg": r"鸡蛋|鸭蛋|炒蛋|煮蛋|蒸蛋|蛋羹|蛋炒|蛋包|(?<![a-z])eggs?(?![a-z])",
+        "milk": r"牛奶|羊奶|豆奶|豆浆|(?<![a-z])milk(?![a-z])",
+        "yogurt": r"酸奶|(?<![a-z])yogh?urt(?![a-z])",
+        "chicken": r"鸡(?!蛋)|(?<![a-z])chicken(?![a-z])",
+        "beef": r"牛肉|牛腩|牛排|牛腱|(?<![a-z])beef(?![a-z])",
+        "pork": r"猪肉|猪排|猪蹄|五花肉|(?<![a-z])pork(?![a-z])",
+        "duck": r"鸭(?!蛋)|(?<![a-z])duck(?![a-z])",
+        "fish": r"鱼|(?<![a-z])(?:fish|salmon|tuna|cod)(?![a-z])",
+        "bun": r"包子|生煎包|(?<![a-z])buns?(?![a-z])",
+    },
     "species": {
         "chicken": r"鸡(?!蛋)|(?<![a-z])chicken(?![a-z])",
         "beef": r"牛肉|牛腩|牛排|牛腱|(?<![a-z])beef(?![a-z])",
@@ -79,6 +95,17 @@ def matches_food_identity(
         if not required:
             continue
         available = frozenset().union(*(profile[dimension] for profile in profiles))
+        if dimension == "base_food":
+            # Category evidence belongs to the food identity, never its method
+            # field or an embedding/relation label. Unknown canonical names may
+            # use controlled aliases, but aliases cannot erase a known conflict.
+            canonical = profiles[0][dimension]
+            if canonical and canonical != required:
+                return False
+            name_categories = [p[dimension] for p in profiles[:-1]]
+            if not any(categories == required for categories in name_categories):
+                return False
+            continue
         if dimension in {"species", "cut", "tofu_kind"}:
             canonical = profiles[0][dimension]
             if canonical and not required <= canonical:

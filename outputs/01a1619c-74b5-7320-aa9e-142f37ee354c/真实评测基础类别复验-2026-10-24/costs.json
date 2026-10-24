@@ -1,0 +1,45 @@
+{
+  "text": {
+    "model_http_requests": 8,
+    "input_tokens": 5918,
+    "cached_input_tokens": 4096,
+    "output_tokens": 440,
+    "usage_at_offpeak_cache_tariff_usd": "0.000549588",
+    "provider_peak_cache_miss_upper_estimate_usd": "0.0023034",
+    "reserved_budget_usd": "0.0232422",
+    "round_budget_cap_usd": "0.05",
+    "invoice_verified": false
+  },
+  "embedding": {
+    "http_requests": 40,
+    "successful_requests": 39,
+    "known_input_tokens": 470,
+    "known_usage_cost_cny": "0.00023500",
+    "unknown_charge_requests": [
+      {
+        "case_id": "real-search-draft-013",
+        "error": {
+          "code": "PROVIDER_TIMEOUT",
+          "kind": "TRANSIENT"
+        }
+      }
+    ],
+    "conservative_allowance_per_unknown_request_cny": "0.01",
+    "reserved_budget_cny": "0.40",
+    "round_budget_cap_cny": "0.60",
+    "invoice_verified": false,
+    "unknown_charge_assumed_zero": false,
+    "unknown_actual_charge_cny": null
+  },
+  "cumulative_budget": {
+    "text_model_http_requests": 24,
+    "text_model_http_cap": 32,
+    "text_reserved_upper_usd": "0.0697266",
+    "text_total_cap_usd": "0.10",
+    "embedding_http_requests": 120,
+    "embedding_reserved_upper_cny": "1.20",
+    "embedding_total_cap_cny": "1.40"
+  },
+  "full_actual_vendor_debit_total": "NOT_VERIFIED: one timed-out embedding request has no usage; itemized vendor invoices have not been reconciled.",
+  "cost_basis": "Actual returned token usage at published tariff; not budget reservation and not a reconciled vendor invoice."
+}

@@ -1,0 +1,28 @@
+{
+  "status": "EXECUTED_AND_VERIFIED_WITH_UNUSED_CAPTURE_WARNING",
+  "date": "2026-10-24",
+  "authorized_by": "项目用户当前对话明确批准",
+  "user_instruction": "批准以上额度，按原冻结预期和判定标准重跑真实评测，上传到 Langfuse 与上一轮对比，重点确认嫩豆腐不再召回土豆、黑豆，给我看指标变化、失败原因和实际费用。",
+  "source_manifest_sha256": "267cf250db006fcd7561ea4c208d43384d7a0f359c08be5ca5419617f2403271",
+  "caps": {
+    "text_round_max_usd": "0.05",
+    "text_round_max_http": 16,
+    "text_total_max_usd": "0.10",
+    "text_total_max_http": 32,
+    "embedding_round_max_cny": "0.60",
+    "embedding_total_max_cny": "1.40",
+    "embedding_round_max_http": 60
+  },
+  "prior_conservative_reservations": {
+    "text_usd": "0.0464844",
+    "embedding_cny": "0.80",
+    "text_http": 16,
+    "embedding_http": 80
+  },
+  "frozen_data_and_scoring_unchanged": true,
+  "baseline_audit": "docs/verification/2026-10-23-retrieval-identity-fix.json",
+  "local_regression_audit": "docs/verification/2026-10-24-food-base-category.json",
+  "price_verified_on": "2026-10-24",
+  "initial_status": "APPROVED_EXECUTION_PENDING",
+  "execution_record": "docs/verification/2026-10-24-real-evaluation.json"
+}
