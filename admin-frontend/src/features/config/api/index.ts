@@ -6,7 +6,7 @@ export const runtimeConfigSchema = z.object({
   id: z.string().uuid(),
   version: z.number().int().positive(),
   provider: z.literal('deepseek'),
-  model_alias: z.literal('deepseek-v4-flash'),
+  model_alias: z.enum(['deepseek-v4-flash', 'deepseek-flash']),
   enabled: z.boolean(),
   single_call_cap_usd: decimalTextSchema,
   period_cap_usd: decimalTextSchema,
@@ -38,7 +38,7 @@ export type ModelService = z.infer<typeof modelServiceSchema>
 
 export const runtimeConfigFormSchema = z.object({
   provider: z.literal('deepseek'),
-  model_alias: z.literal('deepseek-v4-flash'),
+  model_alias: z.literal('deepseek-flash'),
   enabled: z.boolean(),
   single_call_cap_usd: decimalTextSchema,
   period_cap_usd: decimalTextSchema,

@@ -170,6 +170,10 @@ LANGFUSE_ENVIRONMENT=development
 
 `.env.example` 当前开启 `REASONING_PROVIDER_MODE=deepseek`、`VISION_PROVIDER_MODE=qwen` 和 `EMBEDDING_PROVIDER_MODE=dashscope`，但不包含密钥。真实功能需要分别填写 `DEEPSEEK_API_KEY`、`QWEN_API_KEY` 和 `DASHSCOPE_API_KEY`，并确认对应模型、端点和价格快照适用于自己的服务配置。不能只填 DeepSeek Key 就认为图片识别和向量检索也可用。
 
+DeepSeek 当前使用官方 API 标识 `deepseek-flash`；2026-10-23 核对时对应 `DeepSeek-V4.1-Flash-1017`，它是可变别名。提交的[价格快照](app/providers/reasoning/deepseek-price-2026-10-23.json)按峰时、缓存未命中的输入 USD 0.30 / 百万 token、输出 USD 1.20 / 百万 token 保守估算，不等于最终账单。旧 `deepseek-v4-flash` 官方仍可重定向，但本项目拒绝用它创建新策略或发起调用，避免旧身份和旧价格掩盖实际模型变化。
+
+升级已有数据库先执行 `uv run alembic upgrade head`（包含 0034），再通过后台追加 `deepseek-flash` 策略并核对价格；只修改 `.env` 不会覆盖已批准的数据库策略。历史配置与运行快照保持原值。0034 降级时若存在新型号历史行，会保留扩展后的型号约束，避免删除或改写历史；旧代码仍会拒绝不支持的型号。回滚不应恢复旧别名继续付费调用。
+
 只需离线调试时，在 `.env` 中将 `REASONING_PROVIDER_MODE`、`VISION_PROVIDER_MODE`、`EMBEDDING_PROVIDER_MODE` 和 `MEMORY_PROVIDER_MODE` 均设为 `fake`；这不提供真实模型能力。长期记忆默认 Fake，真实 Mem0 需另行配置。保持 `APP_ENV=local` 和模板开发库地址。规划种子与 Checkpointer 初始化脚本不读取 `.env`，默认连接本地 `food_agent_dev`；请勿让应用连接到另一数据库。
 
 #### Mem0 云端长期记忆

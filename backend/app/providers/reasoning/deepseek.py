@@ -59,8 +59,8 @@ class DeepSeekReasoningModelProvider:
     ) -> None:
         if not api_key.strip():
             raise ValueError("DeepSeek API key is required")
-        if model != "deepseek-v4-flash":
-            raise ValueError("DeepSeek model must be the pinned deepseek-v4-flash revision")
+        if model != "deepseek-flash":
+            raise ValueError("DeepSeek model must use the canonical deepseek-flash identifier")
         if timeout_seconds != 20:
             raise ValueError("DeepSeek timeout must be exactly 20 seconds")
         self._api_key = api_key

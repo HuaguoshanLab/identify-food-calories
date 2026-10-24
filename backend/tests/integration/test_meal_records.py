@@ -64,7 +64,7 @@ def _enable_test_runtime_config(session: Session) -> None:
     ).configure_runtime(
         actor_user_id=actor.id,
         command=RuntimeConfigCommand(
-            provider="deepseek", model_alias="deepseek-v4-flash", enabled=True,
+            provider="deepseek", model_alias="deepseek-flash", enabled=True,
             single_call_cap_usd="0.03", period_cap_usd="3.00", input_usd_per_m="0.20", output_usd_per_m="0.80",
             reason="test runtime policy", confirm=True,
         ),

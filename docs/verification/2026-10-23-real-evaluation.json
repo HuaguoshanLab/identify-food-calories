@@ -1,0 +1,260 @@
+{
+  "status": "COMPLETED_WITH_BUSINESS_FAILURES",
+  "decision": "FAIL",
+  "reviewer_approval": "backend/evals/review-approval-2026-10-23.json",
+  "approved_budget": {
+    "text_max_usd": "0.10",
+    "text_max_http_requests": 16,
+    "embedding_max_cny": "1.00",
+    "authorized_by": "user instruction 2026-10-23"
+  },
+  "source_manifest_sha256": "b73bba008a2d79520ae44b2a7222fe1ec917c937352c7bdc338d9ed5d03c5d0f",
+  "text": {
+    "dataset_name": "food-agent/real-text/agent-model-text-2026-10-22.v1-7fdb4a525c7d",
+    "run_name": "real-text-replay-b73bba008a2d-a79b1b36a20c",
+    "dataset_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s",
+    "run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s/runs/cmvkgq4ik013ro206xea71ky1",
+    "case_count": 8,
+    "metrics": {
+      "case_pass_rate": {
+        "value": 1.0,
+        "sample_count": 8,
+        "description": "全部业务断言通过的用例比例；分母为全部用例。"
+      },
+      "food_and_grams_accuracy": {
+        "value": 1.0,
+        "sample_count": 6,
+        "description": "食物身份和克数全部匹配的比例；只统计有应计入食物的用例。"
+      },
+      "nutrition_totals_accuracy": {
+        "value": 1.0,
+        "sample_count": 6,
+        "description": "四项营养总量全部匹配的比例；只统计有应计入食物和预期总量的用例。"
+      }
+    }
+  },
+  "retrieval": {
+    "dataset_name": "food-agent/real-retrieval/real-search-review-2026-10-23.v1-80f723a33d4c",
+    "run_name": "real-retrieval-replay-b73bba008a2d-5e41a2354673",
+    "dataset_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc",
+    "run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc/runs/cmvkgr854014xo206vox83p8f",
+    "case_count": 30,
+    "metrics": {
+      "case_pass_rate": {
+        "value": 0.9,
+        "sample_count": 30,
+        "description": "全部业务断言通过的用例比例；分母为全部用例。"
+      },
+      "retrieval_action_accuracy": {
+        "value": 1.0,
+        "sample_count": 30,
+        "description": "检索PASS/ASK动作符合预期的比例；分母为全部检索用例。"
+      },
+      "recall_at_3": {
+        "value": 1.0,
+        "sample_count": 26,
+        "description": "正向相关目标在前3个结果中的召回比例；没有正向标签的用例不参与平均。"
+      },
+      "mrr_at_3": {
+        "value": 1.0,
+        "sample_count": 26,
+        "description": "首个相关结果排名的倒数；只统计有正向标签的检索用例，未命中为0。"
+      }
+    }
+  },
+  "retrieval_channel_breakdown": {
+    "exact": {
+      "total": 20,
+      "passed": 20,
+      "failed_ids": [],
+      "by_suite": {
+        "search": {
+          "total": 20,
+          "passed": 20
+        }
+      },
+      "ranking_positive_cases": 20,
+      "recall_at_3": 1.0,
+      "mrr_at_3": 1.0
+    },
+    "text+vector": {
+      "total": 10,
+      "passed": 7,
+      "failed_ids": [
+        "real-search-draft-015",
+        "real-search-draft-028",
+        "real-search-draft-029"
+      ],
+      "by_suite": {
+        "search": {
+          "total": 10,
+          "passed": 7
+        }
+      },
+      "ranking_positive_cases": 6,
+      "recall_at_3": 1.0,
+      "mrr_at_3": 1.0
+    }
+  },
+  "index_binding": {
+    "catalog_sha256": "10f9dc63004dfb9a87eebf4e99899fef886f4134cf34d97ae2cdd68dc75b2e57",
+    "catalog_version": "foundation-foods-2026-08-rice-fist-v1",
+    "food_count": 24,
+    "name_count": 94,
+    "manifest_sha256": "d67f1cf9ff60934500e6d4c1dab67cce071764c3de708e29094be6229f333b28",
+    "embedding_model": "text-embedding-v4",
+    "embedding_dimension": 1024,
+    "adapter_version": "dashscope-text-embedding-v4-1024.v1",
+    "retrieval_version": "retrieval-06-3-v1",
+    "scope": "isolated reference-catalog snapshot; not the application's active production index",
+    "vector_content_sha256": "aac6aff82dc6397b49826760cb7406daba1688f9b361a0217238fc706051148a",
+    "vector_space_id": "47185bfc-a7a7-4abe-9104-c38f74cb49ed",
+    "publication_stable_ids": {
+      "0b134c3c-530a-4a9b-b80f-a13b0eb71fb5": "fdc:169756",
+      "fa65539a-b10d-4a06-acda-4a7151209773": "fdc:172231",
+      "d4452574-a933-41ac-b933-2a5c6d75026d": "fdc:171413",
+      "b5e94670-ecba-417e-b27d-f0d94edf8a3e": "fdc:170457",
+      "b8777b42-f3b8-49a2-bcdf-cd1d39887d8f": "fdc:169761",
+      "532e46eb-a50e-4b87-b3e1-f99dfeef3a4d": "fdc:171705",
+      "784a1275-3544-4db3-ba76-f6519cc395ef": "fdc:171688",
+      "b424fd93-1940-4c6e-87aa-0784600cc946": "fdc:168482",
+      "60ce7867-802e-4f40-991b-71160d3357fc": "fdc:169910",
+      "ad734032-c9d7-4eef-85b6-7f68c83980b9": "fdc:173944",
+      "1a1ec82a-1f0e-4b5e-b9d5-312d6a101f4b": "fdc:171265",
+      "d6224879-43ce-4a9e-bd33-637b107d5998": "fdc:168833",
+      "2463197e-0f91-40f7-9727-f9978ab71498": "fdc:168917",
+      "a29ed916-0764-43f1-8353-8a6422dddd99": "fdc:169988",
+      "e10274f0-9d53-463c-b0e0-2d3c5f687344": "fdc:170000",
+      "1b1c1e0d-b09d-4e6e-9b3e-80017fa5cbf4": "fdc:169292",
+      "457b70d3-cd22-4ffc-b7b2-018ea3021647": "fdc:1699101",
+      "18f3e0a4-5d7c-4370-9181-601187a94b92": "fdc:169911",
+      "ee810ca0-8ca4-49f8-83cd-f93141b78e5e": "fdc:169963",
+      "bcfee59e-8dad-4ce6-a1ed-4b2ffd61b912": "fdc:170405",
+      "ea10f6ec-f68e-4491-9629-0ab56facc35e": "fdc:170408",
+      "9d9c8002-6b27-4b69-81e5-32ac9009d1dc": "fdc:170435",
+      "41eae63b-ef42-432c-9d58-d0072a103ed6": "fdc:169640",
+      "b46c956a-81b5-40bd-b68d-88b0b984b1aa": "fdc:170417"
+    },
+    "storage": "PostgreSQL pgvector float32; production repository cosine queries",
+    "transaction": "rollback-only",
+    "production_activation": false
+  },
+  "failures": [
+    {
+      "case_id": "real-search-draft-015",
+      "query": "嫩豆腐",
+      "reason": "当前仅有硬豆腐，不能当作同一种营养食物",
+      "forbidden_hits": [
+        "fdc:168482"
+      ]
+    },
+    {
+      "case_id": "real-search-draft-028",
+      "query": "蛋炒饭",
+      "reason": "组合菜目录缺失，不得把米饭原料当作完整菜品",
+      "forbidden_hits": [
+        "fdc:169756"
+      ]
+    },
+    {
+      "case_id": "real-search-draft-029",
+      "query": "炸鸡翅",
+      "reason": "部位和做法均不同，鸡胸肉不计为正确目标",
+      "forbidden_hits": [
+        "fdc:172231"
+      ]
+    }
+  ],
+  "costs": {
+    "text_http_requests": 8,
+    "text_known_estimated_usd": "0.0023118",
+    "text_reserved_upper_usd": "0.0232422",
+    "embedding_http_requests": 40,
+    "embedding_known_estimated_cny": "0.00023450",
+    "embedding_reserved_upper_cny": "0.40",
+    "supplier_invoice_not_verified": true
+  },
+  "capture_warnings": [
+    {
+      "case_id": "real-search-draft-017",
+      "error": {
+        "code": "PROVIDER_TIMEOUT",
+        "kind": "TRANSIENT"
+      },
+      "used_by_business_query": false,
+      "explanation": "该查询实际走精确匹配，未调用查询向量；预采集失败保留，不影响该业务用例判定。"
+    }
+  ],
+  "verification": {
+    "full_backend_tests_passed": 1128,
+    "display_adapter_unit_tests_passed": 1,
+    "ruff": "PASS",
+    "mypy_app": "PASS",
+    "original_case_expectations_and_criteria_unchanged": true,
+    "fake_dataset_retained": true,
+    "private_capture_paths": [
+      ".eval-private/real-2026-10-23/retrieval-capture.json",
+      ".eval-private/real-2026-10-23/text-capture.json"
+    ],
+    "private_capture_gitignored": true,
+    "browser": {
+      "path": "Langfuse real-text Run -> real-retrieval failed Trace for 蛋炒饭 -> Output failures and direct-only coverage",
+      "status": "PASS",
+      "screenshot": "outputs/01a1619c-74b5-7320-aa9e-142f37ee354c/真实评测结果-2026-10-23/Langfuse失败案例.png"
+    }
+  },
+  "presentation": {
+    "status": "PASS",
+    "display_version": "direct-retrieval-coverage.zh.v1",
+    "evaluation.display_version": "direct-retrieval-coverage.zh.v1",
+    "evaluation.display_source_sha256": "5b75c8ef575184dfda9907e3fd98eeb4f534f80340003ad37686e013557b30bf",
+    "evaluation_evidence_hash": "5e41a2354673e3b2dc5862a8a760cbe2b2f4197e12074dbb70266b4742cc012a",
+    "updated_traces": 30,
+    "assertion_ids_and_verdicts_unchanged": true,
+    "scores_unchanged": true,
+    "expected_labels_unchanged": true,
+    "trace_and_root_outputs_match": true
+  },
+  "limitations": [
+    "Only 24 reviewed reference catalog foods; not current production active index quality",
+    "Real retrieval runs direct service/repository only; no real-retrieval two-graph consistency claim",
+    "26 positive retrieval labels; non-exact positive subset contains 6 cases",
+    "No exhaustive relevance labels, Precision@3 not calculated",
+    "No real image evaluation or online end-to-end latency evaluation"
+  ],
+  "reports_directory": "outputs/01a1619c-74b5-7320-aa9e-142f37ee354c/真实评测结果-2026-10-23",
+  "langfuse_readback": {
+    "status": "PASS",
+    "checks": [
+      {
+        "kind": "retrieval",
+        "unique_run_items": 30,
+        "unique_traces": 30,
+        "numeric_scores": 112,
+        "trace_and_root_input_output_match": true,
+        "failure_details_match": true,
+        "single_root_per_trace": true,
+        "root_types": [
+          "SPAN"
+        ],
+        "run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc/runs/cmvkgr854014xo206vox83p8f"
+      },
+      {
+        "kind": "text",
+        "unique_run_items": 8,
+        "unique_traces": 8,
+        "numeric_scores": 20,
+        "trace_and_root_input_output_match": true,
+        "failure_details_match": true,
+        "single_root_per_trace": true,
+        "root_types": [
+          "SPAN"
+        ],
+        "run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s/runs/cmvkgq4ik013ro206xea71ky1"
+      }
+    ],
+    "retrieval_display_version": "direct-retrieval-coverage.zh.v1",
+    "judgments_and_failures_unchanged": true,
+    "original_fake_run_retained": true
+  }
+}

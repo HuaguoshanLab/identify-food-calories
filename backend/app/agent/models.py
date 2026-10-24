@@ -192,7 +192,7 @@ class AgentRuntimeConfigVersion(Base):
     __table_args__ = (
         CheckConstraint("version > 0", name="ck_agent_runtime_config_versions_positive"),
         CheckConstraint("provider IN ('deepseek')", name="ck_agent_runtime_config_provider"),
-        CheckConstraint("model_alias IN ('deepseek-v4-flash')", name="ck_agent_runtime_config_model"),
+        CheckConstraint("model_alias IN ('deepseek-v4-flash', 'deepseek-flash')", name="ck_agent_runtime_config_model"),
         CheckConstraint("single_call_cap_usd >= 0", name="ck_agent_runtime_config_single_cap"),
         CheckConstraint("period_cap_usd >= 0", name="ck_agent_runtime_config_period_cap"),
         CheckConstraint("input_usd_per_m >= 0 AND output_usd_per_m >= 0", name="ck_agent_runtime_config_prices"),

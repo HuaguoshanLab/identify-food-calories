@@ -47,6 +47,7 @@ CHECK_NAMES = {
     "totals": "四项营养总量",
     "unaccounted_disclosed": "未计入食物披露",
     "versions": "目录与检索版本",
+    "provider_success": "真实向量调用成功",
     "runtime.checkpoint_loaded_before_resume": "恢复前读取检查点",
     "runtime.checkpoint_reopened": "检查点可重新打开",
     "runtime.crash_left_running_ledger": "模拟崩溃保留运行账本",
@@ -76,6 +77,10 @@ def check_details(row: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _comparison(case: Case, observed: dict[str, Any], name: str) -> tuple[Any, Any]:
     expected = case.expected
+    if name == "provider_success":
+        return None, observed.get("provider_error")
+    if name == "execution":
+        return "业务检索执行完成", observed.get("execution_error")
     field_pairs = {
         "status": ("status", "status"),
         "food_identity_and_grams": ("foods", "foods"),

@@ -33,7 +33,7 @@ def create_reasoning_provider(
         allowed = {"provider", "model_alias", "enabled", "single_call_cap_usd", "period_cap_usd", "input_usd_per_m", "output_usd_per_m", "version"}
         if set(runtime_config) != allowed or not runtime_config.get("enabled", False):
             raise ConfigurationError("runtime config is invalid or disabled")
-        if runtime_config["provider"] != "deepseek" or runtime_config["model_alias"] != "deepseek-v4-flash":
+        if runtime_config["provider"] != "deepseek" or runtime_config["model_alias"] != "deepseek-flash":
             raise ConfigurationError("runtime config provider or model is unsupported")
 
     if app_env is None:

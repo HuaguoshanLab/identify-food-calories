@@ -18,7 +18,7 @@ const runtimeConfig = {
   id: '1d13dce6-5ca0-4a4d-8e4e-0bd3f2121410',
   version: 2,
   provider: 'deepseek',
-  model_alias: 'deepseek-v4-flash',
+  model_alias: 'deepseek-flash',
   enabled: true,
   single_call_cap_usd: '0.02',
   period_cap_usd: '12',
@@ -28,7 +28,7 @@ const runtimeConfig = {
 }
 
 const modelServices = { services: [
-  { capability: 'text_reasoning', provider_label: 'DeepSeek', model_label: 'deepseek-v4-flash', enabled: true, configuration_source: 'admin_policy', timeout_seconds: '20.00', output_token_cap: 800, pixel_cap: null, batch_cap: null, vector_dimension: null },
+  { capability: 'text_reasoning', provider_label: 'DeepSeek', model_label: 'deepseek-flash', enabled: true, configuration_source: 'admin_policy', timeout_seconds: '20.00', output_token_cap: 800, pixel_cap: null, batch_cap: null, vector_dimension: null },
   { capability: 'image_understanding', provider_label: '阿里云百炼（通义千问）', model_label: 'qwen3-vl-plus', enabled: true, configuration_source: 'server_environment', timeout_seconds: '20.00', output_token_cap: 800, pixel_cap: 20000000, batch_cap: null, vector_dimension: null },
   { capability: 'food_similarity', provider_label: '阿里云百炼（DashScope）', model_label: 'text-embedding-v4', enabled: true, configuration_source: 'server_environment', timeout_seconds: '1.50', output_token_cap: null, pixel_cap: null, batch_cap: 10, vector_dimension: 1024 },
 ] }
@@ -76,6 +76,19 @@ function ReadySignal({ onReady }: Readonly<{ onReady: () => void }>) {
 }
 
 describe('AdminRouteGuard 与 RuntimeConfigSummaryPage', () => {
+  it('历史旧型号可读，编辑时预填正式型号和当前峰时价格', async () => {
+    const user = userEvent.setup()
+    mswServer.use(http.get(`${apiBase}/runtime-config`, () => HttpResponse.json({ ...runtimeConfig, model_alias: 'deepseek-v4-flash' })))
+    renderConfigPage()
+    await screen.findByText('当前运行策略：第 2 版')
+    await user.click(screen.getByRole('button', { name: '修改文字模型设置' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByLabelText('输入价格（USD / 百万 token）')).toHaveValue('0.30')
+    expect(within(dialog).getByLabelText('输出价格（USD / 百万 token）')).toHaveValue('1.20')
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: '取消' })).toHaveFocus())
+    await user.click(within(dialog).getByRole('button', { name: '取消' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  })
   it('probe 成功后才渲染嵌套路由；401 清除会话和 Query cache，403 固定拒绝', async () => {
     const queryClient = new QueryClient()
     queryClient.setQueryData(['admin', 'private'], { title: '不应残留' })
@@ -109,7 +122,7 @@ describe('AdminRouteGuard 与 RuntimeConfigSummaryPage', () => {
         expect(request.headers.get('Idempotency-Key')).toHaveLength(36)
         expect(request.headers.get('If-Match')).toBe('2')
         expect(await request.json()).toEqual({
-          provider: 'deepseek', model_alias: 'deepseek-v4-flash', enabled: false,
+          provider: 'deepseek', model_alias: 'deepseek-flash', enabled: false,
           single_call_cap_usd: '0.02', period_cap_usd: '12', input_usd_per_m: '0.14', output_usd_per_m: '0.28',
           reason: '事故处置，暂停后续调用', confirm: true,
         })
@@ -128,7 +141,7 @@ describe('AdminRouteGuard 与 RuntimeConfigSummaryPage', () => {
     expect(screen.getByRole('main')).toHaveFocus()
     await user.click(screen.getByRole('button', { name: '修改文字模型设置' }))
     const dialog = await screen.findByRole('alertdialog', { name: '确认变更未来运行配置？' })
-    expect(within(dialog).getByRole('button', { name: '取消' })).toHaveFocus()
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: '取消' })).toHaveFocus())
     await user.click(within(dialog).getByRole('checkbox', { name: '启用新的运行配置' }))
     await user.type(within(dialog).getByLabelText('变更原因'), '事故处置，暂停后续调用')
     const confirm = within(dialog).getByRole('button', { name: '确认保存未来配置' })
@@ -175,7 +188,7 @@ describe('AdminRouteGuard 与 RuntimeConfigSummaryPage', () => {
         expect(request.headers.get('If-Match')).toBe('0')
         expect(request.headers.get('Idempotency-Key')).toHaveLength(36)
         expect(await request.json()).toEqual({
-          provider: 'deepseek', model_alias: 'deepseek-v4-flash', enabled: true,
+          provider: 'deepseek', model_alias: 'deepseek-flash', enabled: true,
           single_call_cap_usd: '0.02', period_cap_usd: '12', input_usd_per_m: '0.14', output_usd_per_m: '0.28',
           reason: '为隔离测试启用首个未来调用策略', confirm: true,
         })

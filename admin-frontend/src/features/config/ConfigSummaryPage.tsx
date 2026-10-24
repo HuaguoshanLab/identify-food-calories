@@ -22,15 +22,16 @@ type RuntimeConfigSummaryPageProps = Readonly<{
 }>
 
 const emptyValues: RuntimeConfigFormValues = {
-  provider: 'deepseek', model_alias: 'deepseek-v4-flash', enabled: true,
-  single_call_cap_usd: '0', period_cap_usd: '0', input_usd_per_m: '0', output_usd_per_m: '0', reason: '',
+  provider: 'deepseek', model_alias: 'deepseek-flash', enabled: true,
+  single_call_cap_usd: '0', period_cap_usd: '0', input_usd_per_m: '0.30', output_usd_per_m: '1.20', reason: '',
 }
 
 function toFormValues(config: RuntimeConfig): RuntimeConfigFormValues {
   return {
-    provider: config.provider, model_alias: config.model_alias, enabled: config.enabled,
+    provider: config.provider, model_alias: 'deepseek-flash', enabled: config.enabled,
     single_call_cap_usd: config.single_call_cap_usd, period_cap_usd: config.period_cap_usd,
-    input_usd_per_m: config.input_usd_per_m, output_usd_per_m: config.output_usd_per_m, reason: '',
+    input_usd_per_m: config.model_alias === 'deepseek-v4-flash' ? '0.30' : config.input_usd_per_m,
+    output_usd_per_m: config.model_alias === 'deepseek-v4-flash' ? '1.20' : config.output_usd_per_m, reason: '',
   }
 }
 

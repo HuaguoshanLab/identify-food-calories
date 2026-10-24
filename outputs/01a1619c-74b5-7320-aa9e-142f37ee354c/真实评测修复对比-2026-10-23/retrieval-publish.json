@@ -1,0 +1,29 @@
+{
+  "dataset_name": "food-agent/real-retrieval/real-search-review-2026-10-23.v1-80f723a33d4c",
+  "run_name": "real-retrieval-replay-741e1d824de8-cf9ae1acbf71",
+  "dataset_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc",
+  "run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc/runs/cmvkke3200195o206k7vreis9",
+  "case_count": 30,
+  "metrics": {
+    "case_pass_rate": {
+      "value": 1.0,
+      "sample_count": 30,
+      "description": "全部业务断言通过的用例比例；分母为全部用例。"
+    },
+    "retrieval_action_accuracy": {
+      "value": 1.0,
+      "sample_count": 30,
+      "description": "检索PASS/ASK动作符合预期的比例；分母为全部检索用例。"
+    },
+    "recall_at_3": {
+      "value": 1.0,
+      "sample_count": 26,
+      "description": "正向相关目标在前3个结果中的召回比例；没有正向标签的用例不参与平均。"
+    },
+    "mrr_at_3": {
+      "value": 1.0,
+      "sample_count": 26,
+      "description": "首个相关结果排名的倒数；只统计有正向标签的检索用例，未命中为0。"
+    }
+  }
+}

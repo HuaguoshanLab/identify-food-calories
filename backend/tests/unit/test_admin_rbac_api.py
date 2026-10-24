@@ -31,7 +31,7 @@ class RuntimeConfigReadService:
 
     def read_runtime_config(self, **_kwargs: object) -> RuntimeConfigResponse:
         return RuntimeConfigResponse(
-            id=uuid.uuid4(), version=2, provider="deepseek", model_alias="deepseek-v4-flash", enabled=True,
+            id=uuid.uuid4(), version=2, provider="deepseek", model_alias="deepseek-flash", enabled=True,
             single_call_cap_usd=Decimal("0.02"), period_cap_usd=Decimal("12"),
             input_usd_per_m=Decimal("0.14"), output_usd_per_m=Decimal("0.28"),
             created_at=datetime(2026, 9, 3, tzinfo=UTC),
@@ -64,7 +64,7 @@ def test_model_services_inventory_covers_all_capabilities_without_secrets_or_end
     settings = Settings(
         app_env="local",
         reasoning_provider_mode="deepseek",
-        deepseek_model="deepseek-v4-flash",
+        deepseek_model="deepseek-flash",
         vision_provider_mode="qwen",
         qwen_model="qwen3-vl-plus",
         embedding_provider_mode="dashscope",
@@ -83,7 +83,7 @@ def test_model_services_inventory_covers_all_capabilities_without_secrets_or_end
         "text_reasoning", "image_understanding", "food_similarity",
     ]
     assert [item["model_label"] for item in body["services"]] == [
-        "deepseek-v4-flash", "qwen3-vl-plus", "text-embedding-v4",
+        "deepseek-flash", "qwen3-vl-plus", "text-embedding-v4",
     ]
     serialized = str(body).lower()
     assert "api_key" not in serialized

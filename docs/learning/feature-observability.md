@@ -124,6 +124,12 @@ uv run --env-file ../.env.langfuse python -m evals.run publish \
 
 执行链路是“本地运行 Agent → 确定性评测器评分 → 校验报告与源码 hash → 创建 Dataset Item → 写入实际结果和 Score → 关联 Run Item → 公开 API 回读覆盖数”。`backend/evals/langfuse_dataset.py` 负责投影与指标，`langfuse_v3.py` 适配固定 3.63 服务端的公开接口。`stable_id()` 用 UUID5 从相同内容生成相同标识，避免重复发布新增 Item/Score；它不证明数据真实。
 
+2026-10-23 新增真实检索链路：人工确认原始标签与目录 hash → 在本地环境按预算捕获 DashScope 文档/查询向量 → 在独立测试 PostgreSQL 的回滚事务中完整发布 24 项参考食物并写入 94 个受控名称的索引 → 用生产检索服务执行查询 → 复用原判定器评分 → 单独导出。`backend/evals/retrieval_contracts.py` 固定目录与标签，`retrieval_capture.py` 控制付费请求与私有采集文件，`retrieval_runtime.py` 校验实际 pgvector float32 内容，`retrieval_run.py` 重新评分和发布。索引构造不读取相关目标标签，避免把答案塞进检索。
+
+三个 Dataset 前缀分别是合成 `food-agent/`、真实文字 `food-agent/real-text/`、真实检索 `food-agent/real-retrieval/`；运行也有各自前缀。真实文字只评估文字解析及之后的工具结果，真实检索只证明这版 24 项参考目录的效果，不代表业务库当前活动索引。报告额外按精确/非精确通道展示样本数和召回率，避免精确别名的成功遮住向量问题；原始向量不上传 Langfuse。私有采集文件 hash 只绑定证据，不能充当专家审核或第三方数字签名。
+
+共享评分器只比较实际存在的入口投影。本轮真实检索只有直接入口，不能把 `flow_semantics` 的 True 解读为两图已测；`scripts/langfuse_eval_display.py` 以单独 hash 澄清显示名称，并在 Output 明确两图未评测，不改标签、断言 ID、状态或分数。2026-10-23 实跑文字 8/8、检索 27/30；30+8 条 Trace 经公开 API 回读和内置浏览器核对，三条业务失败仍保留。完整后端 1128 项与新增展示测试 1 项通过，范围与费用见[运行证据](../verification/2026-10-23-real-evaluation.json)。
+
 Langfuse Datasets 的 Items 页显示合成输入、预期和判定标准，Runs 页显示版本与聚合指标，进入 Run 可逐例查看实际结果。Score 只保留中文核心数值指标：召回率@3、倒数排名均值@3 各统计 20 条有正向标签的检索用例；检索决策正确率统计 30 条；食物与克数准确率、营养总量准确率各统计 20 条；用例通过率统计 63 条。逐项断言放在 Output 的 `evaluation.checks`，失败原因放在 `failures`，能核实的预期与实际值一并展示；原运行器未保留的细节明确标注，不补造根因。该投影位于 `backend/evals/langfuse_results.py`，不参与重新判断业务对错。完整定义、发布边界和命令见 [评测说明](../../backend/evals/README.md#langfuse)。当前没有穷尽相关性标签，不计算 Precision@3；Fake 回归分数不代表真实模型能力。镜像 Trace 的时间和费用也不是原 Agent 运行的时间和费用。
 
 2026-10-22 已实际导入并在本地页面确认 63 条 Item/Run Item、六项数值分数均为 1.0。发布器/评测协议测试 39 项通过；没有执行真实模型采集或独立人工审核。

@@ -1,0 +1,206 @@
+{
+  "retrieval": {
+    "before_evidence_hash": "5e41a2354673e3b2dc5862a8a760cbe2b2f4197e12074dbb70266b4742cc012a",
+    "after_evidence_hash": "cf9ae1acbf71ed970341566f07c4b3114c5a144903140b616d0958dd9274e784",
+    "before_summary": {
+      "total": 30,
+      "passed": 27,
+      "failed_ids": [
+        "real-search-draft-015",
+        "real-search-draft-028",
+        "real-search-draft-029"
+      ],
+      "by_suite": {
+        "search": {
+          "total": 30,
+          "passed": 27
+        }
+      },
+      "ranking_positive_cases": 26,
+      "recall_at_3": 1.0,
+      "mrr_at_3": 1.0
+    },
+    "after_summary": {
+      "total": 30,
+      "passed": 30,
+      "failed_ids": [],
+      "by_suite": {
+        "search": {
+          "total": 30,
+          "passed": 30
+        }
+      },
+      "ranking_positive_cases": 26,
+      "recall_at_3": 1.0,
+      "mrr_at_3": 1.0
+    },
+    "resolved_ids": [
+      "real-search-draft-015",
+      "real-search-draft-028",
+      "real-search-draft-029"
+    ],
+    "regressions": [],
+    "changes": [
+      {
+        "case_id": "real-search-draft-015",
+        "query": "嫩豆腐",
+        "before_passed": false,
+        "after_passed": true,
+        "before_ranking": [
+          "fdc:168482",
+          "fdc:169761",
+          "fdc:169910"
+        ],
+        "after_ranking": [
+          "fdc:169761",
+          "fdc:169910"
+        ],
+        "changed_checks": {
+          "excluded": {
+            "before": false,
+            "after": true
+          }
+        }
+      },
+      {
+        "case_id": "real-search-draft-028",
+        "query": "蛋炒饭",
+        "before_passed": false,
+        "after_passed": true,
+        "before_ranking": [
+          "fdc:169756",
+          "fdc:171413",
+          "fdc:169761"
+        ],
+        "after_ranking": [],
+        "changed_checks": {
+          "excluded": {
+            "before": false,
+            "after": true
+          }
+        }
+      },
+      {
+        "case_id": "real-search-draft-029",
+        "query": "炸鸡翅",
+        "before_passed": false,
+        "after_passed": true,
+        "before_ranking": [
+          "fdc:172231"
+        ],
+        "after_ranking": [],
+        "changed_checks": {
+          "excluded": {
+            "before": false,
+            "after": true
+          }
+        }
+      }
+    ],
+    "frozen_labels_and_criteria_unchanged": true,
+    "historical_baseline_rescored_without_source_rebinding": true,
+    "before_channels": {
+      "exact": {
+        "total": 20,
+        "passed": 20,
+        "failed_ids": [],
+        "by_suite": {
+          "search": {
+            "total": 20,
+            "passed": 20
+          }
+        },
+        "ranking_positive_cases": 20,
+        "recall_at_3": 1.0,
+        "mrr_at_3": 1.0
+      },
+      "text+vector": {
+        "total": 10,
+        "passed": 7,
+        "failed_ids": [
+          "real-search-draft-015",
+          "real-search-draft-028",
+          "real-search-draft-029"
+        ],
+        "by_suite": {
+          "search": {
+            "total": 10,
+            "passed": 7
+          }
+        },
+        "ranking_positive_cases": 6,
+        "recall_at_3": 1.0,
+        "mrr_at_3": 1.0
+      }
+    },
+    "after_channels": {
+      "exact": {
+        "total": 20,
+        "passed": 20,
+        "failed_ids": [],
+        "by_suite": {
+          "search": {
+            "total": 20,
+            "passed": 20
+          }
+        },
+        "ranking_positive_cases": 20,
+        "recall_at_3": 1.0,
+        "mrr_at_3": 1.0
+      },
+      "text+vector": {
+        "total": 10,
+        "passed": 10,
+        "failed_ids": [],
+        "by_suite": {
+          "search": {
+            "total": 10,
+            "passed": 10
+          }
+        },
+        "ranking_positive_cases": 6,
+        "recall_at_3": 1.0,
+        "mrr_at_3": 1.0
+      }
+    },
+    "same_catalog_names_and_document_vectors": true,
+    "same_used_query_vectors_float32": true
+  },
+  "text": {
+    "before_evidence_hash": "a79b1b36a20cf91cbdae396ea053654836a1f3a276e059fab264252a4b3c3114",
+    "after_evidence_hash": "65bffc9b591c0c953aefa0d3630353336d29faa03e54dc83063b0658a4ec956f",
+    "before_summary": {
+      "total": 8,
+      "passed": 8,
+      "failed_ids": [],
+      "by_suite": {
+        "meal": {
+          "total": 8,
+          "passed": 8
+        }
+      },
+      "ranking_positive_cases": 0,
+      "recall_at_3": null,
+      "mrr_at_3": null
+    },
+    "after_summary": {
+      "total": 8,
+      "passed": 8,
+      "failed_ids": [],
+      "by_suite": {
+        "meal": {
+          "total": 8,
+          "passed": 8
+        }
+      },
+      "ranking_positive_cases": 0,
+      "recall_at_3": null,
+      "mrr_at_3": null
+    },
+    "resolved_ids": [],
+    "regressions": [],
+    "changes": [],
+    "frozen_labels_and_criteria_unchanged": true,
+    "historical_baseline_rescored_without_source_rebinding": true
+  }
+}

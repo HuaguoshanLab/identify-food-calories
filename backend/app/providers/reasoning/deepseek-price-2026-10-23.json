@@ -1,0 +1,16 @@
+{
+  "version": "2026-10-23-deepseek-v4.1-flash-1017-peak-upper-bound",
+  "provider": "deepseek",
+  "model_api_id": "deepseek-flash",
+  "served_revision_at_check": "DeepSeek-V4.1-Flash-1017",
+  "checked_on": "2026-10-23",
+  "currency": "USD",
+  "unit": "per_1000000_tokens",
+  "input_usd_per_m": "0.30",
+  "output_usd_per_m": "1.20",
+  "accounting_policy": "Use peak cache-miss input and peak output prices as a conservative estimate. Actual invoices may be lower due to cache hits or off-peak rates. The API identifier is a moving alias, not an immutable model revision.",
+  "sources": [
+    "https://api-docs.deepseek.com/quick_start/pricing/",
+    "https://api-docs.deepseek.com/updates/"
+  ]
+}

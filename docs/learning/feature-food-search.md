@@ -23,7 +23,7 @@ flowchart TD
     N0 --> N1
     N2["精确查询：唯一即返回；同名多个先确认；无结果再查相似"]
     N1 --> N2
-    N3["合并去重并重查资格"]
+    N3["排除身份冲突，合并去重并重查资格与身份"]
     N2 --> N3
     N4["返回最多三个候选"]
     N3 --> N4
@@ -48,9 +48,13 @@ flowchart TD
 [backend/app/nutrition/service.py](../../backend/app/nutrition/service.py) 的 `NutritionService.search_food_catalog`。
 
 ```python
-exact_matches = self._search_repository.find_current_qualified_exact(
-    normalized_query=normalized_query
-)
+exact_matches = [
+    food
+    for food in self._search_repository.find_current_qualified_exact(
+        normalized_query=normalized_query
+    )
+    if matches_food_identity(normalized_query, food)
+]
 if len(exact_matches) == 1:
     return self._trace_result(
         self._pass_exact(request, exact_matches[0]),
@@ -107,7 +111,7 @@ vector_evidence = self._search_repository.find_vector_candidates(
 
 > 语法小注：`asyncio.wait_for` 限制等待；query_vector 只在本次调用内使用。
 
-### 4.3 合并后重新查资格，返回 ASK
+### 4.3 排除身份冲突，重读后返回 ASK
 
 **收到什么**
 
@@ -118,7 +122,11 @@ vector_evidence = self._search_repository.find_vector_candidates(
 [backend/app/nutrition/service.py](../../backend/app/nutrition/service.py) 的 `NutritionService.search_food_catalog`。
 
 ```python
-fused = fuse_food_search_evidence([*text_evidence, *vector_evidence])
+compatible = [
+    hit for hit in [*text_evidence, *vector_evidence]
+    if matches_food_identity(normalized_query, hit.food, relation=hit.relation)
+]
+fused = fuse_food_search_evidence(compatible)
 rematerialized = tuple(
     self._current_candidate(candidate, food)
     for candidate in fused.candidates
@@ -128,7 +136,9 @@ rematerialized = tuple(
             catalog_version=candidate.catalog_version,
         )
     )
-    is not None
+    is not None and matches_food_identity(
+        normalized_query, food, relation=candidate.relation
+    )
 )
 result = FoodSearchResult(
     action=NutritionAction.ASK,
@@ -142,7 +152,11 @@ result = FoodSearchResult(
 
 **为什么这样写**
 
-融合结果还要重读当前合格条目，避免把旧候选当授权。结果动作固定 ASK，即便只剩一个相似候选也要确认。
+先按 [food_identity.py](../../backend/app/nutrition/food_identity.py) 的 `food-identity-qualifiers.v1` 检查目录中的规范名、受控别名和做法：嫩豆腐不能用已标明的硬豆腐替代，炒饭必须有完整菜品证据，鸡翅不能用鸡胸肉替代。过滤发生在融合截取前三项之前，避免错误高分挤掉正确候选；精确命中和旧查询路径也使用同一规则。规范名已经明确矛盾时，错误别名不能覆盖它。
+
+这组规则识别有限的身份特征，不是完整食物分类器。豆腐软硬未知时沿用原有候选确认流程；人工维护的做法变体关系允许更换做法，但不能覆盖部位、豆腐类型或完整菜品约束。没有改变相似度阈值、候选数量或自动通过规则。
+
+融合结果还要重读当前合格条目并再次核对身份，避免把旧候选当授权。结果动作固定 ASK，即便只剩一个相似候选也要确认。
 
 **处理后变成什么，交给谁**
 
@@ -157,6 +171,7 @@ result = FoodSearchResult(
 | 唯一精确结果 | 精确通道直接返回 | 不调用向量模型 |
 | Embedding 超时 | 按既定降级处理 | 仍可能返回文字候选 |
 | 候选已撤销 | 重读资格排除 | 不能继续计算旧条目 |
+| 名称相似但身份矛盾 | 融合前和回读后排除 | 不把硬豆腐、米饭原料、鸡胸肉冒充指定食物 |
 
 ## 6. 自己验证一次
 
@@ -164,12 +179,14 @@ result = FoodSearchResult(
 
 ```bash
 cd backend
-.venv/bin/python -m pytest tests/unit/test_hybrid_food_search.py -q
+.venv/bin/python -m pytest tests/unit/test_hybrid_food_search.py tests/unit/test_food_search_identity.py -q
 ```
 
 检查精确分支是否绕过模型、非精确是否始终 ASK，以及故障后候选集合；数据库相似度查询需另跑 integration/test_hybrid_food_search.py。
 
 本轮运行范围与结果见[总目录验证记录](README.md)。替身测试证明指定输入下的代码行为，不能替代真实模型效果、数据库并发或页面验收。
+
+2026-10-23 身份约束新增 34 项单测通过，完整后端 1163 项、冻结回归 63/63 通过；固定 24 项目录的真实检索由 27/30 变为 30/30。具体证据见[修复复验记录](../verification/2026-10-23-retrieval-identity-fix.json)。嫩豆腐仍会返回土豆、黑豆，说明有限身份规则不能替代完整基础类别约束；现有标签没有穷尽无关候选，不能从通过率推导 Precision 或全产品上线结论。
 
 ## 7. 读完应该能回答什么
 

@@ -30,7 +30,7 @@ METRIC_DESCRIPTIONS = {
 def trace_name(case: Case) -> str:
     label = {"meal": "餐食分析", "vision": "图片流程", "search": "食物检索"}[case.suite]
     scenario = case.scenario
-    if case.suite == "search":
+    if case.suite == "search" and ":" in case.scenario:
         scenario_code, kind = case.scenario.split(":", 1)
         scenario = {
             "normal": {"exact": "精确匹配", "non_exact": "非精确候选召回"}.get(
@@ -90,6 +90,16 @@ def safe_output(case: Case, row: dict[str, Any]) -> dict[str, Any]:
         direct = observed.get("graph_semantics", {}).get("direct", {})
         return {
             "ranking": observed.get("ranking", []),
+            **{
+                key: observed[key]
+                for key in (
+                    "execution_error",
+                    "provider_error",
+                    "embedding_used",
+                    "channel",
+                )
+                if key in observed
+            },
             "retrieval": {
                 key: direct[key]
                 for key in ("action", "selected_id", "candidate_ids", "relation_labels")
@@ -153,6 +163,11 @@ def publish_dataset(
     report = verify_report(report_path, dataset_path)
     dataset = load_dataset(dataset_path)
     profile = export_profile(dataset, report)
+    return _publish_verified(dataset, report, profile, client_factory=client_factory)
+
+
+def _publish_verified(dataset, report, profile, *, client_factory=None):
+    """Share only the export projection; each protocol validates before calling here."""
     dataset_name = f"{profile['dataset_prefix']}{dataset.dataset_version}-{report['dataset_hash'][:12]}"
     run_name = f"{profile['run_prefix']}-{digest(report['source_hashes'])[:12]}-{report['evidence_hash'][:12]}"
     grouped: dict[str, list[float]] = defaultdict(list)
@@ -191,6 +206,10 @@ def publish_dataset(
         metric_names=METRIC_NAMES,
         presentation_version="core-metrics.zh.v1",
     )
+    if "index_binding" in report:
+        metadata["index_binding"] = report["index_binding"]
+        metadata["capture_budget"] = report["capture_budget"]
+        metadata["channel_breakdown"] = report["channel_breakdown"]
     if client_factory is None:
         from evals.langfuse_v3 import Langfuse3DatasetClient
 

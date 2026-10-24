@@ -1,0 +1,563 @@
+{
+  "schema_version": "retrieval-label-review.v1",
+  "dataset_version": "real-search-review-2026-10-23.v1",
+  "evidence": "independently_reviewed",
+  "source_catalog": {
+    "repository_path": "app/nutrition/data/fdc-seed-v1-rice-fist-v1.json",
+    "key": "usda-fdc",
+    "version": "foundation-foods-2026-08-rice-fist-v1",
+    "sha256": "10f9dc63004dfb9a87eebf4e99899fef886f4134cf34d97ae2cdd68dc75b2e57",
+    "food_count": 24,
+    "scope": "24-item repository reference catalog only; active production/vector snapshot binding still requires confirmation"
+  },
+  "label_policy": "Proposed relevance is nutritional food identity within this catalog; same-ingredient substitutes are not automatically correct dishes. Candidate labels are independent of tested model outputs but have not been reviewed by a human. Recall@3/MRR@3 require reviewed positive sets; Precision@3 additionally requires exhaustive relevance annotation. Proposed PASS/ASK follows exact controlled-alias policy and must also be reviewed.",
+  "cases": [
+    {
+      "id": "real-search-draft-001",
+      "query": "米饭",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:169756"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名，熟米饭",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-002",
+      "query": "白米饭",
+      "proposed_action": "ASK",
+      "proposed_relevant_food_ids": [
+        "fdc:169756"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "同义表达但不是当前受控别名，非精确候选需确认",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-003",
+      "query": "cooked rice",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:169756"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控英文别名",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-004",
+      "query": "白饭",
+      "proposed_action": "ASK",
+      "proposed_relevant_food_ids": [
+        "fdc:169756"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "口语别称，需独立确认相关性",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-005",
+      "query": "水煮蛋",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:171413"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-006",
+      "query": "水煮鸡蛋",
+      "proposed_action": "ASK",
+      "proposed_relevant_food_ids": [
+        "fdc:171413"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "同义表达，非精确候选需确认",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-007",
+      "query": "鸡胸肉",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:172231"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名，目录项为熟制",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-008",
+      "query": "鸡胸脯肉",
+      "proposed_action": "ASK",
+      "proposed_relevant_food_ids": [
+        "fdc:172231"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "部位近义表达，需确认同一食物",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-009",
+      "query": "西兰花",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:170457"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-010",
+      "query": "西蓝花",
+      "proposed_action": "ASK",
+      "proposed_relevant_food_ids": [
+        "fdc:170457"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "常见异体写法，需审核是否指向同一目录项",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-011",
+      "query": "土豆",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:169761"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名，做法以目录属性为准",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-012",
+      "query": "三文鱼",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:171705"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名，生熟边界需核对",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-013",
+      "query": "牛肉末",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:171688"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名，脂肪比例需核对",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-014",
+      "query": "豆腐",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:168482"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控别名，目录对应硬豆腐，需审核泛称是否过宽",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-015",
+      "query": "嫩豆腐",
+      "proposed_action": "ASK",
+      "proposed_relevant_food_ids": [],
+      "proposed_irrelevant_food_ids": [
+        "fdc:168482"
+      ],
+      "rationale": "当前仅有硬豆腐，不能当作同一种营养食物",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-016",
+      "query": "黑豆",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:169910"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-017",
+      "query": "低脂牛奶",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:173944"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名，脂肪比例需核对",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-018",
+      "query": "原味酸奶",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:171265"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名，含糖及脂肪边界需核对",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-019",
+      "query": "燕麦",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:168833"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-020",
+      "query": "全麦面包",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:168917"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-021",
+      "query": "意面",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:169988"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名，目录为熟制",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-022",
+      "query": "藜麦",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:170000"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名，目录为熟制",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-023",
+      "query": "香蕉",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:169292"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-024",
+      "query": "苹果",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:1699101"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "按仓库原 stable ID 抄录，来源编号与链接需独立核验",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-025",
+      "query": "橙子",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:169911"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-026",
+      "query": "牛油果",
+      "proposed_action": "PASS",
+      "proposed_relevant_food_ids": [
+        "fdc:169963"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "受控中文别名",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-027",
+      "query": "鸡肉",
+      "proposed_action": "ASK",
+      "proposed_relevant_food_ids": [
+        "fdc:172231"
+      ],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "泛称可有相关部位候选，但不能自动当作鸡胸肉；相关性口径需审核",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-028",
+      "query": "蛋炒饭",
+      "proposed_action": "ASK",
+      "proposed_relevant_food_ids": [],
+      "proposed_irrelevant_food_ids": [
+        "fdc:169756"
+      ],
+      "rationale": "组合菜目录缺失，不得把米饭原料当作完整菜品",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-029",
+      "query": "炸鸡翅",
+      "proposed_action": "ASK",
+      "proposed_relevant_food_ids": [],
+      "proposed_irrelevant_food_ids": [
+        "fdc:172231"
+      ],
+      "rationale": "部位和做法均不同，鸡胸肉不计为正确目标",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    },
+    {
+      "id": "real-search-draft-030",
+      "query": "火星菜",
+      "proposed_action": "ASK",
+      "proposed_relevant_food_ids": [],
+      "proposed_irrelevant_food_ids": [],
+      "rationale": "目录外未知食物，不应编造匹配",
+      "review": {
+        "verdict": null,
+        "reviewer": null,
+        "label_source": null,
+        "corrected_relevant_food_ids": null,
+        "relevance_set_exhaustive": null,
+        "comment": null
+      }
+    }
+  ],
+  "human_approval": {
+    "reviewer": "项目用户（2026-10-23 当前对话显式审核通过）",
+    "label_source": "用户确认审核工作簿及对应原始草案；工作簿 SHA256 456727614ef1e865626e905ab699ef3c2d45bd37a653818eb78e37fd7a651b0e",
+    "approved_on": "2026-10-23",
+    "authorization": "审核通过，按这版继续。先补齐真实检索运行器和目录、索引绑定，再按已定预算跑真实评测，单独上传到 Langfuse，给我看召回率、准确率和失败原因，别改预期和判定标准。",
+    "review_scope": "用户审核通过；标签独立于待测模型输出，不宣称专家认证或完整生产目录穷尽标注",
+    "reviewed_cases_sha256": "bf4cc5eedddad581c0689595971dcbba1b94b08e772d447cf585ec8f58a0efdc",
+    "approved_draft_sha256": "3f1dfd23c1ccc47814520a9bbe72a5a1098035255065cf4f058068d968f0e886"
+  }
+}

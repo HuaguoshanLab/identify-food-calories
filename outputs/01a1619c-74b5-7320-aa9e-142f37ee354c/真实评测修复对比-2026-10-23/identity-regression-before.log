@@ -1,0 +1,157 @@
+FFFFFFFFFFFFFFFFFF.........F                                             [100%]
+=================================== FAILURES ===================================
+_ test_incompatible_high_scoring_candidates_are_not_offered[text-\u5ae9\u8c46\u8150-Firm tofu] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('8c22e4ae-cdb7-4e85-936b-372aa131d991'), catalog_version='catalog-2026-09', canonical...ofu', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[text-\u86cb\u7092\u996d-\u7c73\u996d] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('bfbce750-4a19-4021-b343-e44029c65ba7'), catalog_version='catalog-2026-09', canonical...'米饭', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[text-\u70b8\u9e21\u7fc5-Chicken breast, cooked, skinless] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('fe9e831f-738f-486c-8aa9-d3e6b1a749f3'), catalog_version='catalog-2026-09', canonical...ess', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[text-silken tofu-Extra firm tofu] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('13ed419c-7f3f-4ebe-b61a-7f5afa6aab92'), catalog_version='catalog-2026-09', canonical...ofu', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[text-\u9e21\u8089\u62cc\u996d-\u9e21\u8089] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('9c76e1fd-6a0e-4cde-9128-648d06db8524'), catalog_version='catalog-2026-09', canonical...'鸡肉', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[text-beef fried rice-Beef, ground, lean, cooked] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('812c75be-bb88-45c4-827c-5ee1401ac29d'), catalog_version='catalog-2026-09', canonical...ked', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[text-\u70e4\u9e21\u817f-\u9e21\u80f8\u8089] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('327e8909-3167-42ae-b101-b0250208c302'), catalog_version='catalog-2026-09', canonical...鸡胸肉', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[text-deep-fried chicken wings-Chicken breast, cooked] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('c5fe5fef-cb55-45ab-b9eb-d5e6fa47dea6'), catalog_version='catalog-2026-09', canonical...ked', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[text-\u84b8\u9e21\u7fc5-\u6cb9\u70b8\u9e21\u7fc5] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('59bd7e87-03fc-4c10-8ce4-31adc9c1b6c7'), catalog_version='catalog-2026-09', canonical...炸鸡翅', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[vector-\u5ae9\u8c46\u8150-Firm tofu] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('4b627720-fd31-4db0-9ede-87940ea733d0'), catalog_version='catalog-2026-09', canonical...ofu', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[vector-\u86cb\u7092\u996d-\u7c73\u996d] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('8702b535-e3c5-4b52-be9f-9a05c72aabba'), catalog_version='catalog-2026-09', canonical...'米饭', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[vector-\u70b8\u9e21\u7fc5-Chicken breast, cooked, skinless] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('90e69994-5608-4d2d-bb06-043041158d69'), catalog_version='catalog-2026-09', canonical...ess', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[vector-silken tofu-Extra firm tofu] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('7ceda731-ef36-4c3e-b299-2adf5e47c6a4'), catalog_version='catalog-2026-09', canonical...ofu', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[vector-\u9e21\u8089\u62cc\u996d-\u9e21\u8089] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('f6398b35-76f4-4d66-956e-db6681f0ae8f'), catalog_version='catalog-2026-09', canonical...'鸡肉', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[vector-beef fried rice-Beef, ground, lean, cooked] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('c3f6722b-bf56-43eb-b377-1d9c2c5dc106'), catalog_version='catalog-2026-09', canonical...ked', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[vector-\u70e4\u9e21\u817f-\u9e21\u80f8\u8089] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('b3be847f-6fe0-411c-9f6d-3e0da168c23f'), catalog_version='catalog-2026-09', canonical...鸡胸肉', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[vector-deep-fried chicken wings-Chicken breast, cooked] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('c2bf3169-ef17-45b7-9ae0-8a890dc3dc57'), catalog_version='catalog-2026-09', canonical...ked', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+_ test_incompatible_high_scoring_candidates_are_not_offered[vector-\u84b8\u9e21\u7fc5-\u6cb9\u70b8\u9e21\u7fc5] _
+tests/unit/test_food_search_identity.py:47: in test_incompatible_high_scoring_candidates_are_not_offered
+    assert result.candidates == ()
+E   AssertionError: assert (FoodSearchCa...name='受控目录'),) == ()
+E
+E     Left contains one more item: FoodSearchCandidate(food_id=UUID('5352ac10-944f-4387-88c0-c714e86fd535'), catalog_version='catalog-2026-09', canonical...炸鸡翅', relation=<FoodRelation.SAME_CLASS: '同类食物'>, prepared_state='not_specified', portion_hints=(), source_name='受控目录')
+E     Use -v to get more diff
+____________ test_identity_filter_runs_before_top_three_truncation _____________
+tests/unit/test_food_search_identity.py:78: in test_identity_filter_runs_before_top_three_truncation
+    assert [candidate.food_id for candidate in result.candidates] == [foods[3].id]
+E   AssertionError: assert [UUID('1e1b74...7a2c38b22e5')] == [UUID('9f4619...71512ebe9ba')]
+E
+E     At index 0 diff: UUID('1e1b74d7-49c7-4497-8f7a-4afe14f267b9') != UUID('9f4619e3-3493-470e-a4d6-b71512ebe9ba')
+E     Left contains 2 more items, first extra item: UUID('cd2dd9c4-abb3-44f7-b5ea-e110a72c1201')
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[text-\u5ae9\u8c46\u8150-Firm tofu]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[text-\u86cb\u7092\u996d-\u7c73\u996d]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[text-\u70b8\u9e21\u7fc5-Chicken breast, cooked, skinless]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[text-silken tofu-Extra firm tofu]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[text-\u9e21\u8089\u62cc\u996d-\u9e21\u8089]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[text-beef fried rice-Beef, ground, lean, cooked]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[text-\u70e4\u9e21\u817f-\u9e21\u80f8\u8089]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[text-deep-fried chicken wings-Chicken breast, cooked]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[text-\u84b8\u9e21\u7fc5-\u6cb9\u70b8\u9e21\u7fc5]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[vector-\u5ae9\u8c46\u8150-Firm tofu]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[vector-\u86cb\u7092\u996d-\u7c73\u996d]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[vector-\u70b8\u9e21\u7fc5-Chicken breast, cooked, skinless]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[vector-silken tofu-Extra firm tofu]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[vector-\u9e21\u8089\u62cc\u996d-\u9e21\u8089]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[vector-beef fried rice-Beef, ground, lean, cooked]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[vector-\u70e4\u9e21\u817f-\u9e21\u80f8\u8089]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[vector-deep-fried chicken wings-Chicken breast, cooked]
+FAILED tests/unit/test_food_search_identity.py::test_incompatible_high_scoring_candidates_are_not_offered[vector-\u84b8\u9e21\u7fc5-\u6cb9\u70b8\u9e21\u7fc5]
+FAILED tests/unit/test_food_search_identity.py::test_identity_filter_runs_before_top_three_truncation
+19 failed, 9 passed in 0.31s

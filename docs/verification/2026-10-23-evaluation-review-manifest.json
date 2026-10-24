@@ -1,0 +1,78 @@
+{
+  "status": "APPROVED_AND_EXECUTED_WITH_BUSINESS_FAILURES",
+  "approved_budget": {
+    "text_max_usd": "0.10",
+    "text_max_http_requests": 16,
+    "embedding_max_cny": "1.00",
+    "authorized_by": "user instruction 2026-10-23"
+  },
+  "price_snapshot": "2026-10-23-deepseek-v4.1-flash-1017-peak-upper-bound",
+  "text_case_count": 8,
+  "text_dataset_sha256": "c4e97725da783ffe9c18c336766660d55934e032399de65d84d3bced506cb6f7",
+  "text_cases_sha256": "800efac29a636a308735fd7b596203b46eddff9cb1c58bb8d487c88e8133a30d",
+  "retrieval_draft_sha256": "3f1dfd23c1ccc47814520a9bbe72a5a1098035255065cf4f058068d968f0e886",
+  "retrieval_case_count": 30,
+  "reviewer": "项目用户（2026-10-23 当前对话显式确认）",
+  "paid_inference_requests": 8,
+  "real_embedding_calls": 40,
+  "human_review_complete": true,
+  "workbook": {
+    "path": "outputs/01a1619c-74b5-7320-aa9e-142f37ee354c/真实评测待审核-2026-10-23.xlsx",
+    "sha256": "456727614ef1e865626e905ab699ef3c2d45bd37a653818eb78e37fd7a651b0e",
+    "sheet_counts": {
+      "文字样本审核": 8,
+      "检索标注审核": 30,
+      "目录参考": 24
+    },
+    "blank_human_review_fields": true
+  },
+  "verification": {
+    "backend_pytest": {
+      "passed": 1128,
+      "warnings": 14,
+      "real_postgresql": true
+    },
+    "backend_ruff": "passed",
+    "backend_mypy": {
+      "result": "passed",
+      "source_files": 145
+    },
+    "admin_component_tests": {
+      "passed": 6
+    },
+    "admin_typecheck": "passed",
+    "admin_build": "passed",
+    "admin_runtime_policy_e2e": {
+      "passed": 1
+    },
+    "freeze_cases_unchanged": true,
+    "text_cases_unchanged": true,
+    "paid_execution": "completed",
+    "langfuse_real_upload": "completed_and_readback_verified",
+    "built_in_browser": {
+      "environment": "isolated E2E database with Fake providers",
+      "path": "login -> model-configs -> update prices -> re-login -> persisted version 2",
+      "model": "deepseek-flash",
+      "input_usd_per_m": "0.30",
+      "output_usd_per_m": "1.20",
+      "screenshot": "outputs/01a1619c-74b5-7320-aa9e-142f37ee354c/隔离环境型号价格验收.png",
+      "note": "IAB reload required re-login; persisted settings were then verified. Playwright runtime-policy E2E independently passed its reload check."
+    },
+    "display_adapter_unit_tests": {
+      "passed": 1
+    }
+  },
+  "remaining_before_real_retrieval": [
+    "Independent human label review with provenance and complete relevance sets",
+    "Bind evaluated catalog and active vector index snapshot",
+    "Implement real embedding/retrieval quality runner under approved CNY budget"
+  ],
+  "deployment_note": "Migration 0034 and runtime policy change verified only in isolated test databases. Existing application databases need migration and an administrator-approved canonical model policy; environment updates do not overwrite immutable policies.",
+  "initial_status": "AWAITING_HUMAN_REVIEW",
+  "approval_record": "backend/evals/review-approval-2026-10-23.json",
+  "execution_result": "docs/verification/2026-10-23-real-evaluation.json",
+  "reviewed_copies": [
+    "backend/evals/model-cases-reviewed.json",
+    "backend/evals/retrieval-cases.json"
+  ]
+}

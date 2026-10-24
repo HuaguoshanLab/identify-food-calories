@@ -1,0 +1,495 @@
+{
+  "status": "FROZEN_FAILURES_FIXED_WITH_UNCOVERED_SEMANTIC_ERRORS",
+  "baseline_audit": "docs/verification/2026-10-23-real-evaluation.json",
+  "source_manifest_sha256": "741e1d824de867903ee79a1aed4d4930435697e010d36e2c4c9cf4013981738d",
+  "changed_bound_sources": [
+    "app/nutrition/food_identity.py",
+    "app/nutrition/service.py"
+  ],
+  "policy_version": "food-identity-qualifiers.v1",
+  "frozen_dataset_hashes": {
+    "cases.json": "e135fce0270e5322a5338b974b3522b1881d2eafced6ce0822b340459dd5d084",
+    "model-cases.json": "c4e97725da783ffe9c18c336766660d55934e032399de65d84d3bced506cb6f7",
+    "model-cases-reviewed.json": "7fdb4a525c7dd807b56ee7e9b6beed04841a25f760b932cda0b446c987d0488d",
+    "retrieval-cases.json": "80f723a33d4ce599ee5783a603b7a98ac81a9af8b418856d4634b3efa8c9ed6d",
+    "retrieval-review-draft.json": "3f1dfd23c1ccc47814520a9bbe72a5a1098035255065cf4f058068d968f0e886",
+    "food_search/cases.jsonl": "4ee2f159749b8c94d49a39e4dcabb0593a574437aa80705e8339a44d09588caa"
+  },
+  "scoring_and_expected_labels_unchanged": true,
+  "comparison": {
+    "retrieval": {
+      "before_evidence_hash": "5e41a2354673e3b2dc5862a8a760cbe2b2f4197e12074dbb70266b4742cc012a",
+      "after_evidence_hash": "cf9ae1acbf71ed970341566f07c4b3114c5a144903140b616d0958dd9274e784",
+      "before_summary": {
+        "total": 30,
+        "passed": 27,
+        "failed_ids": [
+          "real-search-draft-015",
+          "real-search-draft-028",
+          "real-search-draft-029"
+        ],
+        "by_suite": {
+          "search": {
+            "total": 30,
+            "passed": 27
+          }
+        },
+        "ranking_positive_cases": 26,
+        "recall_at_3": 1.0,
+        "mrr_at_3": 1.0
+      },
+      "after_summary": {
+        "total": 30,
+        "passed": 30,
+        "failed_ids": [],
+        "by_suite": {
+          "search": {
+            "total": 30,
+            "passed": 30
+          }
+        },
+        "ranking_positive_cases": 26,
+        "recall_at_3": 1.0,
+        "mrr_at_3": 1.0
+      },
+      "resolved_ids": [
+        "real-search-draft-015",
+        "real-search-draft-028",
+        "real-search-draft-029"
+      ],
+      "regressions": [],
+      "changes": [
+        {
+          "case_id": "real-search-draft-015",
+          "query": "嫩豆腐",
+          "before_passed": false,
+          "after_passed": true,
+          "before_ranking": [
+            "fdc:168482",
+            "fdc:169761",
+            "fdc:169910"
+          ],
+          "after_ranking": [
+            "fdc:169761",
+            "fdc:169910"
+          ],
+          "changed_checks": {
+            "excluded": {
+              "before": false,
+              "after": true
+            }
+          }
+        },
+        {
+          "case_id": "real-search-draft-028",
+          "query": "蛋炒饭",
+          "before_passed": false,
+          "after_passed": true,
+          "before_ranking": [
+            "fdc:169756",
+            "fdc:171413",
+            "fdc:169761"
+          ],
+          "after_ranking": [],
+          "changed_checks": {
+            "excluded": {
+              "before": false,
+              "after": true
+            }
+          }
+        },
+        {
+          "case_id": "real-search-draft-029",
+          "query": "炸鸡翅",
+          "before_passed": false,
+          "after_passed": true,
+          "before_ranking": [
+            "fdc:172231"
+          ],
+          "after_ranking": [],
+          "changed_checks": {
+            "excluded": {
+              "before": false,
+              "after": true
+            }
+          }
+        }
+      ],
+      "frozen_labels_and_criteria_unchanged": true,
+      "historical_baseline_rescored_without_source_rebinding": true,
+      "before_channels": {
+        "exact": {
+          "total": 20,
+          "passed": 20,
+          "failed_ids": [],
+          "by_suite": {
+            "search": {
+              "total": 20,
+              "passed": 20
+            }
+          },
+          "ranking_positive_cases": 20,
+          "recall_at_3": 1.0,
+          "mrr_at_3": 1.0
+        },
+        "text+vector": {
+          "total": 10,
+          "passed": 7,
+          "failed_ids": [
+            "real-search-draft-015",
+            "real-search-draft-028",
+            "real-search-draft-029"
+          ],
+          "by_suite": {
+            "search": {
+              "total": 10,
+              "passed": 7
+            }
+          },
+          "ranking_positive_cases": 6,
+          "recall_at_3": 1.0,
+          "mrr_at_3": 1.0
+        }
+      },
+      "after_channels": {
+        "exact": {
+          "total": 20,
+          "passed": 20,
+          "failed_ids": [],
+          "by_suite": {
+            "search": {
+              "total": 20,
+              "passed": 20
+            }
+          },
+          "ranking_positive_cases": 20,
+          "recall_at_3": 1.0,
+          "mrr_at_3": 1.0
+        },
+        "text+vector": {
+          "total": 10,
+          "passed": 10,
+          "failed_ids": [],
+          "by_suite": {
+            "search": {
+              "total": 10,
+              "passed": 10
+            }
+          },
+          "ranking_positive_cases": 6,
+          "recall_at_3": 1.0,
+          "mrr_at_3": 1.0
+        }
+      },
+      "same_catalog_names_and_document_vectors": true,
+      "same_used_query_vectors_float32": true
+    },
+    "text": {
+      "before_evidence_hash": "a79b1b36a20cf91cbdae396ea053654836a1f3a276e059fab264252a4b3c3114",
+      "after_evidence_hash": "65bffc9b591c0c953aefa0d3630353336d29faa03e54dc83063b0658a4ec956f",
+      "before_summary": {
+        "total": 8,
+        "passed": 8,
+        "failed_ids": [],
+        "by_suite": {
+          "meal": {
+            "total": 8,
+            "passed": 8
+          }
+        },
+        "ranking_positive_cases": 0,
+        "recall_at_3": null,
+        "mrr_at_3": null
+      },
+      "after_summary": {
+        "total": 8,
+        "passed": 8,
+        "failed_ids": [],
+        "by_suite": {
+          "meal": {
+            "total": 8,
+            "passed": 8
+          }
+        },
+        "ranking_positive_cases": 0,
+        "recall_at_3": null,
+        "mrr_at_3": null
+      },
+      "resolved_ids": [],
+      "regressions": [],
+      "changes": [],
+      "frozen_labels_and_criteria_unchanged": true,
+      "historical_baseline_rescored_without_source_rebinding": true
+    }
+  },
+  "resolved_failures": [
+    {
+      "case_id": "real-search-draft-015",
+      "query": "嫩豆腐",
+      "before_passed": false,
+      "after_passed": true,
+      "before_ranking": [
+        "fdc:168482",
+        "fdc:169761",
+        "fdc:169910"
+      ],
+      "after_ranking": [
+        "fdc:169761",
+        "fdc:169910"
+      ],
+      "changed_checks": {
+        "excluded": {
+          "before": false,
+          "after": true
+        }
+      },
+      "original_failure_reason": "缺少软硬豆腐约束，高相似度使明确的硬豆腐进入嫩豆腐候选。"
+    },
+    {
+      "case_id": "real-search-draft-028",
+      "query": "蛋炒饭",
+      "before_passed": false,
+      "after_passed": true,
+      "before_ranking": [
+        "fdc:169756",
+        "fdc:171413",
+        "fdc:169761"
+      ],
+      "after_ranking": [],
+      "changed_checks": {
+        "excluded": {
+          "before": false,
+          "after": true
+        }
+      },
+      "original_failure_reason": "未区分完整菜品与单项原料，蛋炒饭错误召回米饭。"
+    },
+    {
+      "case_id": "real-search-draft-029",
+      "query": "炸鸡翅",
+      "before_passed": false,
+      "after_passed": true,
+      "before_ranking": [
+        "fdc:172231"
+      ],
+      "after_ranking": [],
+      "changed_checks": {
+        "excluded": {
+          "before": false,
+          "after": true
+        }
+      },
+      "original_failure_reason": "未校验肉类部位及做法，炸鸡翅错误召回鸡胸肉。"
+    }
+  ],
+  "current_graded_failures": [],
+  "unscored_business_problems": [
+    {
+      "query": "嫩豆腐",
+      "case_id": "real-search-draft-015",
+      "actual_remaining_candidates": [
+        {
+          "stable_id": "fdc:169761",
+          "name": "土豆"
+        },
+        {
+          "stable_id": "fdc:169910",
+          "name": "黑豆"
+        }
+      ],
+      "business_problem": "仍返回跨类别候选；已排除硬豆腐，不等于所有候选相关。",
+      "evaluation_gap": "冻结标签只明确排除硬豆腐，没有穷尽其他无关食物；现有断言通过不能证明 Precision。",
+      "status": "OPEN; not counted as a graded failure and not presented as fixed",
+      "follow_up": "补齐候选基础食物类别约束；新增独立审核的负向覆盖，原冻结标签保持不变。"
+    }
+  ],
+  "budget": {
+    "text": {
+      "currency": "USD",
+      "approved_total": "0.10",
+      "new_http_requests": 8,
+      "cumulative_http_requests": 16,
+      "new_known_estimated_cost": "0.0023898",
+      "cumulative_known_estimated_cost": "0.0047016",
+      "new_reserved_upper_bound": "0.0232422",
+      "cumulative_reserved_upper_bound": "0.0464844",
+      "new_errors": [],
+      "approved_total_http_requests": 16
+    },
+    "retrieval": {
+      "currency": "CNY",
+      "approved_total": "1.00",
+      "new_http_requests": 40,
+      "cumulative_http_requests": 80,
+      "new_known_estimated_cost": "0.00023650",
+      "cumulative_known_estimated_cost": "0.00047100",
+      "new_reserved_upper_bound": "0.40",
+      "cumulative_reserved_upper_bound": "0.80",
+      "new_errors": []
+    },
+    "supplier_invoice_not_verified": true,
+    "baseline_timeout_retained_in_original_capture": "real-search-draft-017; unused query embedding; uncertain charge excluded from known estimate, covered by original reserve"
+  },
+  "retrieval": {
+    "dataset_name": "food-agent/real-retrieval/real-search-review-2026-10-23.v1-80f723a33d4c",
+    "run_name": "real-retrieval-replay-741e1d824de8-cf9ae1acbf71",
+    "dataset_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc",
+    "run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc/runs/cmvkke3200195o206k7vreis9",
+    "case_count": 30,
+    "metrics": {
+      "case_pass_rate": {
+        "value": 1.0,
+        "sample_count": 30,
+        "description": "全部业务断言通过的用例比例；分母为全部用例。"
+      },
+      "retrieval_action_accuracy": {
+        "value": 1.0,
+        "sample_count": 30,
+        "description": "检索PASS/ASK动作符合预期的比例；分母为全部检索用例。"
+      },
+      "recall_at_3": {
+        "value": 1.0,
+        "sample_count": 26,
+        "description": "正向相关目标在前3个结果中的召回比例；没有正向标签的用例不参与平均。"
+      },
+      "mrr_at_3": {
+        "value": 1.0,
+        "sample_count": 26,
+        "description": "首个相关结果排名的倒数；只统计有正向标签的检索用例，未命中为0。"
+      }
+    }
+  },
+  "text": {
+    "dataset_name": "food-agent/real-text/agent-model-text-2026-10-22.v1-7fdb4a525c7d",
+    "run_name": "real-text-replay-741e1d824de8-65bffc9b591c",
+    "dataset_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s",
+    "run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s/runs/cmvkkeqzx01ddo2066a09k2m3",
+    "case_count": 8,
+    "metrics": {
+      "case_pass_rate": {
+        "value": 1.0,
+        "sample_count": 8,
+        "description": "全部业务断言通过的用例比例；分母为全部用例。"
+      },
+      "food_and_grams_accuracy": {
+        "value": 1.0,
+        "sample_count": 6,
+        "description": "食物身份和克数全部匹配的比例；只统计有应计入食物的用例。"
+      },
+      "nutrition_totals_accuracy": {
+        "value": 1.0,
+        "sample_count": 6,
+        "description": "四项营养总量全部匹配的比例；只统计有应计入食物和预期总量的用例。"
+      }
+    }
+  },
+  "compare_urls": {
+    "retrieval": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc/compare?runs=cmvkke3200195o206k7vreis9&runs=cmvkgr854014xo206vox83p8f",
+    "text": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s/compare?runs=cmvkkeqzx01ddo2066a09k2m3&runs=cmvkgq4ik013ro206xea71ky1"
+  },
+  "verification": {
+    "new_identity_unit_tests": 34,
+    "targeted_unit_tests_passed": 55,
+    "full_backend_tests_passed": 1163,
+    "warnings": 14,
+    "frozen_regression": {
+      "passed": 63,
+      "total": 63
+    },
+    "ruff": "PASS",
+    "mypy": {
+      "status": "PASS",
+      "source_files": 146
+    },
+    "real_retrieval": {
+      "passed": 30,
+      "total": 30
+    },
+    "real_text": {
+      "passed": 8,
+      "total": 8
+    },
+    "assertion_regressions": [],
+    "langfuse_readback": {
+      "status": "PASS",
+      "checks": [
+        {
+          "kind": "retrieval",
+          "new_run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc/runs/cmvkke3200195o206k7vreis9",
+          "old_run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc/runs/cmvkgr854014xo206vox83p8f",
+          "runs_retained": 2,
+          "unique_run_items": 30,
+          "unique_traces": 30,
+          "numeric_scores": 112,
+          "input_output_names_and_assertions_verified": true,
+          "trace_and_root_match": true,
+          "frozen_expected_outputs_unchanged": true,
+          "original_run_retained": true
+        },
+        {
+          "kind": "text",
+          "new_run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s/runs/cmvkkeqzx01ddo2066a09k2m3",
+          "old_run_url": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s/runs/cmvkgq4ik013ro206xea71ky1",
+          "runs_retained": 2,
+          "unique_run_items": 8,
+          "unique_traces": 8,
+          "numeric_scores": 20,
+          "input_output_names_and_assertions_verified": true,
+          "trace_and_root_match": true,
+          "frozen_expected_outputs_unchanged": true,
+          "original_run_retained": true
+        }
+      ],
+      "original_fake_run_retained": true
+    },
+    "display_adapter": {
+      "status": "PASS",
+      "display_version": "direct-retrieval-coverage.zh.v1",
+      "evaluation.display_version": "direct-retrieval-coverage.zh.v1",
+      "evaluation.display_source_sha256": "5b75c8ef575184dfda9907e3fd98eeb4f534f80340003ad37686e013557b30bf",
+      "evaluation_evidence_hash": "cf9ae1acbf71ed970341566f07c4b3114c5a144903140b616d0958dd9274e784",
+      "updated_traces": 30,
+      "assertion_ids_and_verdicts_unchanged": true,
+      "scores_unchanged": true,
+      "expected_labels_unchanged": true,
+      "trace_and_root_outputs_match": true
+    },
+    "browser": {
+      "path": "Langfuse retrieval Dataset Runs -> select both runs -> Compare -> inspect cases 028/029",
+      "status": "PASS",
+      "screenshot": "outputs/01a1619c-74b5-7320-aa9e-142f37ee354c/真实评测修复对比-2026-10-23/Langfuse检索前后对比.png"
+    },
+    "text_extra_browser_check": {
+      "status": "NOT_VERIFIED",
+      "reason": "Browser origin approval check timed out; this was not an unsafe-action rejection. Text run metadata and all 8 traces were verified independently via authorized public API."
+    }
+  },
+  "evidence_scope": {
+    "catalog_foods": 24,
+    "index_names": 94,
+    "positive_retrieval_cases": 26,
+    "non_exact_positive_cases": 6,
+    "production_index": false,
+    "real_retrieval_agent_graphs": false,
+    "real_images": false,
+    "precision_at_3": null,
+    "reason": "Relevant/irrelevant labels are not exhaustive."
+  },
+  "production_release": "BLOCKED; reference-catalog evidence only, uncovered semantic candidate errors and existing full-agent release gaps remain",
+  "private_captures": {
+    "directory": "backend/.eval-private/real-2026-10-23-identity-fix",
+    "gitignored": true,
+    "file_mode": "0600",
+    "directory_mode": "0700",
+    "raw_vectors_uploaded": false
+  },
+  "reports_directory": "outputs/01a1619c-74b5-7320-aa9e-142f37ee354c/真实评测修复对比-2026-10-23",
+  "artifact_sha256": {
+    "regression-report.json": "6cb9600767691128f9b78aa1fa091c37185378b09b3aca3a0f80c5dae9d3466d",
+    "retrieval-report.json": "405f73b80bbb4201e88589a2a240b22b972a6d7fd23efbbe47b604ed19315092",
+    "text-report.json": "c5b442c0fed34b8a7af5345dc19b885af65e0950ff9acbe3645e3c99b6194b6f",
+    "comparison.json": "d7de47f80df715c5d0737b0cfb7e6704f44125ce9d94268a0feb371ebd1c2fe7",
+    "langfuse-readback.json": "2b8dae2d6cf8f61f7aa97f948afd9f2bdafd580eea9234cb60032dc143921c5d",
+    "display-audit.json": "afefe0c87b7eb59ae9163c7de550a09c6764e39be822bedc32c2718f369ca486"
+  }
+}

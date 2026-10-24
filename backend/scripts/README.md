@@ -19,5 +19,6 @@
 | 可选本地管理 | `bootstrap_local_admin.py` | 需要管理后台账号时运行；密码只来自未提交 `.env`。 |
 | 自动化测试 | `run_initialized_app.py` | 隔离 E2E/集成环境的 reset、迁移、Checkpointer、seed 和 Uvicorn 统一入口；不得对开发库运行。 |
 | 自动化测试 | `setup_checkpointer.py` | 只对 guard 验证后的 `TEST_DATABASE_URL` 创建 Checkpointer schema。 |
+| 评测展示校正 | `langfuse_eval_display.py` | 只对已复核真实检索报告对应的 Trace/根 Observation 澄清直接入口覆盖范围；独立记录展示层 hash，不改预期、断言 ID、状态或分数。 |
 
 日常启动：完成必要初始化后，运行 `uv run alembic upgrade head` 和 `uv run python -m app.core.run`。后者关闭 Uvicorn 原始访问日志，并使用应用的安全日志配置；不自动初始化或修改数据库。本目录当前没有废弃脚本。

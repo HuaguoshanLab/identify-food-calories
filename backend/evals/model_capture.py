@@ -91,8 +91,8 @@ async def capture(
         )
     dataset_hash = file_hash(dataset_path)
     dataset = load_dataset(dataset_path)
-    if dataset.evidence == "synthetic":
-        raise ContractError("capture requires the independent model dataset")
+    if dataset.evidence != "independently_reviewed":
+        raise ContractError("capture requires independently reviewed model labels before any paid request")
     settings = Settings(_env_file=None)
     if settings.app_env != "local" or settings.reasoning_provider_mode != "deepseek":
         raise ContractError(

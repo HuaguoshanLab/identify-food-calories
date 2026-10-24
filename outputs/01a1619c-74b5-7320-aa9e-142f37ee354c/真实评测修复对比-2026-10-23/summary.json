@@ -1,0 +1,116 @@
+{
+  "status": "FROZEN_FAILURES_FIXED_WITH_UNCOVERED_SEMANTIC_ERRORS",
+  "budget": {
+    "text": {
+      "currency": "USD",
+      "approved_total": "0.10",
+      "new_http_requests": 8,
+      "cumulative_http_requests": 16,
+      "new_known_estimated_cost": "0.0023898",
+      "cumulative_known_estimated_cost": "0.0047016",
+      "new_reserved_upper_bound": "0.0232422",
+      "cumulative_reserved_upper_bound": "0.0464844",
+      "new_errors": [],
+      "approved_total_http_requests": 16
+    },
+    "retrieval": {
+      "currency": "CNY",
+      "approved_total": "1.00",
+      "new_http_requests": 40,
+      "cumulative_http_requests": 80,
+      "new_known_estimated_cost": "0.00023650",
+      "cumulative_known_estimated_cost": "0.00047100",
+      "new_reserved_upper_bound": "0.40",
+      "cumulative_reserved_upper_bound": "0.80",
+      "new_errors": []
+    },
+    "supplier_invoice_not_verified": true,
+    "baseline_timeout_retained_in_original_capture": "real-search-draft-017; unused query embedding; uncertain charge excluded from known estimate, covered by original reserve"
+  },
+  "compare_urls": {
+    "retrieval": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgi53700xoo206m8ocf6sc/compare?runs=cmvkke3200195o206k7vreis9&runs=cmvkgr854014xo206vox83p8f",
+    "text": "http://127.0.0.1:3001/project/cmu0phvxm0006pg06tu4ngmev/datasets/cmvkgq43w013oo206ww8mxa4s/compare?runs=cmvkkeqzx01ddo2066a09k2m3&runs=cmvkgq4ik013ro206xea71ky1"
+  },
+  "resolved_failures": [
+    {
+      "case_id": "real-search-draft-015",
+      "query": "嫩豆腐",
+      "before_passed": false,
+      "after_passed": true,
+      "before_ranking": [
+        "fdc:168482",
+        "fdc:169761",
+        "fdc:169910"
+      ],
+      "after_ranking": [
+        "fdc:169761",
+        "fdc:169910"
+      ],
+      "changed_checks": {
+        "excluded": {
+          "before": false,
+          "after": true
+        }
+      },
+      "original_failure_reason": "缺少软硬豆腐约束，高相似度使明确的硬豆腐进入嫩豆腐候选。"
+    },
+    {
+      "case_id": "real-search-draft-028",
+      "query": "蛋炒饭",
+      "before_passed": false,
+      "after_passed": true,
+      "before_ranking": [
+        "fdc:169756",
+        "fdc:171413",
+        "fdc:169761"
+      ],
+      "after_ranking": [],
+      "changed_checks": {
+        "excluded": {
+          "before": false,
+          "after": true
+        }
+      },
+      "original_failure_reason": "未区分完整菜品与单项原料，蛋炒饭错误召回米饭。"
+    },
+    {
+      "case_id": "real-search-draft-029",
+      "query": "炸鸡翅",
+      "before_passed": false,
+      "after_passed": true,
+      "before_ranking": [
+        "fdc:172231"
+      ],
+      "after_ranking": [],
+      "changed_checks": {
+        "excluded": {
+          "before": false,
+          "after": true
+        }
+      },
+      "original_failure_reason": "未校验肉类部位及做法，炸鸡翅错误召回鸡胸肉。"
+    }
+  ],
+  "current_graded_failures": [],
+  "unscored_business_problems": [
+    {
+      "query": "嫩豆腐",
+      "case_id": "real-search-draft-015",
+      "actual_remaining_candidates": [
+        {
+          "stable_id": "fdc:169761",
+          "name": "土豆"
+        },
+        {
+          "stable_id": "fdc:169910",
+          "name": "黑豆"
+        }
+      ],
+      "business_problem": "仍返回跨类别候选；已排除硬豆腐，不等于所有候选相关。",
+      "evaluation_gap": "冻结标签只明确排除硬豆腐，没有穷尽其他无关食物；现有断言通过不能证明 Precision。",
+      "status": "OPEN; not counted as a graded failure and not presented as fixed",
+      "follow_up": "补齐候选基础食物类别约束；新增独立审核的负向覆盖，原冻结标签保持不变。"
+    }
+  ],
+  "audit": "docs/verification/2026-10-23-retrieval-identity-fix.json"
+}

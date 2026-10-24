@@ -66,7 +66,7 @@ def _create_user(session: Session, *, label: str) -> tuple[User, str]:
         actor = User(id=uuid.uuid4(), email=f"planning-admin-{uuid.uuid4().hex}@example.test", password_hash="digest", role=UserRole.ADMIN.value, is_active=True, email_verified_at=now, created_at=now, updated_at=now)
         session.add(actor)
         session.flush()
-        AdminService(repository=SqlAlchemyAdminRepository(session), now=lambda: now, commit=session.commit, rollback=session.rollback).configure_runtime(actor_user_id=actor.id, command=RuntimeConfigCommand(provider="deepseek", model_alias="deepseek-v4-flash", enabled=True, single_call_cap_usd="0.03", period_cap_usd="3", input_usd_per_m="0.2", output_usd_per_m="0.8", reason="planning integration fake provider", confirm=True), command_key="planning-test-runtime")
+        AdminService(repository=SqlAlchemyAdminRepository(session), now=lambda: now, commit=session.commit, rollback=session.rollback).configure_runtime(actor_user_id=actor.id, command=RuntimeConfigCommand(provider="deepseek", model_alias="deepseek-flash", enabled=True, single_call_cap_usd="0.03", period_cap_usd="3", input_usd_per_m="0.2", output_usd_per_m="0.8", reason="planning integration fake provider", confirm=True), command_key="planning-test-runtime")
     user = User(
         id=uuid.uuid4(),
         email=f"diet-planning-{label}-{uuid.uuid4().hex}@example.test",

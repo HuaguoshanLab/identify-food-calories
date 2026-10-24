@@ -32,7 +32,7 @@ def test_deepseek_provider_uses_schema_and_never_retries_unknown_transport_outco
 
     provider = DeepSeekReasoningModelProvider(
         api_key="test-key",
-        model="deepseek-v4-flash",
+        model="deepseek-flash",
         timeout_seconds=20,
         price_snapshot={"input_usd_per_m": "1", "output_usd_per_m": "2"},
         transport=httpx.MockTransport(network_failure),
@@ -72,7 +72,7 @@ def test_deepseek_provider_retries_only_safe_transient_response_and_validates_js
 
     provider = DeepSeekReasoningModelProvider(
         api_key="test-key",
-        model="deepseek-v4-flash",
+        model="deepseek-flash",
         timeout_seconds=20,
         price_snapshot={"input_usd_per_m": "1", "output_usd_per_m": "2"},
         transport=httpx.MockTransport(transient_then_valid),
@@ -85,7 +85,7 @@ def test_deepseek_provider_retries_only_safe_transient_response_and_validates_js
 
     invalid_schema = DeepSeekReasoningModelProvider(
         api_key="test-key",
-        model="deepseek-v4-flash",
+        model="deepseek-flash",
         timeout_seconds=20,
         price_snapshot={"input_usd_per_m": "1", "output_usd_per_m": "2"},
         transport=httpx.MockTransport(
@@ -144,7 +144,7 @@ def test_deepseek_parse_rejects_internal_item_id_as_food_name_and_sends_contract
 
     provider = DeepSeekReasoningModelProvider(
         api_key="test-key",
-        model="deepseek-v4-flash",
+        model="deepseek-flash",
         timeout_seconds=20,
         price_snapshot={"input_usd_per_m": "1", "output_usd_per_m": "2"},
         transport=httpx.MockTransport(placeholder_response),
@@ -209,7 +209,7 @@ def test_tracing_config_and_allowlist_redact_sensitive_attributes() -> None:
             smtp_password="password",
             reasoning_provider_mode="deepseek",
             deepseek_api_key="test-key",
-            deepseek_model="deepseek-v4-flash",
+            deepseek_model="deepseek-flash",
             deepseek_price_snapshot_version="price-v1",
             deepseek_input_usd_per_m="1",
             deepseek_output_usd_per_m="2",
@@ -391,7 +391,7 @@ def test_real_agent_provider_tool_spans_are_allowlisted_and_parented() -> None:
 
     provider = DeepSeekReasoningModelProvider(
         api_key="test-key",
-        model="deepseek-v4-flash",
+        model="deepseek-flash",
         timeout_seconds=20,
         price_snapshot={"input_usd_per_m": "1", "output_usd_per_m": "2"},
         transport=httpx.MockTransport(completed_response),
@@ -478,7 +478,7 @@ def test_retention_config_fails_closed_in_production_and_bounds_scheduler() -> N
         "smtp_password": "password",
         "reasoning_provider_mode": "deepseek",
         "deepseek_api_key": "test-key",
-        "deepseek_model": "deepseek-v4-flash",
+        "deepseek_model": "deepseek-flash",
         "deepseek_price_snapshot_version": "price-v1",
         "deepseek_input_usd_per_m": "1",
         "deepseek_output_usd_per_m": "2",
@@ -861,7 +861,7 @@ def test_langfuse_tracing_uses_only_safe_metadata_and_closes_client() -> None:
 
     with runtime.span(
         "agent.provider",
-        {"provider.model": "deepseek-v4-flash", "prompt": "must-not-leak"},
+        {"provider.model": "deepseek-flash", "prompt": "must-not-leak"},
     ) as span:
         span.update(
             input={"message": "米饭 test@example.com 13800138000", "api_key": "secret"},
@@ -879,10 +879,10 @@ def test_langfuse_tracing_uses_only_safe_metadata_and_closes_client() -> None:
             "metadata": {
                 "service.name": "food-agent",
                 "service.version": "dev",
-                "provider.model": "deepseek-v4-flash",
+                "provider.model": "deepseek-flash",
                 "span.name": "agent.provider",
             },
-            "model": "deepseek-v4-flash",
+            "model": "deepseek-flash",
         }
     ]
     assert client.observation.updates == [

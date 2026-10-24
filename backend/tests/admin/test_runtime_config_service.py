@@ -93,7 +93,7 @@ class FakeRuntimeConfigAdmitter:
 
 def _command(**overrides: object) -> RuntimeConfigCommand:
     payload: dict[str, object] = {
-        "provider": "deepseek", "model_alias": "deepseek-v4-flash", "enabled": True,
+        "provider": "deepseek", "model_alias": "deepseek-flash", "enabled": True,
         "single_call_cap_usd": Decimal("0.03"), "period_cap_usd": Decimal("3.00"),
         "input_usd_per_m": Decimal("0.20"), "output_usd_per_m": Decimal("0.80"),
         "reason": "price and safety limits reviewed", "confirm": True,
@@ -111,6 +111,18 @@ def test_runtime_config_command_is_strict_allowlisted_and_never_accepts_secrets(
         _command(model_alias="arbitrary-model")
     with pytest.raises(ValidationError):
         _command(reason=" ")
+
+
+def test_legacy_policy_is_readable_but_cannot_start_new_paid_calls() -> None:
+    actor = _admin()
+    repository = FakeRuntimeConfigRepository(actor)
+    service = AdminService(repository=repository, now=lambda: NOW)
+    service.configure_runtime(actor_user_id=actor.id, command=_command(), command_key="legacy-fixture")
+    # Simulate an immutable row written by the previous application revision.
+    repository.versions[0].model_alias = "deepseek-v4-flash"
+    assert service.read_runtime_config(actor_user_id=actor.id).model_alias == "deepseek-v4-flash"
+    with pytest.raises(RuntimeAdmissionDenied, match="retired"):
+        service.admit_runtime_call()
 
 
 def test_admin_versioning_is_immutable_idempotent_and_uses_current_db_role() -> None:
@@ -150,7 +162,7 @@ def test_admission_blocks_disabled_or_over_budget_new_calls_without_replaying_un
     enabled = service.configure_runtime(actor_user_id=actor.id, command=_command(), command_key="runtime-config-0004")
     snapshot = service.admit_runtime_call()
     assert snapshot.version_id == enabled.id
-    assert snapshot.snapshot["model_alias"] == "deepseek-v4-flash"
+    assert snapshot.snapshot["model_alias"] == "deepseek-flash"
     service.configure_runtime(actor_user_id=actor.id, command=_command(enabled=False, reason="incident stop"), command_key="runtime-config-0005")
     with pytest.raises(RuntimeAdmissionDenied):
         service.admit_runtime_call()
@@ -166,7 +178,7 @@ def test_agent_service_injects_admission_before_new_run_and_reuses_existing_snap
     admission = RuntimeConfigAdmission(
         version_id=uuid.uuid4(),
         snapshot={
-            "version": 1, "provider": "deepseek", "model_alias": "deepseek-v4-flash", "enabled": True,
+            "version": 1, "provider": "deepseek", "model_alias": "deepseek-flash", "enabled": True,
             "single_call_cap_usd": "0.03", "period_cap_usd": "3.00",
             "input_usd_per_m": "0.20", "output_usd_per_m": "0.80",
         },
@@ -194,13 +206,13 @@ def test_agent_service_injects_admission_before_new_run_and_reuses_existing_snap
 def test_provider_factory_accepts_only_safe_snapshot_and_resolves_key_from_environment_settings() -> None:
     settings = Settings(
         app_env="local", reasoning_provider_mode="deepseek", deepseek_api_key="environment-only-key",
-        deepseek_model="deepseek-v4-flash", deepseek_price_snapshot_version="pricing-v1",
+        deepseek_model="deepseek-flash", deepseek_price_snapshot_version="pricing-v1",
         deepseek_input_usd_per_m=Decimal("0.20"), deepseek_output_usd_per_m=Decimal("0.80"),
     )
     provider = create_reasoning_provider(
         settings,
         runtime_config={
-            "version": 1, "provider": "deepseek", "model_alias": "deepseek-v4-flash", "enabled": True,
+            "version": 1, "provider": "deepseek", "model_alias": "deepseek-flash", "enabled": True,
             "single_call_cap_usd": "0.03", "period_cap_usd": "3.00",
             "input_usd_per_m": "0.20", "output_usd_per_m": "0.80",
         },

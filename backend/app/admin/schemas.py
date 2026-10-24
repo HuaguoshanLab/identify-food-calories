@@ -132,7 +132,7 @@ class RuntimeConfigCommand(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     provider: Literal["deepseek"]
-    model_alias: Literal["deepseek-v4-flash"]
+    model_alias: Literal["deepseek-flash"]
     enabled: bool
     single_call_cap_usd: Decimal = Field(ge=0, le=1000, max_digits=12, decimal_places=6)
     period_cap_usd: Decimal = Field(ge=0, le=100000, max_digits=12, decimal_places=6)
@@ -158,7 +158,7 @@ class RuntimeConfigResponse(BaseModel):
     id: uuid.UUID
     version: int = Field(gt=0)
     provider: Literal["deepseek"]
-    model_alias: Literal["deepseek-v4-flash"]
+    model_alias: Literal["deepseek-v4-flash", "deepseek-flash"]
     enabled: bool
     single_call_cap_usd: Decimal
     period_cap_usd: Decimal

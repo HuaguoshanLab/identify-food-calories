@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from app.core.tracing import TracingRuntime, TracingSpan, current_tracing, traced
 from app.nutrition.ports import HybridFoodSearchRepository, NutritionRepository
+from app.nutrition.food_identity import matches_food_identity
 from app.nutrition.search import fuse_food_search_evidence
 from app.nutrition.schemas import (
     MAX_CATALOG_CANDIDATES,
@@ -79,9 +80,9 @@ class NutritionService:
                 fallback_code="none", started_at=started_at, trace_span=trace_span,
             )
 
-        exact_matches = self._search_repository.find_current_qualified_exact(
+        exact_matches = [food for food in self._search_repository.find_current_qualified_exact(
             normalized_query=normalized_query
-        )
+        ) if matches_food_identity(normalized_query, food)]
         if len(exact_matches) == 1:
             return self._trace_result(
                 self._pass_exact(request, exact_matches[0]),
@@ -137,7 +138,12 @@ class NutritionService:
         except (ConnectionError, ValueError):
             fallback_code = "semantic_unavailable"
 
-        fused = fuse_food_search_evidence([*text_evidence, *vector_evidence])
+        # Similarity is ranking evidence, not proof that an ingredient, cut or
+        # subtype satisfies the user's explicit identity. Filter before Top-3 so
+        # invalid high-scoring hits cannot crowd out compatible lower-ranked food.
+        compatible = [hit for hit in [*text_evidence, *vector_evidence]
+                      if matches_food_identity(normalized_query, hit.food, relation=hit.relation)]
+        fused = fuse_food_search_evidence(compatible)
         rematerialized = tuple(
             self._current_candidate(candidate, food)
             for candidate in fused.candidates
@@ -147,7 +153,7 @@ class NutritionService:
                     catalog_version=candidate.catalog_version,
                 )
             )
-            is not None
+            is not None and matches_food_identity(normalized_query, food, relation=candidate.relation)
         )
         result = FoodSearchResult(
             action=NutritionAction.ASK,
@@ -167,9 +173,9 @@ class NutritionService:
     def _legacy_search(self, request: FoodSearchInput, normalized_query: str) -> FoodSearchResult:
         """Keep un-wired callers fail-safe until the lifespan factory injects hybrid ports."""
 
-        candidates = self._repository.search_qualified_foods(
+        candidates = [food for food in self._repository.search_qualified_foods(
             normalized_query=normalized_query, limit=MAX_CATALOG_CANDIDATES
-        )[:MAX_CATALOG_CANDIDATES]
+        ) if matches_food_identity(normalized_query, food)][:MAX_CATALOG_CANDIDATES]
         exact_matches = [
             food for food in candidates
             if normalized_query in {normalize_food_name(alias) for alias in food.aliases}

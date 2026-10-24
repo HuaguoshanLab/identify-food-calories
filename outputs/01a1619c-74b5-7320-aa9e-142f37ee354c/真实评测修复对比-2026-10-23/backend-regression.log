@@ -1,0 +1,36 @@
+........................................................................ [  6%]
+........................................................................ [ 12%]
+........................................................................ [ 18%]
+........................................................................ [ 24%]
+........................................................................ [ 30%]
+........................................................................ [ 37%]
+........................................................................ [ 43%]
+........................................................................ [ 49%]
+........................................................................ [ 55%]
+........................................................................ [ 61%]
+........................................................................ [ 68%]
+........................................................................ [ 74%]
+........................................................................ [ 80%]
+........................................................................ [ 86%]
+........................................................................ [ 92%]
+........................................................................ [ 99%]
+...........                                                              [100%]
+=============================== warnings summary ===============================
+tests/auth/test_refresh_api.py: 11 warnings
+  /Users/mina/Documents/ChatGPT/identify-food-calories/backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:455: DeprecationWarning: Setting per-request cookies=<...> is being deprecated, because the expected behaviour on cookie persistence is ambiguous. Set cookies directly on the client instance instead.
+    return super().request(
+
+tests/unit/test_dashboard_api.py::test_dashboard_rejects_tampered_cursor_and_invalid_page_range
+  /Users/mina/Documents/ChatGPT/identify-food-calories/backend/.venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py:1033: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    result = context.run(func, *args)
+
+tests/unit/test_weekly_review_api.py::test_weekly_review_allows_only_monday_completed_weeks_and_never_refreshes_low_coverage
+  /Users/mina/Documents/ChatGPT/identify-food-calories/backend/app/dashboard/api.py:120: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    return _public_weekly_review(
+
+tests/unit/test_weekly_review_api.py::test_weekly_review_allows_only_monday_completed_weeks_and_never_refreshes_low_coverage
+  /Users/mina/Documents/ChatGPT/identify-food-calories/backend/app/dashboard/api.py:131: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    return _public_weekly_review(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1163 passed, 14 warnings in 150.65s (0:02:30)

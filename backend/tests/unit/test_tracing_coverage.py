@@ -299,7 +299,7 @@ def test_weekly_provider_exports_counters_without_facts_or_generated_advice():
     }})
     client = Client()
     provider = DeepSeekReasoningModelProvider(
-        api_key="private-key", model="deepseek-v4-flash", timeout_seconds=20,
+        api_key="private-key", model="deepseek-flash", timeout_seconds=20,
         price_snapshot={"input_usd_per_m": "1", "output_usd_per_m": "2"},
         transport=httpx.MockTransport(response), tracing=runtime(client),
     )

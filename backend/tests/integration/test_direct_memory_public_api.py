@@ -108,7 +108,7 @@ def test_public_registration_mailpit_login_and_memory_tenant_boundary() -> None:
         configured = administrator.post(
             "/api/v1/admin/runtime-config",
             headers={"Authorization": f"Bearer {token}", "Origin": FRONTEND_ORIGIN, "Idempotency-Key": "memory-public-runtime-0001", "If-Match": "0"},
-            json={"provider": "deepseek", "model_alias": "deepseek-v4-flash", "enabled": True,
+            json={"provider": "deepseek", "model_alias": "deepseek-flash", "enabled": True,
                   "single_call_cap_usd": "0.03", "period_cap_usd": "3", "input_usd_per_m": "0.2",
                   "output_usd_per_m": "0.8", "reason": "isolated public API runtime setup", "confirm": True},
         )

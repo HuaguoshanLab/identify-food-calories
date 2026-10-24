@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "display_version": "direct-retrieval-coverage.zh.v1",
+  "evaluation.display_version": "direct-retrieval-coverage.zh.v1",
+  "evaluation.display_source_sha256": "5b75c8ef575184dfda9907e3fd98eeb4f534f80340003ad37686e013557b30bf",
+  "evaluation_evidence_hash": "5e41a2354673e3b2dc5862a8a760cbe2b2f4197e12074dbb70266b4742cc012a",
+  "updated_traces": 30,
+  "assertion_ids_and_verdicts_unchanged": true,
+  "scores_unchanged": true,
+  "expected_labels_unchanged": true,
+  "trace_and_root_outputs_match": true
+}

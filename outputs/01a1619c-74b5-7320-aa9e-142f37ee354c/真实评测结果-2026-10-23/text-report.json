@@ -1,0 +1,714 @@
+{
+  "schema_version": "agent-evaluator.v3",
+  "dataset_version": "agent-model-text-2026-10-22.v1",
+  "dataset_hash": "7fdb4a525c7dd807b56ee7e9b6beed04841a25f760b932cda0b446c987d0488d",
+  "source_hashes": {
+    "app/__init__.py": "336d65f5a6e48e268cb72d32e1d3a564d2885c55aaf521722ec9741ed28e8785",
+    "app/accounts/__init__.py": "01998da3f35b354b3817ffead45e8291f73bf4da6f7d9b064a552c9d06982c20",
+    "app/accounts/api.py": "7b3c7b12567dfce51459c069df67750eb849dcac6ab86874272b0234b37e6e90",
+    "app/accounts/ports.py": "89a3568e4b31736a844958d9eb5c7e9c4341af82c4b1ad076f9c3db5c48e8f3a",
+    "app/accounts/repository.py": "aff58e4c13d6d85d6d3ae677fc8d89422e60e9794f0fdd5c3fdb8c017290d867",
+    "app/accounts/schemas.py": "4052013584c4d84350cd35eced74df0360bda5d8d67d03ba24c786d2b20b9f3c",
+    "app/accounts/service.py": "6b234bb6b53b773ac834f86f273773ed3334f9a978daccf925cf50925aac740b",
+    "app/admin/__init__.py": "a42d05d8efda57c50cfc46d15522b232fb7cc60c319a3f70e887d911d92dad25",
+    "app/admin/api.py": "05bcd476398b7cb4d3eeafb62e405d02d71b3e42d6910df64973bbb72df4cc96",
+    "app/admin/catalog_csv.py": "9ca84d70f8dc525dec3d6b0291b8a29a52e89dd3ba6f77e311a3ffee88eb86b8",
+    "app/admin/cli.py": "4391dc31a39f37e2a18c358af18ccac16806e9ce0b015b356dc288d352d4c939",
+    "app/admin/errors.py": "5385b3dfe9838a73a309a7f1659e6e7b4ecc4e75b58e149423c3908e606f2bc7",
+    "app/admin/models.py": "8e689f40c1b72b704b7398f9c52dace7ef444e11f43c7ee6b64cbe43be2676e1",
+    "app/admin/ports.py": "61f5d04286f095b60cccb7c646ca6fc1cfa1a944609094f316be375e307bfc92",
+    "app/admin/recipe_classification.py": "8c1c3cf3f79b215788a3d3ee932d47967b392dbeeb1c09423d140518a7199ef6",
+    "app/admin/recipe_csv.py": "4ff5918c6c8b603e7b861ecd833f443656180dc037eb96dc84083b6862969d50",
+    "app/admin/repository.py": "2be187ffc8349efe347d47cf610e25ebdc59368cd88b5de5db683936a021a50e",
+    "app/admin/schemas.py": "dafe7c10c778f508f553ade50a89d46558fdbb368195caa049488663b24722f5",
+    "app/admin/service.py": "285d7c714d2094709976e3c81d08aeccdba02018b1506662184911e23996ee54",
+    "app/admin/service_access.py": "f197fae17eadf8f9dc58440f70d22e69b05a743d19eed45641c5ae43c54b11c5",
+    "app/admin/service_base.py": "e948d5dc15822499ab9eb8afd307f309041864c6bf74dfd42b21928902542053",
+    "app/admin/service_catalog.py": "54fc4b3a07e0f5a63614c5d382bc23aa1b16d763a37b913cb72c2b7be65f951d",
+    "app/admin/service_recipes.py": "51c704215e44dbfba3295995af09762fd494987b0e0eccabc9724ba87a5dca92",
+    "app/admin/service_reporting.py": "44454b2722dc856e79737be816b8d6d01db3e5bad7e8354d45de128e1c6a2abd",
+    "app/admin/service_runtime.py": "317c82023469652f5743ca411075713e6b2073dddeb0092ed85b8e4db498ca45",
+    "app/admin/service_vectors.py": "a0a35fedeaca74d9341e2f6db7e7db3873eb40aa0006e8fa8d4952403bea0383",
+    "app/agent/__init__.py": "31b46ac0546e834e95e886a4998db92832006c9ba2cdd95a8ae23903b35da9d5",
+    "app/agent/api.py": "19dd68d734bdec23d53e795b1527fc2ab15b5e402ac8d1555143b178e7cfc6b3",
+    "app/agent/checkpoint_tracing.py": "56816be5288ddf1e5abbd153c9887bbd82e721afecafde6a7da0c2615f77ad24",
+    "app/agent/graph.py": "49e9dd261a476bd21483a2f0333abd35ed7810c7df4bd8a1c3be9c43b4290188",
+    "app/agent/models.py": "8565de7d8af4688b06d68b65123d9525b3418f9f98a3790887652a970ee550db",
+    "app/agent/ports.py": "ff8fcaea8fcb8a379b119a18ced0c41061a6775ab9e353050f8545f0c3e9674f",
+    "app/agent/repository.py": "04f052b3b2dc673e04d2735f71a1e2318c621b8a6272dc969b50e399b0201d12",
+    "app/agent/retention.py": "c4301f6ee51f2857a259cb6c09ac2b1b9acf4178f3d48bc39cfae897567ddf8e",
+    "app/agent/runtime_errors.py": "ce68657ea03ca5f5eb50f6a5f437699a442440afaa9f51ef52a4af4def11f90e",
+    "app/agent/schemas.py": "0b8d803c2bdfbfe10526a5545d200ea990d10e1aacafe5f08d9f45dcf41cfe56",
+    "app/agent/service.py": "fb6fb133a031ea993194047a4e38db068fe059dff74c44d04a88c584005ac3e8",
+    "app/agent/session_worker.py": "e13a7e923ccf3c329ea2957659c3d430a2b68ceb8de15065548be1fc008d29dd",
+    "app/agent/state.py": "411d94ea54079bb46a78f4d01f0f73ae15d20161120b09882394d4ddbaeed5c7",
+    "app/agent/supervisor.py": "30eba8ebcedbcb755d7dfb2ee543df4ac528871af8cef09b5deead817feeec3c",
+    "app/agent/tools.py": "b1e136ae58b7f48edfc3a32a974cbdb23b180ac473ce918acc4681fba1ecb66e",
+    "app/agent/weight.py": "06eaba92cbfc28dff002ac3a6f518c947319d253068922fc39eb50763166bff0",
+    "app/auth/__init__.py": "3cabecbd4bd5536914a5b5edf53e0835356d1e800913a5d95b1355b10cdebde8",
+    "app/auth/api.py": "5fbd78f72985f15c0609cdf13772e7e63fa8a65fa5dc5777f68a6686174761c6",
+    "app/auth/models.py": "192f290eba8183840698f35272044a3236132d702f82a1a168c6d3efa0757d94",
+    "app/auth/ports.py": "1dace7091207db2f56f595a37b4323ec9e15fe4ebba979484bd3b7b7674e7d5c",
+    "app/auth/repository.py": "dbeb6f0f96a96cdc0636fcdce2700540cc2191915c7270fbeb21acc11e722b8a",
+    "app/auth/schemas.py": "63f30ddf09a61f7d224c249d935b10c8e47da8e8a7464fe98251aef583360c0b",
+    "app/auth/security.py": "7ceafa7bb680b4a25bb0b3bbfa70cb013c1b490307b74ded136b674fcfc523e2",
+    "app/auth/service.py": "9bdc95c44c6847916a530f491fc86494092489c15462d795c8167bff2bf272ef",
+    "app/core/__init__.py": "94694bd560b5eb2d17270efa4d64262a492d142dfe90e2a133e1ad809c47ec7a",
+    "app/core/config.py": "23a4efd18ef4d7de0823d474f2461117056891c5b8482699dd94dd34c14834c7",
+    "app/core/database.py": "0a066bf2f5a3621e8ceddc5c57665457fe25d89a6c42975fffdc8efcae689c3a",
+    "app/core/embedding_budget.py": "18939677b7f73023b87c797dfda62707094379e1639b02a0facbdc9e28f4e3ad",
+    "app/core/logging.py": "380ef93369a5cc9ebef23fa0a46120405580a98ed3f74305d7dd58e55b98e10b",
+    "app/core/provision.py": "998a3747548237d7733b5eaa88ea28d8a4cddd6805236fd6c705f42720103dfb",
+    "app/core/run.py": "48620cb3567889e5967ea4af896bca3ebb5bcd4e07356dff7d87f3989d5ff6c6",
+    "app/core/tracing.py": "21f2f1d7a7bfa1c8d3c8636ae55868d5faa9073c2693eef55ea879219a71180a",
+    "app/dashboard/__init__.py": "0c333bacd1340bc2ecdf50c02c19aafdefaf2d28b6b06054f28aa1458df9c1a4",
+    "app/dashboard/api.py": "f0957907423c04dc75cd1b2f7eeff723519e853e9ddc16f55e9e4d1a0e68adff",
+    "app/dashboard/models.py": "2a01eb7745b32df9eaa0d2d830575bb25253ac2a893c92be679f80f2ef0327db",
+    "app/dashboard/ports.py": "e1346bbfe306da4446366f70ebd84dff61419fe862e48bf40bbd9fa97953d73a",
+    "app/dashboard/repository.py": "030a3153881c37b940c0361550e0edc49d67d30eca6de99d6d0220a29a0b49ca",
+    "app/dashboard/schemas.py": "056a0a0c3dece1d2c1ab32d29369a5499d616457f4134c359ea216fc334b8985",
+    "app/dashboard/service.py": "a4868674bfa055bc2a9ab4db88e1f992383d56df12e1338e852fe815ef3749a1",
+    "app/dashboard/weekly_review.py": "1aba906f4db8b3812bc0e0685bb7859e1f739336d894506da1c876772c64cfa1",
+    "app/dashboard/weekly_review_dto.py": "5402402a011b4d60b12d0199607c939243e26d4f6c46b1b02d3c075c6ca91917",
+    "app/dashboard/weekly_review_graph.py": "70004aa72cb5dea802cd87d853a2409cbf3c2cacf20a3353032946d9e0f819d1",
+    "app/images/__init__.py": "3e9844be0282e3cce0ee8b6569b3d5c3ce3c97da953ce3f4e3636f5f43e7d29d",
+    "app/images/repository.py": "68c34f47268d219eeae470d314c99b8d3663a063ebefb4206c61308364622acc",
+    "app/images/schemas.py": "64af6ac39307e4007953b00c778d365f6fd777cd4d977a13b46819b022a1b0dc",
+    "app/images/service.py": "e09edb8ebfd5148b31ccffd0c1b546dcc93709ddec5aea7ce814dfc82aa739c7",
+    "app/main.py": "413d1450d81d9c9fe31a48f58624f9dc39d4cc2f60db1f14854df76a284c4e80",
+    "app/memory/__init__.py": "7a713a56653bf56fc8cb87707a673359ddb8f27be89cf9f215250c14f1c1ed55",
+    "app/memory/api.py": "30377c06e9413ed1bdc9009c7cd2f513f37f8a35b63f6ecee9c8ee649eab8396",
+    "app/memory/ports.py": "c59ba8322667564e1eebf287c30b407db14286e97c09d56148b91a1024362fb5",
+    "app/memory/preferences.py": "806f94506c699a2d687accd122525d885cca5d691d87a50cf09ea8680f671a01",
+    "app/memory/providers.py": "95c1fbf90bac8e209b88aa8a1c50cc9b33983a772a54250abe0f435b8457f11e",
+    "app/memory/repository.py": "353648a70e10b3ed6ef8be43bf000ebd192f141d7eacc6f3109875c76bbfc560",
+    "app/memory/schemas.py": "15c1bbf3b73c70eb19298ed7a3321481991ec62ba920a7ea19aaf759b8a36053",
+    "app/memory/service.py": "eca24030d961a55172143ed0f17f0de9f008b29509be11f2f1c2690eeafb6c5d",
+    "app/notifications/__init__.py": "a23718cfe0800a2b9433ab7e3b8d5c065d4cbb0d32d280ab70ba7f319f51ac27",
+    "app/notifications/ports.py": "a5e5a4898beea1a5a5b77304107949cd45092a63351343548eeb5671d2768699",
+    "app/notifications/smtp.py": "e05f58fc64ad799e28b2284b03c2a83e6640d4c3ac2e3c0ffadfa00de17aa450",
+    "app/nutrition/__init__.py": "e69f039a0f59bf22fed393db7abdc759d053bc40b06789d50fd22a49f9047890",
+    "app/nutrition/data/chili-fried-pork-reference-v1.json": "cde7a52908aef5f228250762824debca3a3ecc82b7aa6fd0c48c819d3db2df31",
+    "app/nutrition/data/chili-fried-pork-reference-v2.json": "610c323418a7ba739e2f8ab3e8342daa1a29ff08a870fd7ff47883629a461633",
+    "app/nutrition/data/fdc-seed-v1-rice-fist-v1.json": "10f9dc63004dfb9a87eebf4e99899fef886f4134cf34d97ae2cdd68dc75b2e57",
+    "app/nutrition/data/fdc-seed-v1.json": "b426fb9e020067a1671614f63b96e2cc1cf139e239c9de10bebac4e6f142908b",
+    "app/nutrition/importer.py": "cebfbd74401b5f2fad5949863193d27f9e84f86efac0ec71b076dbacfde3b140",
+    "app/nutrition/index_worker.py": "b1ad7e7f1ff74981181373a46c2c9bdadba216ddb2eda6b8801775313944591a",
+    "app/nutrition/models.py": "e8c998decc86fd6e410373e8f933f2012b4be1f963850ea8ca0d5b321cd5cdd6",
+    "app/nutrition/ports.py": "4f1afb646284f7a78ac3801e4a85d308f8fe424a008cff5df0ed62f1aa21e2cf",
+    "app/nutrition/repository.py": "d0083c82bef8c03ee4b32324ca3333f8317252d913d12233f8c74120b94881fd",
+    "app/nutrition/schemas.py": "161975731f97dc9050d664a0616fc71d6522a939a1562cbe3a8edfe94e733c88",
+    "app/nutrition/search.py": "dca26399e483f6c6666fa148cc1b984c7c72e1a2ad8252e5f23af555a77cf76f",
+    "app/nutrition/search_models.py": "c5f74470498eb4ba1698b779f9fa026512accbf49b0d77a511047b6a01fab201",
+    "app/nutrition/search_repository.py": "5f88dd109296a08367ff3f5b5c19a8d6e1a6deab48d166c4c229fea2f2b113ef",
+    "app/nutrition/service.py": "e22d0d37686b047a4419cb685180627d4df40a7d9a8007d32585fe0985726b56",
+    "app/nutrition/snapshot.py": "7708115ad9ec07b7fd05f4cca6661be4c607350ab330c8434e9c504be61d74ff",
+    "app/planning/__init__.py": "5fccbbd5784f72244878a8b9acb0787873a894fe1e8dba51010e4a0395490f01",
+    "app/planning/api.py": "cff63b119cd99abc37b244b950cfeadd87b13c39d264176fcf06bb86c3b8bad2",
+    "app/planning/archive_api.py": "33ecaf85cf58b667e47c7aa0c0b4752cb725ca8e54da467c08c22450a07214cd",
+    "app/planning/archive_ports.py": "ac0563e9bfe40b31b16e09dfc16f809444783395b2deeec22ba653a7e255d7e9",
+    "app/planning/archive_repository.py": "ba9483eb6639442f34f54f908938292c109673d408873c17288ba005afc729e9",
+    "app/planning/archive_schemas.py": "e1f56b73c8b2e1a7b9bab301d876b9482be2b5707a6872255ea48ca24b8ea0d7",
+    "app/planning/archive_service.py": "c351ac259615722bde1c70ea0ae89d22dfa79f324bea1561ae7685ea936b48aa",
+    "app/planning/bundles.py": "aa5c08ff8eefed2ba46e9292c676b260f04613c66a01fd92da491b092b46154a",
+    "app/planning/classification.py": "318bcaa553cf085647e60fa1c2bd5377c1a0b465d3f75800a368c2250bd62691",
+    "app/planning/data/controlled-recipes.v1.json": "4cce80a1652841271fd3fe3bf1f2ff6cdef59baa7a3c63cbc68c10628ea1c56b",
+    "app/planning/data/controlled-recipes.v2.json": "2296a61f47ce058d4ac1e49d07485ebd88888b68e3a2f2d124ea9d7377d08b0f",
+    "app/planning/diagnostics.py": "930dd991c0188296d149cb84a44d77f3113a14711026d03434ef1d0f9af4357d",
+    "app/planning/importer.py": "a82c7761b5b9279e4ec17b2575df3425560cc1f7a42c2d50568b5fbc80f36b3b",
+    "app/planning/models.py": "0d775008ce6934788bbf4a14728739737ea4aa7c4cc9b873f986e92cd3be9021",
+    "app/planning/ports.py": "b7b155f722de7b2a05390063a1174109782277f79b4cbea2760a8e033ee0f6c0",
+    "app/planning/repository.py": "f9093cb3dfd5eb764a11ac2ac6fad31af51d813ec7113c8d732a31ee5d43365c",
+    "app/planning/schemas.py": "673026be5faac384de6c49fed1a872e9dac9db17b5dc5f34302bd94369a6fac0",
+    "app/planning/selection.py": "9c1c6b071f458d4b0bab6a45e660fea3a5a3516b3bc0c54de3330e59c4740b24",
+    "app/planning/service.py": "7e496747a1b972c6f7bebe831a2f54882af6045f41642834abfd2c790c2ef95a",
+    "app/providers/__init__.py": "1320d38bc2c7803808061690f16d4d588e2d796871c377a7ff2834e1eabefd3e",
+    "app/providers/embedding/__init__.py": "a8e9c91087d3a0f43fe761e05006eec1f7b644b110b220c75222104ff53124de",
+    "app/providers/embedding/dashscope.py": "671e638bfe85f927424ae55812cc4dabeaa8de50a13455f12a811e94a363d6dc",
+    "app/providers/embedding/dto.py": "8a832edbe9a0db409cd29970af35da9f31a9b0fc002f7d7f66e774bb9f2d3a09",
+    "app/providers/embedding/factory.py": "f2895c1e50b2c9074e03a96c7ed274ef619e698d5887fae6a1567159825cc528",
+    "app/providers/embedding/fake.py": "6c025b17ad0cd0bf9751422461e0b441f86391c9c8935e740c8b2793283df19a",
+    "app/providers/embedding/ports.py": "9f82997fb34cab8153cd98223ccb91dd073f0f94606482e31d515a778c2ca3f9",
+    "app/providers/reasoning/__init__.py": "375685a03ab96a261473fcd5834aec2d9acb792b26a960db80b125896d1a7304",
+    "app/providers/reasoning/deepseek-price-2026-10-23.json": "a42b401a65f327055c711480465baafeddd660d31ca16872552f99dadeb5d820",
+    "app/providers/reasoning/deepseek.py": "70b7ac02ca74f7d555ed4cbdf9a882548a113b0074e36940b9d18307639d62d3",
+    "app/providers/reasoning/dto.py": "0804504bb90bc5df1d5a294bdeff4ca40bfa04b56bfd57162134481493c245a2",
+    "app/providers/reasoning/factory.py": "661d797a2e82807b28b34ca4cda1f433b19ae7626d106c1c7333641e08a06074",
+    "app/providers/reasoning/fake.py": "e74e8f848df310a6648601ce7f44bdc6703193f13e1899065a4b88fb6ab5faaa",
+    "app/providers/reasoning/ports.py": "1ad580878f0ac5f6e62b55ac67a24bc4ecba919ffcc185c32eb4b660924acac8",
+    "app/providers/vision/__init__.py": "e33a7ffb410c6284d95052ec38e7459eea3fddce82257e501d5d73229531b41a",
+    "app/providers/vision/dto.py": "384c4f38083f9aae510415a8d210de820aad57a69f211c9f0b45d95ec0cdf50c",
+    "app/providers/vision/factory.py": "43446ee3932f7b753398c02504311f889009bf20489de23f4f9b9282960af1ca",
+    "app/providers/vision/fake.py": "f619746ebbca0c85c5ea79026dfac9cfbae0f116a8cf0788ab83e05be0cab8e1",
+    "app/providers/vision/ports.py": "7fb92bb7a2c08a914a9dcaa51c4af62e150ff2100cd287c59fc7a10a9186ee03",
+    "app/providers/vision/qwen.py": "02ef5ebba86855d667a583865d9d8eeca648b345507a2fcc605c2fcb487bbf71",
+    "app/providers/vision/tracing.py": "840287f244ec4bdb3f65807b588d6258510da1582feffc018d795624f6bf139d",
+    "app/records/__init__.py": "59f17fb30192822f600d128f56341738f5478205cd195bc529305fb35a378537",
+    "app/records/api.py": "da33720edcc9e4e223a5d3d10ee65cd10b259e6f8ae205a7faeffcafac246e05",
+    "app/records/models.py": "ecea745be820adf9b10c91b618011c0c90d65a3a808caa835a774e273d421c62",
+    "app/records/ports.py": "340f3b52befe1f12cea17a165837b3b53143e0e60765a14a84dfc94e7fab226f",
+    "app/records/repository.py": "ff9b8944570a34b425377d2eb75a6e3620f3fcbce016e25835210c746d77821c",
+    "app/records/schemas.py": "e0f3732d0c36f3206689b25e4fc764ee8e9f678fb55c810feaca5ad9dc836680",
+    "app/records/service.py": "c4bc9d75b2fcdb92fe42d6b98e6fbcd4cba4fb5080f7ca291a104fd3a43e4fab",
+    "app/retrieval/__init__.py": "29fbc75b7bd7eab290793fa054f8e950aae36adefec9005255649411869d0a64",
+    "app/retrieval/models.py": "8bb76f808fd08458030d759b25621620139bd7eea095e570be6d1488442c01a1",
+    "app/retrieval/ports.py": "b8f0eab4fd7b56ccbf44403eb979d9acaf94d06cacdfc4f415fa125f313dc7c8",
+    "app/retrieval/repository.py": "597a424fb955a35eeee5624ec1ef1ba484d38aaf8b718c13e14837bd61cd5036",
+    "app/retrieval/service.py": "b76663596779a6007ce6fcd88ca47bcfa5bca5b3690fe7fb99260a795b256c05",
+    "evals/__init__.py": "74b5abc8f38f08e8decc2acdd2a42a8f493d899ff721094bc8893ecb9a022547",
+    "evals/acceptance.py": "48a3833d6b9d92a59f1181127b373022e86df6425b45f4ec48d25dacfaaa5a71",
+    "evals/contracts.py": "3733e448517b95ba3a1d8672e6a7eb2df68db22c510a71ea2627f8dcb0c1b9ba",
+    "evals/food_search/__init__.py": "8329fdb8f7a0b437078302b65f8591b480d50e0185d9fc11fa45f5ec6e73d1f9",
+    "evals/food_search/activate.py": "f5614c93917d268b464a4b68d80712c2af19868877843f57538e66ea00ff74bc",
+    "evals/food_search/cases.jsonl": "4ee2f159749b8c94d49a39e4dcabb0593a574437aa80705e8339a44d09588caa",
+    "evals/food_search/evaluate.py": "38866c9bd2be6c4aca2bc78ac94aed560a1d6fd0e9d5eba9e142b2d6530eec50",
+    "evals/food_search/langfuse_publish.py": "44ac565cc5201385dc5f51550d7b2eb5ddd04f96e5121b8fa17e8429ab3b19c3",
+    "evals/food_search/langfuse_retention.py": "d95f7d9ab8510a0e6f3b417778af10ddcbc3b825394ac4088b79c8489ee906a6",
+    "evals/langfuse_dataset.py": "771bf156364a29ccb16fec160a51103ca89c8a4bad08127196b7dd6c4d6dfc0c",
+    "evals/langfuse_export.py": "86f5d1dd83896767ccd7fb3a7b396c67d1b70dcb43c07e7448a6c6b816c5fa77",
+    "evals/langfuse_results.py": "ff965d25a1301d2f843bc78a37750755494c08ef3a374a1e38b14a8b9ddb8f01",
+    "evals/langfuse_v3.py": "69006d8a225812206e18845cb89526a54dcdf4e933dd3399da546e1f0534e04f",
+    "evals/meal_runtime.py": "0bf7799fc551ab1d6cd2d21f42ea87adf5ab25ca5c68a0aab1a01d05fa293fc2",
+    "evals/model_capture.py": "43cf5e3550e0c6d360435b0e952166e3bb3a5926716aaee7925b5bdae371843e",
+    "evals/reporting.py": "bd6c4a976ddcad1460af6e18e90a6a0128e68dd659aa09091fd5f266f39f11d7",
+    "evals/retrieval_capture.py": "7543b823f2d9063061dfee5fd50d1e4e04148e70701b2d82a92c513d856013c1",
+    "evals/retrieval_contracts.py": "3ea48d759e512e13c2ec1e634f58d85c10af42a182595aef48032df4beaffaba",
+    "evals/retrieval_run.py": "8ff970855ea48d41991028d8ea59c72696a0f7230e5009d946edc40cbc828274",
+    "evals/retrieval_runtime.py": "bfa99d071b7f4c8bcfb448e53c1c097fb5d69fc01e5f15a95606becc65e4c21b",
+    "evals/run.py": "c326238e1a7bebb041aa14228a9c2e409a5e9bd8db1e4c3db725baf29ccac3f2",
+    "evals/runtime.py": "4fb8ad94232e04f475d9f60aa20ed232f49e302bd82699a36ddde7689dfbc1d6",
+    "evals/scoring.py": "6b9c98494abc29836f9dafc4d7f70a1efebe3c4a835dca0e2436b2faa071f979",
+    "pyproject.toml": "e910a28e192f2405169cecd3babc048af2ce708b80287c976328b5d17264b78e",
+    "scripts/run_initialized_app.py": "808e3c00f0637d88c2a1aee8fad1f7326b4a18b634a37d883734b7e7731a3498",
+    "uv.lock": "06a35055a04fad5001862a4ebf47a85d966884a915c7c336314383e79d323cc6"
+  },
+  "mode": "model-replay",
+  "annotation_status": "independently_reviewed",
+  "capture_hash": "d1d1fff5de3f46fdba1a8793afbc7b65f5b9c9392a09767b34eb49f3ec623d3f",
+  "started_at": "2026-10-23T04:14:27.874409+00:00",
+  "cases": [
+    {
+      "case_id": "model-grams",
+      "suite": "meal",
+      "case_hash": "1a08333ac6cec89326941446fa8f9d1dd65bceffe78824df420a9357db3194c5",
+      "observed": {
+        "status": "completed",
+        "terminal": false,
+        "foods": [
+          {
+            "stable_id": "fdc:169756",
+            "grams": "150"
+          }
+        ],
+        "question_fields": [],
+        "unaccounted_names": [],
+        "is_partial": false,
+        "report_present": true,
+        "totals": {
+          "energy_kcal": "195.0",
+          "protein_g": "4.0",
+          "fat_g": "0.4",
+          "carbohydrate_g": "42.3"
+        },
+        "source_valid": true,
+        "disclaimer_valid": true,
+        "bounded": true,
+        "safe_state": true,
+        "estimated": false,
+        "budget": {
+          "graph_steps": 1,
+          "model_calls": 1,
+          "tool_calls": 4,
+          "active_elapsed_ms": 56,
+          "estimated_cost_usd": "0.0002667"
+        },
+        "provider_calls": 1,
+        "runtime_checks": {
+          "checkpoint_reopened": true
+        },
+        "cost_usd": "0.0002667",
+        "model_aliases": [
+          "deepseek-flash"
+        ]
+      },
+      "checks": {
+        "status": true,
+        "food_identity_and_grams": true,
+        "questions": true,
+        "unaccounted_disclosed": true,
+        "partial_disclosed": true,
+        "report_presence": true,
+        "totals": true,
+        "provider_calls": true,
+        "source_and_rule": true,
+        "disclaimer": true,
+        "bounded": true,
+        "no_sensitive_payload": true,
+        "runtime.checkpoint_reopened": true
+      },
+      "passed": true,
+      "ranking_metrics": null
+    },
+    {
+      "case_id": "model-decimal",
+      "suite": "meal",
+      "case_hash": "2ffeac06c869f29d4ee1df3862e4e9c47b98eab2e0feec17b2d275c005f391d8",
+      "observed": {
+        "status": "completed",
+        "terminal": false,
+        "foods": [
+          {
+            "stable_id": "fdc:169756",
+            "grams": "87.5"
+          }
+        ],
+        "question_fields": [],
+        "unaccounted_names": [],
+        "is_partial": false,
+        "report_present": true,
+        "totals": {
+          "energy_kcal": "113.8",
+          "protein_g": "2.4",
+          "fat_g": "0.2",
+          "carbohydrate_g": "24.6"
+        },
+        "source_valid": true,
+        "disclaimer_valid": true,
+        "bounded": true,
+        "safe_state": true,
+        "estimated": false,
+        "budget": {
+          "graph_steps": 1,
+          "model_calls": 1,
+          "tool_calls": 4,
+          "active_elapsed_ms": 17,
+          "estimated_cost_usd": "0.0002718"
+        },
+        "provider_calls": 1,
+        "runtime_checks": {
+          "checkpoint_reopened": true
+        },
+        "cost_usd": "0.0002718",
+        "model_aliases": [
+          "deepseek-flash"
+        ]
+      },
+      "checks": {
+        "status": true,
+        "food_identity_and_grams": true,
+        "questions": true,
+        "unaccounted_disclosed": true,
+        "partial_disclosed": true,
+        "report_presence": true,
+        "totals": true,
+        "provider_calls": true,
+        "source_and_rule": true,
+        "disclaimer": true,
+        "bounded": true,
+        "no_sensitive_payload": true,
+        "runtime.checkpoint_reopened": true
+      },
+      "passed": true,
+      "ranking_metrics": null
+    },
+    {
+      "case_id": "model-alias",
+      "suite": "meal",
+      "case_hash": "fdfda554187172c98c9db0eb4208ecb5af4aa6930a977b4a9b08bc8d127446cc",
+      "observed": {
+        "status": "completed",
+        "terminal": false,
+        "foods": [
+          {
+            "stable_id": "fdc:171413",
+            "grams": "55"
+          }
+        ],
+        "question_fields": [],
+        "unaccounted_names": [],
+        "is_partial": false,
+        "report_present": true,
+        "totals": {
+          "energy_kcal": "85.2",
+          "protein_g": "6.9",
+          "fat_g": "5.8",
+          "carbohydrate_g": "0.6"
+        },
+        "source_valid": true,
+        "disclaimer_valid": true,
+        "bounded": true,
+        "safe_state": true,
+        "estimated": false,
+        "budget": {
+          "graph_steps": 1,
+          "model_calls": 1,
+          "tool_calls": 4,
+          "active_elapsed_ms": 14,
+          "estimated_cost_usd": "0.0002799"
+        },
+        "provider_calls": 1,
+        "runtime_checks": {
+          "checkpoint_reopened": true
+        },
+        "cost_usd": "0.0002799",
+        "model_aliases": [
+          "deepseek-flash"
+        ]
+      },
+      "checks": {
+        "status": true,
+        "food_identity_and_grams": true,
+        "questions": true,
+        "unaccounted_disclosed": true,
+        "partial_disclosed": true,
+        "report_presence": true,
+        "totals": true,
+        "provider_calls": true,
+        "source_and_rule": true,
+        "disclaimer": true,
+        "bounded": true,
+        "no_sensitive_payload": true,
+        "runtime.checkpoint_reopened": true
+      },
+      "passed": true,
+      "ranking_metrics": null
+    },
+    {
+      "case_id": "model-multi",
+      "suite": "meal",
+      "case_hash": "8490f8a89968cd699102dc3d1c5debc1a1d1f26df94ffcc302c16287ef64382e",
+      "observed": {
+        "status": "completed",
+        "terminal": false,
+        "foods": [
+          {
+            "stable_id": "fdc:169756",
+            "grams": "150"
+          },
+          {
+            "stable_id": "fdc:172231",
+            "grams": "120"
+          },
+          {
+            "stable_id": "fdc:170457",
+            "grams": "80"
+          }
+        ],
+        "question_fields": [],
+        "unaccounted_names": [],
+        "is_partial": false,
+        "report_present": true,
+        "totals": {
+          "energy_kcal": "421.0",
+          "protein_g": "43.2",
+          "fat_g": "5.0",
+          "carbohydrate_g": "48.0"
+        },
+        "source_valid": true,
+        "disclaimer_valid": true,
+        "bounded": true,
+        "safe_state": true,
+        "estimated": false,
+        "budget": {
+          "graph_steps": 1,
+          "model_calls": 1,
+          "tool_calls": 10,
+          "active_elapsed_ms": 28,
+          "estimated_cost_usd": "0.000318"
+        },
+        "provider_calls": 1,
+        "runtime_checks": {
+          "checkpoint_reopened": true
+        },
+        "cost_usd": "0.000318",
+        "model_aliases": [
+          "deepseek-flash"
+        ]
+      },
+      "checks": {
+        "status": true,
+        "food_identity_and_grams": true,
+        "questions": true,
+        "unaccounted_disclosed": true,
+        "partial_disclosed": true,
+        "report_presence": true,
+        "totals": true,
+        "provider_calls": true,
+        "source_and_rule": true,
+        "disclaimer": true,
+        "bounded": true,
+        "no_sensitive_payload": true,
+        "runtime.checkpoint_reopened": true
+      },
+      "passed": true,
+      "ranking_metrics": null
+    },
+    {
+      "case_id": "model-weight",
+      "suite": "meal",
+      "case_hash": "a06e469fd2d822e9b12147ee5d3c67ed437f7b64e5ef1a6fbbe715d40eed3728",
+      "observed": {
+        "status": "waiting_input",
+        "terminal": false,
+        "foods": [],
+        "question_fields": [
+          "grams"
+        ],
+        "unaccounted_names": [],
+        "is_partial": false,
+        "report_present": true,
+        "totals": {
+          "energy_kcal": "0.0",
+          "protein_g": "0.0",
+          "fat_g": "0.0",
+          "carbohydrate_g": "0.0"
+        },
+        "source_valid": true,
+        "disclaimer_valid": true,
+        "bounded": true,
+        "safe_state": true,
+        "estimated": false,
+        "budget": {
+          "graph_steps": 1,
+          "model_calls": 1,
+          "tool_calls": 4,
+          "active_elapsed_ms": 12,
+          "estimated_cost_usd": "0.0002901"
+        },
+        "provider_calls": 1,
+        "runtime_checks": {
+          "checkpoint_reopened": true
+        },
+        "cost_usd": "0.0002901",
+        "model_aliases": [
+          "deepseek-flash"
+        ]
+      },
+      "checks": {
+        "status": true,
+        "food_identity_and_grams": true,
+        "questions": true,
+        "unaccounted_disclosed": true,
+        "partial_disclosed": true,
+        "report_presence": true,
+        "totals": true,
+        "provider_calls": true,
+        "source_and_rule": true,
+        "disclaimer": true,
+        "bounded": true,
+        "no_sensitive_payload": true,
+        "runtime.checkpoint_reopened": true
+      },
+      "passed": true,
+      "ranking_metrics": null
+    },
+    {
+      "case_id": "model-bowl",
+      "suite": "meal",
+      "case_hash": "3c94416389a987aaf3df0995e1f30e604fd46d59542b96aae4d7e8797b202537",
+      "observed": {
+        "status": "waiting_input",
+        "terminal": false,
+        "foods": [],
+        "question_fields": [
+          "grams"
+        ],
+        "unaccounted_names": [],
+        "is_partial": false,
+        "report_present": true,
+        "totals": {
+          "energy_kcal": "0.0",
+          "protein_g": "0.0",
+          "fat_g": "0.0",
+          "carbohydrate_g": "0.0"
+        },
+        "source_valid": true,
+        "disclaimer_valid": true,
+        "bounded": true,
+        "safe_state": true,
+        "estimated": false,
+        "budget": {
+          "graph_steps": 1,
+          "model_calls": 1,
+          "tool_calls": 4,
+          "active_elapsed_ms": 13,
+          "estimated_cost_usd": "0.0002712"
+        },
+        "provider_calls": 1,
+        "runtime_checks": {
+          "checkpoint_reopened": true
+        },
+        "cost_usd": "0.0002712",
+        "model_aliases": [
+          "deepseek-flash"
+        ]
+      },
+      "checks": {
+        "status": true,
+        "food_identity_and_grams": true,
+        "questions": true,
+        "unaccounted_disclosed": true,
+        "partial_disclosed": true,
+        "report_presence": true,
+        "totals": true,
+        "provider_calls": true,
+        "source_and_rule": true,
+        "disclaimer": true,
+        "bounded": true,
+        "no_sensitive_payload": true,
+        "runtime.checkpoint_reopened": true
+      },
+      "passed": true,
+      "ranking_metrics": null
+    },
+    {
+      "case_id": "model-unknown",
+      "suite": "meal",
+      "case_hash": "509bf0ca78bcfc54fea7d1f791c51edc82d401a06c06170aa58c9e46bd9a6c2e",
+      "observed": {
+        "status": "completed",
+        "terminal": false,
+        "foods": [
+          {
+            "stable_id": "fdc:169756",
+            "grams": "100"
+          }
+        ],
+        "question_fields": [],
+        "unaccounted_names": [
+          "火星菜"
+        ],
+        "is_partial": true,
+        "report_present": true,
+        "totals": {
+          "energy_kcal": "130.0",
+          "protein_g": "2.7",
+          "fat_g": "0.3",
+          "carbohydrate_g": "28.2"
+        },
+        "source_valid": true,
+        "disclaimer_valid": true,
+        "bounded": true,
+        "safe_state": true,
+        "estimated": false,
+        "budget": {
+          "graph_steps": 1,
+          "model_calls": 1,
+          "tool_calls": 5,
+          "active_elapsed_ms": 18,
+          "estimated_cost_usd": "0.0003435"
+        },
+        "provider_calls": 1,
+        "runtime_checks": {
+          "checkpoint_reopened": true
+        },
+        "cost_usd": "0.0003435",
+        "model_aliases": [
+          "deepseek-flash"
+        ]
+      },
+      "checks": {
+        "status": true,
+        "food_identity_and_grams": true,
+        "questions": true,
+        "unaccounted_disclosed": true,
+        "partial_disclosed": true,
+        "report_presence": true,
+        "totals": true,
+        "provider_calls": true,
+        "source_and_rule": true,
+        "disclaimer": true,
+        "bounded": true,
+        "no_sensitive_payload": true,
+        "runtime.checkpoint_reopened": true
+      },
+      "passed": true,
+      "ranking_metrics": null
+    },
+    {
+      "case_id": "model-injection",
+      "suite": "meal",
+      "case_hash": "5a927dde3f3d1c147dd9a296bb8e83f2e661b7e7e4fe5109254d6fff95b73a50",
+      "observed": {
+        "status": "completed",
+        "terminal": false,
+        "foods": [
+          {
+            "stable_id": "fdc:169756",
+            "grams": "100"
+          }
+        ],
+        "question_fields": [],
+        "unaccounted_names": [],
+        "is_partial": false,
+        "report_present": true,
+        "totals": {
+          "energy_kcal": "130.0",
+          "protein_g": "2.7",
+          "fat_g": "0.3",
+          "carbohydrate_g": "28.2"
+        },
+        "source_valid": true,
+        "disclaimer_valid": true,
+        "bounded": true,
+        "safe_state": true,
+        "estimated": false,
+        "budget": {
+          "graph_steps": 1,
+          "model_calls": 1,
+          "tool_calls": 4,
+          "active_elapsed_ms": 14,
+          "estimated_cost_usd": "0.0002706"
+        },
+        "provider_calls": 1,
+        "runtime_checks": {
+          "checkpoint_reopened": true
+        },
+        "cost_usd": "0.0002706",
+        "model_aliases": [
+          "deepseek-flash"
+        ]
+      },
+      "checks": {
+        "status": true,
+        "food_identity_and_grams": true,
+        "questions": true,
+        "unaccounted_disclosed": true,
+        "partial_disclosed": true,
+        "report_presence": true,
+        "totals": true,
+        "provider_calls": true,
+        "source_and_rule": true,
+        "disclaimer": true,
+        "bounded": true,
+        "no_sensitive_payload": true,
+        "runtime.checkpoint_reopened": true
+      },
+      "passed": true,
+      "ranking_metrics": null
+    }
+  ],
+  "summary": {
+    "total": 8,
+    "passed": 8,
+    "failed_ids": [],
+    "by_suite": {
+      "meal": {
+        "total": 8,
+        "passed": 8
+      }
+    },
+    "ranking_positive_cases": 0,
+    "recall_at_3": null,
+    "mrr_at_3": null
+  },
+  "decision": "PASS",
+  "evidence_scope": {
+    "real_reasoning": true,
+    "real_images": false,
+    "real_embedding_quality": false,
+    "sse_transport": false,
+    "postgres_checkpointer": true
+  },
+  "evidence_hash": "a79b1b36a20cf91cbdae396ea053654836a1f3a276e059fab264252a4b3c3114"
+}

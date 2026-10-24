@@ -2,7 +2,7 @@
 
 [返回功能学习总目录](README.md)
 
-管理员设置非密钥的运行策略，查看 Agent 运行状态、模型与工具调用次数、耗时、估算费用和失败阶段。新运行使用当时确认的配置快照。
+管理员设置非密钥的运行策略，查看 Agent 运行状态、模型与工具调用次数、耗时、估算费用和失败阶段。新运行使用当时确认的配置快照。当前新策略只接受 `deepseek-flash`；旧型号历史仍可查看，但不能用于新调用。迁移与价格更新见[后端配置说明](../../backend/README.md)。
 
 ## 1. 先看一个实际例子
 
@@ -45,7 +45,7 @@ flowchart TD
 
 **代码在哪里**
 
-[backend/app/admin/service.py](../../backend/app/admin/service.py) 的 `configure_runtime`。
+[backend/app/admin/service_runtime.py](../../backend/app/admin/service_runtime.py) 的 `configure_runtime`。
 
 ```python
 payload = command.model_dump(exclude={"reason", "confirm"})
@@ -86,13 +86,15 @@ if existing is not None:
 
 **代码在哪里**
 
-[backend/app/admin/service.py](../../backend/app/admin/service.py) 的 `admit_runtime_call`。
+[backend/app/admin/service_runtime.py](../../backend/app/admin/service_runtime.py) 的 `admit_runtime_call`。
 
 ```python
 self._repository.acquire_runtime_config_lock()
 active = self._repository.get_active_runtime_config()
 if active is None or not active.enabled:
     raise RuntimeAdmissionDenied("reasoning provider is disabled")
+if active.model_alias != "deepseek-flash":
+    raise RuntimeAdmissionDenied("reasoning model policy is retired; configure deepseek-flash with current prices")
 if active.single_call_cap_usd <= 0 or active.period_cap_usd <= 0:
     raise RuntimeAdmissionDenied("reasoning provider has no callable budget")
 response = self._runtime_response(active)
@@ -103,7 +105,7 @@ return RuntimeConfigAdmission(
 
 **为什么这样写**
 
-先检查启用和正预算，再绑定版本与安全快照。此段不是完整周期累计结算系统，不能仅凭两个正数检查就宣称费用绝不会越界。
+先检查启用、型号和正预算，再绑定版本与安全快照。旧别名可能被供应商路由到新模型，继续沿用旧身份和旧价格会让费用证据失真，因此必须通过后台追加正式型号与当前价格。此段不是完整周期累计结算系统，不能仅凭两个正数检查就宣称费用绝不会越界；真实评测的请求数与费用限制由独立采集器控制。
 
 **处理后变成什么，交给谁**
 
@@ -162,6 +164,7 @@ return AdminRunDetailResponse(
 |---|---|---|
 | 过期页面提交配置 | 版本冲突 | 要求读取新版本 |
 | 禁用或无可调用预算 | 准入拒绝 | 不进入新模型工作 |
+| 活动策略仍为旧型号 | 准入拒绝，历史可读 | 迁移后由管理员追加当前型号及价格 |
 | 查看失败详情 | 只选安全字段 | 不泄露原始用户内容 |
 
 ## 6. 自己验证一次
@@ -176,6 +179,8 @@ cd backend
 观察版本不可变、准入阻止与响应允许字段；测试不等于真实供应商账单核对。后面的锁等待说明保留了已有修复背景，不能把它当成本轮新执行的集成验收。
 
 本轮运行范围与结果见[总目录验证记录](README.md)。替身测试证明指定输入下的代码行为，不能替代真实模型效果、数据库并发或页面验收。
+
+2026-10-23 型号迁移验证：后端含真实 PostgreSQL 的全量测试 1111 项通过，新增覆盖历史配置可读、旧策略准入拒绝、正式型号请求与价格计算，以及未审核文字采集在构造 Provider 前终止。Ruff 与后端 mypy 通过；这不证明真实模型效果，真实样本仍待审核。
 
 ## 7. 读完应该能回答什么
 

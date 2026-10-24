@@ -129,6 +129,8 @@ class AdminRuntimeService(AdminServiceBase):
         active = self._repository.get_active_runtime_config()
         if active is None or not active.enabled:
             raise RuntimeAdmissionDenied("reasoning provider is disabled")
+        if active.model_alias != "deepseek-flash":
+            raise RuntimeAdmissionDenied("reasoning model policy is retired; configure deepseek-flash with current prices")
         if active.single_call_cap_usd <= 0 or active.period_cap_usd <= 0:
             raise RuntimeAdmissionDenied("reasoning provider has no callable budget")
         response = self._runtime_response(active)
@@ -190,7 +192,7 @@ class AdminRuntimeService(AdminServiceBase):
             id=version.id,
             version=version.version,
             provider=cast(Literal["deepseek"], version.provider),
-            model_alias=cast(Literal["deepseek-v4-flash"], version.model_alias),
+            model_alias=cast(Literal["deepseek-v4-flash", "deepseek-flash"], version.model_alias),
             enabled=version.enabled,
             single_call_cap_usd=version.single_call_cap_usd,
             period_cap_usd=version.period_cap_usd,

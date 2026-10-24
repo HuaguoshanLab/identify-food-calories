@@ -307,13 +307,20 @@ def test_real_adapter_capture_and_replay_are_isolated_from_frozen_expectations(
 
     model_data = json.loads(MODEL_DATASET.read_bytes())
     model_data["cases"] = model_data["cases"][:1]
+    # Only this isolated transport fixture is reviewed; repository labels remain pending.
+    model_data["evidence"] = "independently_reviewed"
+    model_data["review"] = {
+        "reviewer": "unit-test fixture, not a real approval",
+        "label_source": "isolated transport fixture",
+        "reviewed_cases_sha256": digest(model_data["cases"]),
+    }
     dataset_path = tmp_path / "model.json"
     dataset_path.write_text(json.dumps(model_data))
     settings = Settings(
         app_env="local",
         reasoning_provider_mode="deepseek",
         deepseek_api_key="test-key",
-        deepseek_model="deepseek-v4-flash",
+        deepseek_model="deepseek-flash",
         deepseek_price_snapshot_version="test-price-v1",
         deepseek_input_usd_per_m="1",
         deepseek_output_usd_per_m="2",
@@ -375,7 +382,7 @@ def test_real_adapter_capture_and_replay_are_isolated_from_frozen_expectations(
         )
     )
     assert result.value.items[0].food_name == "水煮蛋"
-    assert result.metadata.model_alias == "deepseek-v4-flash"
+    assert result.metadata.model_alias == "deepseek-flash"
     payload["source_hashes"] = {}
     payload["evidence_hash"] = digest(
         {k: v for k, v in payload.items() if k != "evidence_hash"}

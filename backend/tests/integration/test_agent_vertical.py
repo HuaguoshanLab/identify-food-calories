@@ -184,7 +184,7 @@ def test_real_pg_api_resumes_same_waiting_run_without_repeating_the_parse() -> N
             session.commit()
             AdminService(repository=SqlAlchemyAdminRepository(session), commit=session.commit, rollback=session.rollback).configure_runtime(
                 actor_user_id=admin.id, command_key=f"weight-test-{uuid.uuid4()}",
-                command=RuntimeConfigCommand(provider="deepseek", model_alias="deepseek-v4-flash", enabled=True,
+                command=RuntimeConfigCommand(provider="deepseek", model_alias="deepseek-flash", enabled=True,
                     single_call_cap_usd="0.03", period_cap_usd="3", input_usd_per_m="0.2", output_usd_per_m="0.8",
                     reason="isolated fake-provider weight recovery test", confirm=True),
             )

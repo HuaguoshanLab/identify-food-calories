@@ -135,7 +135,7 @@ def test_production_requires_explicit_safe_image_configuration() -> None:
         "smtp_password": "password",
         "reasoning_provider_mode": "deepseek",
         "deepseek_api_key": "test-key",
-        "deepseek_model": "deepseek-v4-flash",
+        "deepseek_model": "deepseek-flash",
         "deepseek_price_snapshot_version": "price-v1",
         "deepseek_input_usd_per_m": "1",
         "deepseek_output_usd_per_m": "1",
