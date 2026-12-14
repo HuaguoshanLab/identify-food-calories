@@ -108,13 +108,13 @@ components/ui → React / Base UI / 样式工具
 
 ## 质量门禁
 
-每个 feature 至少提供：严格 DTO/API 客户端测试、组件行为测试、必要的 HTTPX/真实 PostgreSQL 后端证据，以及与用户可见行为对应的 Playwright 路径。完成页面、表单、路由、图表或跨栈交互后，还必须经 Codex 内置浏览器通过真实产品页面和公开 API 验收。
+每个 feature 至少提供：严格 DTO/API 客户端测试、组件行为测试、必要的 HTTPX/真实 PostgreSQL 后端证据，以及与用户可见行为对应的 Playwright 路径。页面验收按[项目规则](../AGENTS.md)执行。
 
-浏览器验收不得通过直写数据库、伪造 token、调用内部函数或只看截图代替。只有 capability 责任或依赖方向改变时才更新架构文档。
+只有 capability 责任或依赖方向改变时才更新架构文档。
 
 ## 变更门禁
 
-1. 先在对应 feature `api/` 定义并校验公开 HTTP 合约，再写 Query/页面；禁止先写假数据页面。
+1. 新增或修改接口时，先在对应 feature `api/` 定义并校验公开 HTTP 合约，再写 Query/页面；禁止先写假数据页面。
 2. 新建 capability 根目录时记录稳定职责和非显然依赖；常规子目录不强制独立 README。
 3. 引入 UI 原语只允许官方 shadcn/Base UI registry，且不得引入新的图表库、远程字体或用户 H5 组件复制品。
 4. 后端 RBAC、审计、不可变目录版本、迁移和服务事务仍在 `backend/` 实现；后台前端不拥有这些规则。

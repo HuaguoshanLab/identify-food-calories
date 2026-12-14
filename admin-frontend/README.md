@@ -84,4 +84,4 @@ npm run typecheck && VITE_ADMIN_API_BASE_URL=/api/v1/admin npm run build
 
 ## 后续变更
 
-功能变更按 `AGENTS.md` 的 S/M/L 风险分级执行：先在所属 feature 定义严格 API 合约，再实现页面和范围匹配的测试。
+涉及接口变更时，先在所属 feature 定义严格 API 合约，再实现页面并按[项目规则](../AGENTS.md)验证受影响的路径。
