@@ -61,7 +61,7 @@ class AdminAccessService(AdminServiceBase):
         self.require_role(user_id=actor_user_id, required_role=UserRole.ADMIN)
         counts = self._repository.count_users_by_role()
         return AdminRoleListResponse(items=[
-            AdminRoleResponse(role="admin", label="管理员", description="可访问独立管理后台并执行受审计的管理操作。", account_count=counts.get("admin", 0), permissions=["查看后台数据", "管理营养目录和菜谱", "查看运行与操作审计", "管理管理员角色"]),
+            AdminRoleResponse(role="admin", label="管理员", description="可访问独立管理后台并执行受审计的管理操作。", account_count=counts.get("admin", 0), permissions=["查看运行概览与审计记录", "查看模型服务并调整文字模型运行策略", "查询账号与角色权限", "授予或撤销管理员权限"]),
             AdminRoleResponse(role="user", label="普通用户", description="只能访问自己的饮食分析、记录、计划和个人资料。", account_count=counts.get("user", 0), permissions=["使用用户端功能", "管理自己的数据"]),
         ])
 

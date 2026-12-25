@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./console.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -31,21 +32,20 @@
   --space-md: 1rem;
   --space-lg: 1.5rem;
   --space-xl: 2rem;
-  --background: oklch(0.976 0.004 248);
-  --foreground: oklch(0.205 0.026 265);
+  --background: #f5f8f6;
+  --foreground: #162f28;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.205 0.026 265);
-  --primary: oklch(0.488 0.111 166);
+  --primary: #16624b;
   --primary-foreground: oklch(0.985 0.003 264);
-  --muted: oklch(0.952 0.008 264);
-  --muted-foreground: oklch(0.446 0.025 266);
-  --border: oklch(0.878 0.012 264);
-  --ring: oklch(0.538 0.072 257);
+  --muted: #edf3ef;
+  --muted-foreground: #556962;
+  --border: #dfe8e3;
+  --ring: #25816b;
 }
 
-* {
-  box-sizing: border-box;
-  border-color: var(--border);
+@layer base {
+  * { box-sizing: border-box; border-color: var(--border) }
 }
 
 html {
@@ -69,7 +69,7 @@ button,
 input,
 select,
 textarea {
-  font: inherit;
+  font-family: inherit;
 }
 
 :focus-visible {

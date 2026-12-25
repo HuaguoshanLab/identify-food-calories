@@ -70,7 +70,7 @@ describe('layout foundations', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByRole('link', { name: '饮食健康 Agent' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'MealNote' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('main')).toHaveTextContent('登录')
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
@@ -142,6 +142,12 @@ describe('tab shell navigation', () => {
     ])
     expect(screen.getByRole('link', { name: '我的' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: '我的' })).toHaveClass('font-semibold', 'text-primary')
+    const indicator = navigation.querySelector('.tab-indicator')
+    expect(indicator).toHaveClass('bg-(--tab-selected)', 'pointer-events-none')
+    expect(indicator).toHaveAttribute('aria-hidden', 'true')
+    expect(indicator).toHaveStyle({ transform: 'translateX(300%)' })
+    expect(tabs.filter((tab) => tab.hasAttribute('aria-current'))).toHaveLength(1)
+    expect(navigation).toHaveClass('rounded-full', 'tab-dock')
     expect(navigation).toHaveClass('shrink-0')
     expect(navigation).not.toHaveClass('fixed')
     expect(within(navigation).getAllByRole('link')).toHaveLength(4)
@@ -157,10 +163,15 @@ describe('tab shell navigation', () => {
     expect(skipLink).toHaveAttribute('href', '#main-content')
     expect(skipLink).toHaveClass('focus:not-sr-only')
 
+    const navigation = screen.getByRole('navigation', { name: '主要导航' })
+    const indicator = navigation.querySelector('.tab-indicator')
     await user.click(screen.getByRole('link', { name: '计划' }))
+    expect(navigation.querySelector('.tab-indicator')).toBe(indicator)
+    expect(indicator).toHaveStyle({ transform: 'translateX(200%)' })
     expect(router.state.location.pathname).toBe('/app/plans')
 
     await act(() => router.navigate(-1))
+    expect(indicator).toHaveStyle({ transform: 'translateX(300%)' })
     expect(router.state.location.pathname).toBe('/app/me')
   })
 

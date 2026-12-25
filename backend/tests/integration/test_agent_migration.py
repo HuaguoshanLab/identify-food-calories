@@ -15,12 +15,10 @@ from sqlalchemy import create_engine, inspect, text
 from app.agent import models as agent_models
 from app.auth.models import Base
 from app.core.config import Settings, validate_test_database_configuration
-from app.nutrition import models as nutrition_models
 
 
 # Importing both modules is deliberate: one SQLAlchemy metadata object is the schema
 # contract.  The migration may not create tables that the ORM does not declare.
-_ = (agent_models, nutrition_models)
 
 AGENT_CORE_TABLES = {
     "agent_deletion_intents",
@@ -31,12 +29,6 @@ AGENT_CORE_TABLES = {
     "agent_runs",
     "agent_threads",
     "agent_vision_invocations",
-    "food_catalog_aliases",
-    "food_catalog_items",
-    "food_catalog_portions",
-    "nutrition_catalogs",
-    "nutrition_catalog_versions",
-    "nutrition_sources",
 }
 
 
@@ -166,6 +158,7 @@ def test_0006_round_trip_matches_agent_and_nutrition_metadata_without_seed_data(
         engine = create_engine(test_url)
         try:
             inspector = inspect(engine)
+            assert agent_models.AgentRun.__tablename__ in AGENT_CORE_TABLES
             assert _metadata_table_names() == AGENT_CORE_TABLES
             assert AGENT_CORE_TABLES <= set(inspector.get_table_names(schema="public"))
             with engine.connect() as connection:
@@ -175,6 +168,13 @@ def test_0006_round_trip_matches_agent_and_nutrition_metadata_without_seed_data(
             engine.dispose()
         _alembic("upgrade", "head")
         _assert_live_schema_matches_metadata(test_url)
+        engine = create_engine(test_url)
+        try:
+            names = set(inspect(engine).get_table_names())
+            assert not {"food_catalog_items", "nutrition_sources", "controlled_recipes"} & names
+            assert {"users", "meal_records", "meal_record_items", "diet_plan_versions"} <= names
+        finally:
+            engine.dispose()
 
         _alembic("downgrade", "0003")
         engine = create_engine(test_url)

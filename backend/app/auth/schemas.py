@@ -21,6 +21,7 @@ EmailAddress = Annotated[
 
 
 class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     email: EmailAddress
     password: str = Field(min_length=12, max_length=128)
 
@@ -38,22 +39,6 @@ class AccessTokenResponse(BaseModel):
 
 class VerificationCodeRequest(BaseModel):
     code: str = Field(pattern=r"^[0-9]{6}$")
-
-
-class VerificationPendingResponse(BaseModel):
-    masked_email: str
-    resend_available_at: datetime
-    expires_at: datetime
-
-
-class CodeDispatchAcceptedResponse(VerificationPendingResponse):
-    status: Literal["CODE_DISPATCH_ACCEPTED"] = "CODE_DISPATCH_ACCEPTED"
-
-
-class VerificationSuccessResponse(BaseModel):
-    status: Literal["EMAIL_VERIFIED"] = "EMAIL_VERIFIED"
-    message: Literal["邮箱验证成功，请登录。"] = "邮箱验证成功，请登录。"
-    next_action: Literal["login"] = "login"
 
 
 class PublicUser(BaseModel):

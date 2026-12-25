@@ -22,7 +22,6 @@ jobs:
       REASONING_PROVIDER_MODE: fake
       VISION_PROVIDER_MODE: fake
       MEMORY_PROVIDER_MODE: fake
-      EMBEDDING_PROVIDER_MODE: fake
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -111,11 +110,14 @@ jobs:
             spec: --config playwright.clarification.config.ts
           - app: admin-frontend
             spec: runtime-policy.spec.ts
+          - app: admin-frontend
+            spec: admin-management.spec.ts
+          - app: frontend
+            spec: agent.spec.ts
     env:
       REASONING_PROVIDER_MODE: fake
       VISION_PROVIDER_MODE: fake
       MEMORY_PROVIDER_MODE: fake
-      EMBEDDING_PROVIDER_MODE: fake
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

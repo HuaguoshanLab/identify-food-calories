@@ -5,9 +5,8 @@ from __future__ import annotations
 from app.core.tracing import traced
 
 import uuid
-import logging
+from decimal import Decimal
 from app.core.logging import observed
-import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
@@ -15,26 +14,17 @@ from typing import Protocol
 
 from sqlalchemy.orm import Session
 
-from app.planning.selection import MealSelectionPolicy, PlanningSearchBudget
-from app.nutrition.schemas import (
-    FoodSearchInput,
-    FoodSearchResult,
-    NutritionCalculationInput,
-    NutritionCalculationResult,
-    NutritionValidationInput,
-    NutritionValidationResult,
-)
-from app.nutrition.service import NutritionService
+from app.planning.selection import MealSelectionPolicy
+from app.planning.variety import MealHint, MenuHistory, repeated_slots
+from app.nutrition.estimates import validate_serving as _validate_serving
+from app.nutrition.estimates import RULE as PORTION_RULE, SOURCE as ESTIMATE_SOURCE
+
+__all__ = ["validate_serving", "PORTION_RULE", "ESTIMATE_SOURCE"]
 from app.core.tracing import DisabledTracingRuntime, TracingRuntime
-from app.providers.embedding.ports import EmbeddingProvider
 from app.retrieval.ports import RetrievedContextItem
 from app.memory.ports import MemoryProvider
 from app.planning.schemas import (
-    CONTROLLED_RECIPE_VERSION,
     DailyTarget,
-    MealCompositionResult,
-    ManagedRecipeCandidate,
-    PlanValidationAction,
     PlanValidationResult,
     PlanningProfileInput,
     PreferenceReview,
@@ -57,16 +47,6 @@ class CapturedPreferenceSummary:
 class NutritionToolAdapter(Protocol):
     """The graph's complete nutrition authority; it never receives a Repository."""
 
-    async def search_food_catalog(self, request: FoodSearchInput) -> FoodSearchResult: ...
-
-    def calculate_nutrition(
-        self, request: NutritionCalculationInput
-    ) -> NutritionCalculationResult: ...
-
-    def validate_nutrition_result(
-        self, request: NutritionValidationInput
-    ) -> NutritionValidationResult: ...
-
     def retrieve_personal_context(
         self, *, user_id: uuid.UUID, query: str, catalog_version: str | None = None
     ) -> list[RetrievedContextItem]: ...
@@ -79,29 +59,11 @@ class NutritionToolAdapter(Protocol):
 class PlanningToolAdapter(Protocol):
     """The planning graph's complete authority; it never receives a Session or repository."""
 
-    async def search_food_catalog(self, request: FoodSearchInput) -> FoodSearchResult: ...
-
-    def keep_replaceable_food_identities(
-        self,
-        *,
-        identities: tuple[tuple[uuid.UUID, str], ...],
-        affected_slot: MealSlot,
-        current_recipe_id: uuid.UUID,
-        preferences: PreferenceReview,
-    ) -> tuple[tuple[uuid.UUID, str], ...]: ...
-
-    def list_replacement_recipes(
-        self, *, food_id: uuid.UUID, catalog_version: str, affected_slot: MealSlot,
-        current_recipe_id: uuid.UUID, preferences: PreferenceReview,
-    ) -> tuple[ManagedRecipeCandidate, ...]: ...
+    def menu_history(self, *, user_id: uuid.UUID, thread_id: uuid.UUID) -> MenuHistory: ...
 
     def calculate_daily_target(
         self, *, profile: PlanningProfileInput, preferences: PreferenceReview
     ) -> TargetCalculationResult: ...
-
-    def compose_daily_plan(
-        self, *, user_id: uuid.UUID, target: DailyTarget, preferences: PreferenceReview, replan_count: int
-    ) -> MealCompositionResult: ...
 
     def validate_daily_plan(
         self, *, target: DailyTarget, meals: tuple[PlannedMeal, ...], allow_target_relaxation: bool
@@ -115,72 +77,78 @@ class PlanningToolAdapter(Protocol):
         self, *, user_id: uuid.UUID, run_id: uuid.UUID, statement: str
     ) -> tuple[CapturedPreferenceSummary, ...]: ...
 
-    def replace_planning_slot(
-        self,
-        *,
-        user_id: uuid.UUID,
-        target: DailyTarget,
-        preferences: PreferenceReview,
-        existing_meals: tuple[PlannedMeal, ...],
-        affected_slot: MealSlot,
-        feedback_intent: str,
-        selected_food_id: uuid.UUID | None = None,
-        selected_catalog_version: str | None = None,
-        selected_recipe_id: uuid.UUID | None = None,
-        selected_recipe_revision: int | None = None,
-        replan_count: int,
-    ) -> MealCompositionResult: ...
+
+@traced("nutrition.validate_nutrition_result")
+def validate_serving(values: dict[str, Decimal], grams: Decimal) -> dict[str, Decimal]:
+    return _validate_serving(values, grams)
 
 
-class NutritionServiceToolAdapter:
-    """Adapter keeps graph imports stable if the nutrition implementation evolves."""
+def meal_portion_guide(
+    target: DailyTarget, fixed: list[PlannedMeal], slot: MealSlot | None,
+) -> dict[str, dict[str, int]]:
+    """Suggest portion sizes from the existing target; never substitute for actual estimates."""
+    metrics = ("energy_kcal", "carbohydrate_g", "protein_g", "fat_g")
+    totals = {}
+    for metric in metrics:
+        bounds = getattr(target, metric)
+        midpoint = (bounds.lower + bounds.upper) / 2
+        remaining = midpoint - sum(getattr(meal.nutrients, metric) for meal in fixed)
+        totals[metric] = max(0, round(remaining))
+    if slot is not None:
+        return {slot.value: totals}
+    breakfast = {k: round(v * Decimal("0.30")) for k, v in totals.items()}
+    lunch = {k: round(v * Decimal("0.38")) for k, v in totals.items()}
+    dinner = {k: v - breakfast[k] - lunch[k] for k, v in totals.items()}
+    return {"breakfast": breakfast, "lunch": lunch, "dinner": dinner}
 
-    def __init__(
-        self,
-        *,
-        service: NutritionService,
-        context_service: object | None = None,
-        explicit_preference_capture_service: object | None = None,
-    ) -> None:
-        self._service = service
-        self._context_service = context_service
-        self._explicit_preference_capture_service = explicit_preference_capture_service
 
-    @observed("tool")
-    async def search_food_catalog(self, request: FoodSearchInput) -> FoodSearchResult:
-        return await self._service.search_food_catalog(request)
+class RepeatedMeals(ValueError):
+    def __init__(self, slots: list[str]) -> None:
+        super().__init__("meal variety check failed")
+        self.slots = slots
 
-    @observed("tool")
-    def calculate_nutrition(
-        self, request: NutritionCalculationInput
-    ) -> NutritionCalculationResult:
-        return self._service.calculate_nutrition(request)
 
-    @observed("tool")
-    def validate_nutrition_result(
-        self, request: NutritionValidationInput
-    ) -> NutritionValidationResult:
-        return self._service.validate_nutrition_result(request)
+def build_plan(result, *, existing, slot, preferences, food, intent, history: MenuHistory = MenuHistory()) -> tuple[PlannedMeal, ...]:
+    """Accept only the requested dishes and retain untouched meals verbatim."""
+    from app.planning.schemas import PlanningNutritionValues, REQUIRED_MEAL_SLOTS
+    from app.planning.selection import matches_exclusion, normalized_label
 
-    @observed("tool")
-    def retrieve_personal_context(self, *, user_id: uuid.UUID, query: str, catalog_version: str | None = None) -> list[RetrievedContextItem]:
-        if self._context_service is None:
-            return []
-        return self._context_service.retrieve(user_id=user_id, query=query, catalog_version=catalog_version)  # type: ignore[union-attr,attr-defined,arg-type]
-
-    @observed("tool")
-    def capture_explicit_preferences(
-        self, *, user_id: uuid.UUID, run_id: uuid.UUID, statement: str
-    ) -> tuple[CapturedPreferenceSummary, ...]:
-        if self._explicit_preference_capture_service is None:
-            return ()
-        captured = self._explicit_preference_capture_service.capture_explicit_preferences(  # type: ignore[union-attr,attr-defined]
-            user_id=user_id, source_run_id=run_id, statement=statement
+    required = (slot,) if slot else REQUIRED_MEAL_SLOTS
+    proposed = {MealSlot(d.slot): d for d in result.meals}
+    if len(proposed) != len(result.meals) or set(proposed) != set(required):
+        raise ValueError("invalid slots")
+    meals = {m.slot: m for m in existing}
+    for key in required:
+        dish = proposed[key]
+        labels = (dish.name, dish.method, dish.flavour, *dish.ingredients)
+        if food and not any(normalized_label(food) in normalized_label(label) for label in labels):
+            raise ValueError("requested dish missing")
+        if intent == "lighter" and "清淡" not in dish.flavour:
+            raise ValueError("lighter dish required")
+        grams = Decimal(dish.grams)
+        meals[key] = PlannedMeal(
+            slot=key, recipe_id=uuid.uuid5(uuid.NAMESPACE_URL, "ai-meal:" + normalized_label(dish.name)),
+            display_name=dish.name, portion_description=f"{dish.grams} 克", portion_grams=grams,
+            method_tags=(dish.method,), flavour_tags=(dish.flavour,), ingredients=tuple(dish.ingredients),
+            matched_preference_summaries=tuple(p for p in preferences.taste_preferences if p in labels),
+            nutrients=PlanningNutritionValues(**validate_serving(dish.nutrition.model_dump(), grams)),
         )
-        return tuple(
-            CapturedPreferenceSummary(category=ledger.category, canonical_text=ledger.canonical_text, scope=ledger.scope)
-            for ledger in captured
-        )
+    for meal in meals.values():
+        if matches_exclusion(preferences.exclusions, (meal.display_name, *meal.ingredients,
+                                                      *meal.flavour_tags, *meal.method_tags)):
+            raise ValueError("excluded ingredient")
+    if slot:
+        history = MenuHistory(tuple(
+            MealHint(m.slot.value, m.display_name, "、".join(m.method_tags)) for m in existing
+        ))
+    repeats = repeated_slots(
+        tuple(MealHint(d.slot, d.name, d.method) for d in result.meals), history,
+        specific_request=bool(food) or intent == "lighter",
+        rotate_staples=slot is None and not preferences.taste_preferences and not preferences.exclusions,
+    )
+    if repeats:
+        raise RepeatedMeals(repeats)
+    return tuple(meals[key] for key in REQUIRED_MEAL_SLOTS)
 
 
 class SessionNutritionToolAdapter:
@@ -195,70 +163,14 @@ class SessionNutritionToolAdapter:
         *,
         session_factory: Callable[[], Session],
         memory_provider: MemoryProvider | None = None,
-        embedding_provider: EmbeddingProvider | None = None,
         tracing: TracingRuntime | None = None,
-        planning_search_budget: PlanningSearchBudget | None = None,
         planning_selection_policy: MealSelectionPolicy | None = None,
     ) -> None:
-        self._planning_search_budget = planning_search_budget
         self._planning_selection_policy = planning_selection_policy
         self._session_factory = session_factory
         self._memory_provider = memory_provider
-        self._embedding_provider = embedding_provider
         self._tracing = tracing or DisabledTracingRuntime()
 
-    def _service(self) -> tuple[Session, NutritionService]:
-        from app.nutrition.repository import SqlAlchemyNutritionRepository
-        from app.nutrition.search_repository import SqlAlchemyHybridFoodSearchRepository
-
-        session = self._session_factory()
-        repository = SqlAlchemyNutritionRepository(session)
-        return session, NutritionService(
-            repository=repository,
-            search_repository=SqlAlchemyHybridFoodSearchRepository(session),
-            embedding_provider=self._embedding_provider,
-            tracing=self._tracing,
-        )
-
-    @observed("tool")
-    async def search_food_catalog(self, request: FoodSearchInput) -> FoodSearchResult:
-        return await asyncio.to_thread(self._search_food_catalog_in_thread, request)
-
-    def _search_food_catalog_in_thread(self, request: FoodSearchInput) -> FoodSearchResult:
-        """Keep one synchronous Session confined to the worker thread that consumes it.
-
-        The service owns an async embedding call, so the worker owns a short-lived event loop
-        rather than leaking its Session back to the graph event loop.
-        """
-
-        session, service = self._service()
-        try:
-            with asyncio.Runner() as runner:
-                return runner.run(service.search_food_catalog(request))
-        finally:
-            session.close()
-
-    @observed("tool")
-    def calculate_nutrition(
-        self, request: NutritionCalculationInput
-    ) -> NutritionCalculationResult:
-        session, service = self._service()
-        try:
-            return service.calculate_nutrition(request)
-        finally:
-            session.close()
-
-    @observed("tool")
-    def validate_nutrition_result(
-        self, request: NutritionValidationInput
-    ) -> NutritionValidationResult:
-        session, service = self._service()
-        try:
-            return service.validate_nutrition_result(request)
-        finally:
-            session.close()
-
-    @observed("tool")
     def retrieve_personal_context(self, *, user_id: uuid.UUID, query: str, catalog_version: str | None = None) -> list[RetrievedContextItem]:
         from app.memory.providers import FakeMemoryProvider
         from app.memory.repository import SqlAlchemyMemoryLedgerRepository
@@ -299,164 +211,33 @@ class SessionNutritionToolAdapter:
         finally:
             session.close()
 
+    def menu_history(self, *, user_id: uuid.UUID, thread_id: uuid.UUID) -> MenuHistory:
+        from app.planning.archive_repository import SqlAlchemyPlanArchiveRepository
+        from app.planning.archive_service import PlanArchiveService
+
+        with self._session_factory() as session:
+            archive = PlanArchiveService(repository=SqlAlchemyPlanArchiveRepository(session))
+            return archive.menu_history(user_id, thread_id)
+
     def _planning_service(self):
-        """Create deterministic planning services behind the same narrow runtime adapter."""
-
-        from app.nutrition.repository import SqlAlchemyNutritionRepository
-        from app.nutrition.service import NutritionService
-        from app.planning.repository import SqlAlchemyPlanningProfileRepository
         from app.planning.service import PlanningService
-        from app.nutrition.snapshot import NutritionScanSnapshot
-
-        session = self._session_factory()
-        repository = SqlAlchemyPlanningProfileRepository(session)
-        nutrition_snapshot = NutritionScanSnapshot(SqlAlchemyNutritionRepository(session))
-        return session, PlanningService(
-            repository=repository,
-            search_budget=self._planning_search_budget,
-            selection_policy=self._planning_selection_policy,
-            nutrition_snapshot=nutrition_snapshot,
-            nutrition_port=NutritionService(
-                repository=nutrition_snapshot,
-                tracing=self._tracing,
-            ),
-        )
+        return PlanningService(selection_policy=self._planning_selection_policy)
 
     @observed("tool")
     @traced("planning.target")
     def calculate_daily_target(
         self, *, profile: PlanningProfileInput, preferences: PreferenceReview
     ) -> TargetCalculationResult:
-        session, service = self._planning_service()
-        try:
-            return service.calculate_daily_target(profile, preferences)
-        finally:
-            session.close()
-
-    @observed("tool")
-    @traced("planning.compose")
-    def compose_daily_plan(
-        self, *, user_id: uuid.UUID, target: DailyTarget, preferences: PreferenceReview, replan_count: int
-    ) -> MealCompositionResult:
-        # Managed candidates carry their catalog version.  Do not pin the planner to a seed
-        # catalog, or newly imported admin candidates can never enter a meal plan.
-        session, service = self._planning_service()
-        try:
-            return service.compose_daily_meals(
-                user_id=user_id,
-                target=target,
-                catalog_version=None,
-                preferences=preferences,
-                recipe_version=CONTROLLED_RECIPE_VERSION,
-            )
-        finally:
-            session.close()
-
-    @observed("tool")
-    @traced("planning.identities")
-    def keep_replaceable_food_identities(
-        self,
-        *,
-        identities: tuple[tuple[uuid.UUID, str], ...],
-        affected_slot: MealSlot,
-        current_recipe_id: uuid.UUID,
-        preferences: PreferenceReview,
-    ) -> tuple[tuple[uuid.UUID, str], ...]:
-        session, service = self._planning_service()
-        try:
-            return service.keep_replaceable_food_identities(
-                identities=identities,
-                affected_slot=affected_slot,
-                exclude_recipe_ids=(current_recipe_id,),
-                preferences=preferences,
-            )
-        finally:
-            session.close()
-
-    @observed("tool")
-    @traced("planning.recipes")
-    def list_replacement_recipes(
-        self, *, food_id: uuid.UUID, catalog_version: str, affected_slot: MealSlot,
-        current_recipe_id: uuid.UUID, preferences: PreferenceReview,
-    ) -> tuple[ManagedRecipeCandidate, ...]:
-        session, service = self._planning_service()
-        try:
-            return service.list_replacement_recipes(
-                food_id=food_id, catalog_version=catalog_version, affected_slot=affected_slot,
-                exclude_recipe_ids=(current_recipe_id,), preferences=preferences,
-            )
-        finally:
-            session.close()
-
-    @observed("tool")
-    @traced("planning.replace")
-    def replace_planning_slot(
-        self,
-        *,
-        user_id: uuid.UUID,
-        target: DailyTarget,
-        preferences: PreferenceReview,
-        existing_meals: tuple[PlannedMeal, ...],
-        affected_slot: MealSlot,
-        feedback_intent: str,
-        selected_food_id: uuid.UUID | None = None,
-        selected_catalog_version: str | None = None,
-        selected_recipe_id: uuid.UUID | None = None,
-        selected_recipe_revision: int | None = None,
-        replan_count: int,
-    ) -> MealCompositionResult:
-        # PlanningService owns candidate eligibility; this adapter only preserves untouched slots.
-        session, service = self._planning_service()
-        try:
-            current = next((meal for meal in existing_meals if meal.slot is affected_slot), None)
-            if current is None:
-                return MealCompositionResult(action=PlanValidationAction.NEEDS_INPUT, safe_message="请选择早餐、午餐或晚餐。")
-            replacement_plan = service.compose_daily_meals(
-                user_id=user_id,
-                target=target,
-                fixed_meals=tuple(meal for meal in existing_meals if meal.slot is not affected_slot),
-                feedback_intent=feedback_intent,
-                catalog_version=None,
-                preferences=preferences,
-                recipe_version=CONTROLLED_RECIPE_VERSION,
-                exclude_recipe_ids=(current.recipe_id,),
-                required_food_id=selected_food_id,
-                required_catalog_version=selected_catalog_version,
-                required_slot=affected_slot,
-                required_recipe_id=selected_recipe_id,
-                required_recipe_revision=selected_recipe_revision,
-            )
-            if replacement_plan.action is not PlanValidationAction.PASS:
-                return replacement_plan
-            replacement = next(meal for meal in replacement_plan.meals if meal.slot is affected_slot)
-            return MealCompositionResult(
-                action=PlanValidationAction.PASS,
-                meals=tuple(replacement if meal.slot is affected_slot else meal for meal in existing_meals),
-                safe_message="已替换指定餐次并保留其余餐次。",
-            )
-        finally:
-            session.close()
+        return self._planning_service().calculate_daily_target(profile, preferences)
 
     @observed("tool")
     @traced("planning.validate")
     def validate_daily_plan(
         self, *, target: DailyTarget, meals: tuple[PlannedMeal, ...], allow_target_relaxation: bool
     ) -> PlanValidationResult:
-        session, service = self._planning_service()
-        try:
-            result = service.validate_plan(
-                target=target,
-                meals=meals,
-                allow_target_relaxation=allow_target_relaxation,
-            )
-            logging.getLogger("app.planning.diagnostics").info(
-                "planning_validation action=%s rule=%s relaxation=%s",
-                result.action.value, result.rule_id, allow_target_relaxation,
-                extra={"event": "planning_validation", "reason": result.rule_id, "status": result.action.value, "metrics": {"relaxation": allow_target_relaxation}},
-            )
-            return result
-        finally:
-            session.close()
+        return self._planning_service().validate_plan(
+            target=target, meals=meals, allow_target_relaxation=allow_target_relaxation,
+        )
 
     @observed("tool")
     @traced("planning.profile")

@@ -19,6 +19,7 @@ from app.planning.archive_schemas import (
 )
 from app.planning.models import DietPlan, DietPlanVersion
 from app.planning.schemas import PlanningNutritionValues
+from app.planning.variety import MealHint, MenuHistory
 
 
 class PlanUnavailable(LookupError):
@@ -105,10 +106,9 @@ class PlanArchiveService:
             "formula_version": command.formula_version,
             "graph_version": command.graph_version,
             "tool_version": command.tool_version,
-            "recipes": [*self.repo.recipe_versions(tuple(
-                identity for identity in command.recipe_ids
-                if identity not in {item.recipe_id for item in command.component_recipes}
-            )), *(item.model_dump(mode="json") for item in command.component_recipes)],
+            "source_kind": "ai_estimate",
+            "recipes": [{"recipe_id": str(identity), "source_kind": "ai_estimate"}
+                        for identity in command.recipe_ids],
         }
         self.repo.add_version(
             DietPlanVersion(
@@ -125,6 +125,29 @@ class PlanArchiveService:
             )
         )
         self.repo.flush()
+
+    def menu_history(self, user_id: uuid.UUID, thread_id: uuid.UUID) -> MenuHistory:
+        # Match record_completion's local date even when generation crosses midnight.
+        zone = self.repo.time_zone(user_id)
+        started = self.repo.thread_start(user_id, thread_id)
+        if zone is None or started is None:
+            raise PlanArchiveConflict("无法确定计划日期，请重试。")
+        day = started.astimezone(ZoneInfo(zone)).date()
+        previous: tuple[MealHint, ...] = ()
+        recent: list[MealHint] = []
+        earlier_today: list[MealHint] = []
+        for saved_day, version in self.repo.recent_versions(user_id, day):
+            report = PlanReport.model_validate(version.report)
+            hints = tuple(
+                MealHint(meal.slot.value, meal.display_name[:100], "、".join(meal.method_tags)[:24])
+                for meal in report.meals if meal.slot.value != "snack"
+            )
+            if saved_day == day and not previous:
+                previous = hints
+            else:
+                group = earlier_today if saved_day == day else recent
+                group.extend(hint for hint in hints if hint not in previous and hint not in earlier_today and hint not in recent)
+        return MenuHistory(previous=previous, recent=tuple(recent), earlier_today=tuple(earlier_today))
 
     def today(self, user_id: uuid.UUID) -> TodayPlan:
         zone = self.repo.time_zone(user_id)

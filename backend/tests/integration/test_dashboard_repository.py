@@ -12,7 +12,7 @@ from app.agent.models import AgentRun, AgentThread
 from app.auth.models import User, UserRole
 from app.dashboard.repository import SqlAlchemyDashboardRepository
 from app.dashboard.schemas import DashboardHistoryCursor
-from app.records.models import DashboardTimezonePreference, MealRecord
+from app.records.models import DashboardTimezonePreference, MealRecord, MealRecordItem
 
 
 pytestmark = pytest.mark.skipif(
@@ -83,6 +83,14 @@ def test_history_keyset_uses_date_timestamp_and_id_without_leaks_or_duplicates(d
     foreign = _record(user_id=other.id, thread_id=other_thread.id, run_id=other_run.id, day=date(2026, 9, 3), at=timestamp)
     db_session.add_all([first, second, foreign])
     db_session.flush()
+    for position, name, user in [(2, "牛奶", owner), (0, "水煮蛋", owner), (1, "已删除", owner), (3, "其他用户", other)]:
+        db_session.add(MealRecordItem(
+            id=uuid.uuid4(), record_id=first.id, user_id=user.id, position=position, display_name=name,
+            food_reference="fixture", nutrition_catalog_version="test", grams=100, energy_kcal=100,
+            protein_g=10, fat_g=5, carbohydrate_g=10, created_at=timestamp, updated_at=timestamp,
+            deleted_at=timestamp if position == 1 else None,
+        ))
+    db_session.flush()
     repository = SqlAlchemyDashboardRepository(db_session)
 
     page_one = repository.get_history_page(user_id=owner.id, cursor=None, limit=1)
@@ -91,6 +99,7 @@ def test_history_keyset_uses_date_timestamp_and_id_without_leaks_or_duplicates(d
 
     assert {page_one[0].id, page_two[0].id} == {first.id, second.id}
     assert page_one[0].id != page_two[0].id
+    assert {row.id: row.food_names for row in [*page_one, *page_two]} == {first.id: ["水煮蛋", "牛奶"], second.id: None}
 
 
 def test_confirmed_dashboard_timezone_is_tenant_scoped_and_has_no_default(db_session) -> None:

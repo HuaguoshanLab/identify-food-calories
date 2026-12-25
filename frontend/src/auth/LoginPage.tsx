@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { PasswordInput } from './PasswordInput'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
@@ -60,46 +61,44 @@ export function LoginPage() {
   const submitting = form.formState.isSubmitting
 
   return (
-    <AuthEntryPage title="欢迎回来" description="登录后继续管理你的饮食与登录会话。">
-      <form className="mt-6 flex flex-col gap-4" noValidate onSubmit={form.handleSubmit(onSubmit)}>
+    <AuthEntryPage title="欢迎回来" description="登录后，继续记录你的饮食。">
+      <form className="mt-7 flex flex-col gap-5" noValidate onSubmit={form.handleSubmit(onSubmit)}>
         {logoutWarning ? <Alert><AlertDescription>{logoutWarning}</AlertDescription></Alert> : null}
         {formError ? <Alert variant="destructive"><AlertDescription>{formError}</AlertDescription></Alert> : null}
-        {success ? <p role="status" aria-live="polite" className="text-sm text-muted-foreground">{success}</p> : null}
+        {success ? <p role="status" aria-live="polite" className="rounded-lg bg-accent px-3 py-2 text-sm text-accent-foreground">{success}</p> : null}
         <div className="grid gap-2">
-          <Label htmlFor="login-email" className="text-base">邮箱</Label>
+          <Label htmlFor="login-email" className="text-sm font-semibold">邮箱</Label>
           <Input
             id="login-email"
-            type="email"
+            type="email" placeholder="name@example.com"
             inputMode="email"
             autoComplete="email"
             aria-describedby={form.formState.errors.email ? 'login-email-error' : undefined}
             aria-invalid={Boolean(form.formState.errors.email)}
             disabled={submitting}
-            className="h-11 text-base"
+            className="h-12 text-base"
             {...form.register('email')}
           />
           {form.formState.errors.email ? <p id="login-email-error" className="text-sm text-destructive">{form.formState.errors.email.message}</p> : null}
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="login-password" className="text-base">密码</Label>
-          <Input
-            id="login-password"
-            type="password"
+          <Label htmlFor="login-password" className="text-sm font-semibold">密码</Label>
+          <PasswordInput id="login-password"
             autoComplete="current-password"
             aria-describedby={form.formState.errors.password ? 'login-password-error' : undefined}
             aria-invalid={Boolean(form.formState.errors.password)}
             disabled={submitting}
-            className="h-11 text-base"
+            className="h-12 text-base"
             {...form.register('password')}
           />
           {form.formState.errors.password ? <p id="login-password-error" className="text-sm text-destructive">{form.formState.errors.password.message}</p> : null}
         </div>
-        <Button disabled={submitting} className="h-11 w-full cursor-pointer text-base font-semibold" type="submit">
+        <Button disabled={submitting} className="mt-1 h-12 w-full text-base font-semibold" type="submit">
           登录并继续{submitting ? '…' : ''}
         </Button>
-        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-          <Link className="text-foreground underline underline-offset-4 hover:text-primary" to="/forgot-password">忘记密码？</Link>
-          <Link className="text-foreground underline underline-offset-4 hover:text-primary" to="/register">创建账号</Link>
+        <div className="flex flex-wrap justify-between gap-x-4 gap-y-2 text-sm">
+          <Link className="inline-flex min-h-11 items-center font-medium text-primary hover:underline" to="/forgot-password">忘记密码？</Link>
+          <Link className="inline-flex min-h-11 items-center font-medium text-primary hover:underline" to="/register">创建账号</Link>
         </div>
       </form>
     </AuthEntryPage>

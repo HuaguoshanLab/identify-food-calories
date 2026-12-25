@@ -15,6 +15,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.accounts.repository import SqlAlchemyAccountRecoveryRepository
 from app.auth.models import AuthSession, RefreshToken, User, VerificationChallenge
 from app.auth.repository import SqlAlchemyAuthRepository
 from app.core.config import Settings, validate_test_database_configuration
@@ -63,12 +64,6 @@ def test_auth_migrations_rebuild_an_empty_isolated_database() -> None:
             "agent_invocations",
             "agent_leases",
             "agent_deletion_intents",
-            "nutrition_catalogs",
-            "nutrition_catalog_versions",
-            "nutrition_sources",
-            "food_catalog_items",
-            "food_catalog_aliases",
-            "food_catalog_portions",
         } <= set(inspector.get_table_names())
         assert {item["name"] for item in inspector.get_check_constraints("users")} == {
             "ck_users_email_normalized",
@@ -118,10 +113,11 @@ def test_repository_flushes_without_committing_and_database_enforces_contracts(
             expires_at=now + timedelta(days=30),
         )
     )
-    challenge = repository.add_challenge(
+    recovery = SqlAlchemyAccountRecoveryRepository(db_session)
+    challenge = recovery.add_challenge(
         VerificationChallenge(
             user_id=user.id,
-            purpose="registration",
+            purpose="password_reset",
             context_digest="context-a",
             code_digest="code-a",
             created_at=now,
@@ -142,8 +138,8 @@ def test_repository_flushes_without_committing_and_database_enforces_contracts(
 
     assert db_session.in_transaction()
     assert repository.get_user_by_email("person@example.com") is user
-    assert repository.get_current_challenge_for_update(
-        context_digest="context-a", purpose="registration"
+    assert recovery.get_current_challenge_for_update(
+        context_digest="context-a", purpose="password_reset"
     ) is challenge
     assert repository.get_refresh_token_for_update("refresh-a") is refresh
 

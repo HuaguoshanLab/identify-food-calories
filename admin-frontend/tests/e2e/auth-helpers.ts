@@ -50,10 +50,17 @@ export async function registerAndVerify(page: Page, request: APIRequestContext, 
   await page.getByLabel('邮箱').fill(account.email)
   await page.getByLabel('密码', { exact: true }).fill(account.password)
   await page.getByLabel('确认密码').fill(account.password)
-  await page.getByRole('button', { name: '发送验证码' }).click()
-  await expect(page.getByRole('heading', { name: '验证邮箱' })).toBeVisible()
+  await page.getByRole('button', { name: '注册并前往登录' }).click()
+  await expect(page.getByLabel('6 位邮箱验证码')).toHaveCount(0)
+  await expect(page).toHaveURL(/\/login$/)
+  // An administrator must still prove mailbox ownership before promotion.
+  await page.goto(userFrontendUrl + '/forgot-password')
+  await page.getByLabel('邮箱').fill(account.email)
+  await page.getByRole('button', { name: '发送重置验证码' }).click()
   await page.getByLabel('6 位邮箱验证码').fill(await readVerificationCode(request, account.email))
-  await page.getByRole('button', { name: '验证并激活账号' }).click()
+  await page.getByLabel('新密码', { exact: true }).fill(account.password)
+  await page.getByLabel('确认新密码').fill(account.password)
+  await page.getByRole('button', { name: '更新密码' }).click()
   await expect(page).toHaveURL(/\/login$/)
 }
 

@@ -1,7 +1,7 @@
 """Tenant-bound archive adapter; commits belong to the calling application service."""
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import User
 from app.agent.models import AgentThread, AgentEvent
 from app.records.models import DashboardTimezonePreference
-from app.planning.models import DietPlan, DietPlanVersion, ControlledRecipe, ManagedRecipeCandidate
+from app.planning.models import DietPlan, DietPlanVersion
 
 
 class SqlAlchemyPlanArchiveRepository:
@@ -28,6 +28,30 @@ class SqlAlchemyPlanArchiveRepository:
                 DashboardTimezonePreference.user_id == user_id
             )
         )
+
+    def thread_start(self, user_id: uuid.UUID, thread_id: uuid.UUID) -> datetime | None:
+        return self.session.scalar(select(AgentThread.created_at).where(
+            AgentThread.user_id == user_id, AgentThread.id == thread_id,
+        ))
+
+    def recent_versions(self, user_id: uuid.UUID, day: date) -> list[tuple[date, DietPlanVersion]]:
+        # Latest version per previous day, plus up to three versions for today.
+        rows = self.session.execute(
+            select(DietPlan.plan_date, DietPlanVersion)
+            .join(DietPlanVersion, DietPlanVersion.plan_id == DietPlan.id)
+            .where(
+                DietPlan.user_id == user_id,
+                DietPlanVersion.user_id == user_id,
+                DietPlan.deleted_at.is_(None),
+                DietPlanVersion.report.is_not(None),
+                DietPlan.plan_date.between(day - timedelta(days=7), day),
+                (DietPlanVersion.version == DietPlan.current_version)
+                | ((DietPlan.plan_date == day) & (DietPlanVersion.version > DietPlan.current_version - 3)),
+            )
+            .order_by(DietPlan.plan_date.desc(), DietPlanVersion.version.desc())
+            .limit(10)
+        )
+        return [(date_, version) for date_, version in rows]
 
     def by_id(self, user_id: uuid.UUID, plan_id: uuid.UUID) -> DietPlan | None:
         return self.session.scalar(
@@ -139,32 +163,3 @@ class SqlAlchemyPlanArchiveRepository:
             .limit(1)
         )
         return event is not None
-
-    def recipe_versions(self, ids: tuple[uuid.UUID, ...]) -> list[dict[str, str]]:
-        controlled = self.session.scalars(
-            select(ControlledRecipe).where(ControlledRecipe.id.in_(ids))
-        )
-        versions = [
-            {
-                "recipe_id": str(row.id),
-                "source_kind": "controlled_recipe",
-                "recipe_version": row.recipe_version,
-                "catalog_version": row.catalog_version,
-                "audit_version": row.audit_version,
-            }
-            for row in controlled
-        ]
-        managed = self.session.scalars(
-            select(ManagedRecipeCandidate).where(ManagedRecipeCandidate.id.in_(ids))
-        )
-        versions.extend(
-            {
-                "recipe_id": str(row.id),
-                "source_kind": "managed_recipe_candidate",
-                "recipe_version": f"managed-candidate.v{row.revision}",
-                "catalog_version": row.nutrition_catalog_version,
-                "audit_version": f"candidate-revision.v{row.revision}",
-            }
-            for row in managed
-        )
-        return versions

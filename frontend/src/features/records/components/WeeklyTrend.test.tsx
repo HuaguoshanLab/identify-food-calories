@@ -19,5 +19,24 @@ describe('WeeklyTrend', () => {
     point.focus()
     fireEvent.keyDown(point, { key: 'ArrowRight' })
     expect(screen.getByRole('button', { name: /9月2日.*200 kcal/ })).toHaveFocus()
+    expect(screen.getByText('9月2日 200 kcal · 1 餐')).toBeVisible()
+    fireEvent.click(point)
+    expect(screen.getByText('9月1日 100 kcal · 0 餐')).toBeVisible()
+  })
+
+  it('没有记录时提示如何开始，不把零值画成真实趋势', () => {
+    render(<WeeklyTrend week={week.map(day => ({ ...day, meal_count: 0, totals: { ...day.totals, energy_kcal: '0' } }))} />)
+    expect(screen.getByText(/近七日还没有记录/)).toBeVisible()
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  it('区分漏记和将来的日期，曲线不会将缺失日当成零摄入', () => {
+    const sparse = week.map((day, i) => i === 1 || i === 3 ? day : { ...day, meal_count: 0, totals: { ...day.totals, energy_kcal: '0' } })
+    render(<WeeklyTrend today="2026-09-04" week={sparse} />)
+    expect(screen.getByRole('img').querySelector('path')?.getAttribute('d')).not.toContain('L')
+    fireEvent.click(screen.getByRole('button', { name: '9月3日 暂无记录' }))
+    expect(screen.getByText('9月3日 · 暂无记录')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '9月5日 尚未到来' }))
+    expect(screen.getByText('9月5日 · 尚未到来')).toBeVisible()
   })
 })

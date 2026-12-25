@@ -11,9 +11,6 @@ from typing import cast
 from app.agent.graph import MealAnalysisGraph
 from app.agent.state import AgentNextAction, AgentRuntimeStatus, MealAgentState, StateCandidate, StateImageReference
 from app.agent.tools import NutritionToolAdapter
-from app.agent.tools import NutritionServiceToolAdapter
-from app.nutrition.schemas import QualifiedFood, NutritionValues
-from app.nutrition.service import NutritionService
 from app.providers.reasoning.dto import ProviderFailureKind
 from app.providers.reasoning.fake import FakeReasoningModelProvider
 from app.providers.vision.dto import VisionMealItemDTO
@@ -31,27 +28,8 @@ class _UnusedTools:
         raise AssertionError(f"missing grams must interrupt before validation: {request!r}")
 
 
-class _FoodRepository:
-    def __init__(self, food: QualifiedFood) -> None:
-        self._food = food
-
-    def search_qualified_foods(self, *, normalized_query: str, limit: int) -> list[QualifiedFood]:
-        return [self._food] if normalized_query == "米饭" else []
-
-    def get_qualified_food(self, *, food_id: uuid.UUID, catalog_version: str) -> QualifiedFood | None:
-        return self._food if (food_id, catalog_version) == (self._food.id, self._food.catalog_version) else None
-
-
-def _nutrition_tools() -> NutritionToolAdapter:
-    food = QualifiedFood(
-        id=uuid.uuid4(), canonical_name="熟米饭", catalog_version="fdc-test-v1",
-        prepared_state="cooked", source_name="test-source", source_url="https://example.test/source",
-        license_name="CC0", aliases=("米饭",),
-        nutrients_per_100g=NutritionValues(
-            energy_kcal=Decimal("130"), protein_g=Decimal("2.7"), fat_g=Decimal("0.3"), carbohydrate_g=Decimal("28"),
-        ),
-    )
-    return NutritionServiceToolAdapter(service=NutritionService(repository=_FoodRepository(food)))
+def _nutrition_tools():
+    return _UnusedTools()
 
 
 def _state() -> MealAgentState:
@@ -105,7 +83,8 @@ def test_vision_items_become_safe_estimated_state_and_one_combined_clarification
     assert result.items[0].is_estimated is False
     assert result.items[0].estimate_confidence == Decimal("0.6")
     assert len(result.clarification_questions) == 1
-    assert result.clarification_questions[0].field == "grams"
+    assert result.clarification_questions[0].field == "preparation"
+    assert result.items[0].nutrients is None
     assert len(vision.calls) == 1
     serialized = result.model_dump_json()
     assert "base64" not in serialized and "normalized-image-bytes" not in serialized

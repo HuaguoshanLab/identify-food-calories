@@ -19,8 +19,7 @@
 | `PublicPages.tsx` | 落地页与隐私/条款的纯内容组件；它们交由 `PublicAuthLayout` 提供 H5 视口、品牌入口和唯一滚动区。`AuthEntryPage` 继续为认证表单提供共用内容结构。 |
 | `PublicRoutes.test.tsx` | 公开路由、主次 CTA、法律页公开滚动边界、受保护入口和无后台表面证据 |
 | `LoginPage.tsx` | 登录表单与统一、非枚举错误映射；不持久化 access token |
-| `RegisterPage.tsx` | 注册与非枚举验证码分发；只发送 email/password |
-| `RegisterVerifyPage.tsx` | 注册验证码、掩码邮箱、冷却、重发和显式错误恢复 |
+| `RegisterPage.tsx` | 邮箱密码直接注册，成功进入登录页；只发送 email/password |
 | `ForgotPasswordPage.tsx` | 密码恢复申请壳；等待后端恢复 API 合约 |
 | `ResetPasswordPage.tsx` | 缺少有效恢复上下文时的安全重置入口 |
 | `api.ts` | 受控注册、验证、登录、refresh 与 `/users/me` API 适配器；默认走同源 `/api/v1`，生产绝不把回环 API 地址编进 bundle，也不暴露 Cookie 或 token |

@@ -3,7 +3,7 @@ import { promisify } from 'node:util'
 
 import { expect, test } from '@playwright/test'
 
-import { clearMailbox, login, registerAndActivate, type E2eAccount } from './auth-helpers'
+import { clearMailbox, login, resetPasswordThroughUi, registerAndActivate, type E2eAccount } from './auth-helpers'
 
 const account: E2eAccount = {
   email: 'agent-direct-grams@example.test',
@@ -27,6 +27,7 @@ test.beforeAll(async ({ browser, request }) => {
     expect(existingLogin.status()).toBe(401)
     await page.goto('/register')
     await registerAndActivate(page, request, administrator)
+    await resetPasswordThroughUi(page, request, { ...administrator, replacementPassword: administrator.password })
   }
   const commands = [
     ...(!administratorExists ? [['bootstrap', '--email', administrator.email, '--reason', 'Agent E2E first-admin fixture']] : []),
@@ -57,6 +58,29 @@ test.describe('meal analysis direct grams contract', () => {
     await expect(page.getByLabel('营养素构成', { exact: true })).toContainText(/脂肪\s*0\.3\s*g/)
     await expect(page.getByLabel('营养素构成', { exact: true })).toContainText(/碳水\s*28\.2\s*g/)
     await expect(page.getByText('普通饮食参考，不替代医疗建议。')).toBeVisible()
+  })
+
+  test('estimates a household measure when the user supplies it during clarification', async ({ page, request }) => {
+    const user = { ...account, email: 'agent-portion@example.test' }
+    await page.goto('/register')
+    await registerAndActivate(page, request, user)
+    await login(page, user, '/app/analyze')
+    await page.getByRole('button', { name: '改为文字描述这餐' }).click()
+    await page.getByLabel('餐食描述').fill('米饭')
+    await page.getByRole('button', { name: '开始分析' }).click()
+    await page.getByLabel('份量或克数', { exact: true }).fill('半碗')
+    await page.getByRole('button', { name: '提交补充信息' }).click()
+    await expect(page.getByLabel('食物明细')).toContainText('75g')
+    await expect(page.getByText('估算重量', { exact: true })).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('估算重量', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: '调整食物' }).click()
+    await expect(page.getByLabel('米饭重量（克）')).toHaveValue('75')
+    await expect(page.getByRole('button', { name: '确认并保存' })).toBeHidden()
+    await page.getByLabel('米饭重量（克）').fill('100')
+    await page.getByRole('button', { name: '应用修正' }).click()
+    await expect(page.getByLabel('食物明细')).toContainText('100g')
+    await expect(page.getByText('估算重量', { exact: true })).toHaveCount(0)
   })
 
   test('meal analysis reconnect reloads the same authoritative thread without a second analysis command', async ({ page, request }) => {
@@ -100,12 +124,14 @@ test.describe('meal analysis direct grams contract', () => {
     await page.getByLabel('餐食描述').fill('米饭')
     await page.getByRole('button', { name: '开始分析' }).click()
     await expect(page.getByRole('heading', { name: '需要补充的信息', exact: true })).toBeVisible()
-    await page.getByRole('textbox', { name: '克数', exact: true }).fill('100')
+    await page.getByRole('textbox', { name: '份量或克数', exact: true }).fill('100')
     await page.getByRole('button', { name: '提交补充信息' }).click()
     await expect(page.getByLabel('估算总热量', { exact: true })).toBeVisible()
     const threadId = new URL(page.url()).searchParams.get('thread')
     expect(threadId).toBeTruthy()
 
+    await page.getByRole('button', { name: '调整食物' }).click()
+    await page.getByRole('button', { name: '文字修正' }).click()
     await page.getByLabel('修正或排除项目').fill('米饭改为 150 克')
     await page.getByRole('button', { name: '应用修正' }).click()
     await expect(page.getByText(/150\s*g\s*·\s*195\.0\s*kcal/)).toBeVisible()
@@ -243,9 +269,13 @@ test.describe('direct preference memory', () => {
     await page.getByRole('button', { name: '删除这条记忆' }).click()
     await expect(page.getByRole('alertdialog')).toBeVisible()
     await page.getByRole('button', { name: '确认删除' }).click()
-    await expect(page.getByText('还没有长期偏好。你在分析时明确说明的饮食目标和忌口会保存在这里。')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '还没有长期偏好' })).toBeVisible()
+    await expect(page.getByText('可以手动添加忌口、口味和饮食目标，也可以在分析一餐时说明。')).toBeVisible()
+    await expect(page.getByRole('button', { name: '添加偏好' })).toBeVisible()
     await page.reload()
-    await expect(page.getByText('还没有长期偏好。你在分析时明确说明的饮食目标和忌口会保存在这里。')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '还没有长期偏好' })).toBeVisible()
+    await expect(page.getByText('可以手动添加忌口、口味和饮食目标，也可以在分析一餐时说明。')).toBeVisible()
+    await expect(page.getByRole('button', { name: '添加偏好' })).toBeVisible()
     await page.setViewportSize({ width: 320, height: 932 })
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy()
   })

@@ -24,13 +24,13 @@ SOURCE_SUFFIXES = {".md", ".py", ".ts", ".tsx", ".json", ".toml", ".yml", ".yaml
 
 def _tracked_paths() -> list[Path]:
     result = subprocess.run(
-        ["git", "ls-files"],
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
         cwd=REPOSITORY_ROOT,
         check=True,
         capture_output=True,
         text=True,
     )
-    return [Path(line) for line in result.stdout.splitlines() if line]
+    return [Path(line) for line in result.stdout.splitlines() if line and (REPOSITORY_ROOT / line).is_file()]
 
 
 def _is_contract_source(path: Path) -> bool:

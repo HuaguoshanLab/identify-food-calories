@@ -10,6 +10,7 @@ from __future__ import annotations
 from app.core.tracing import traced
 
 import asyncio
+import uuid
 import hashlib
 import logging
 import re
@@ -19,6 +20,7 @@ from enum import StrEnum
 from typing import Annotated, Any, Protocol, TypedDict, cast
 from collections.abc import Callable
 
+from app.agent.weight import is_household_portion
 from app.agent.state import (
     AgentGraphKind,
     AgentNextAction,
@@ -29,23 +31,19 @@ from app.agent.state import (
     StateNutritionResult,
     StateToolSummary,
     StateContextHint,
-    StateCandidate,
-    StateRecipeCandidate,
     StateVisionMetadata,
     DietPlanningAction,
     DietPlanningState,
 )
-from app.agent.tools import NutritionToolAdapter, PlanningToolAdapter
+from app.planning.variety import MenuHistory
+from app.agent.tools import (
+    ESTIMATE_SOURCE, PORTION_RULE, NutritionToolAdapter, PlanningToolAdapter,
+    RepeatedMeals, build_plan, meal_portion_guide, validate_serving,
+)
 from app.planning.schemas import DailyTarget, MealSlot, PlanValidationAction, PlanValidationResult, PlannedMeal, PreferenceReview
 from app.images.schemas import ValidatedImageReference
-from app.nutrition.schemas import (
-    FoodSearchInput,
-    FoodSearchCandidate,
-    NutritionCalculationInput,
-    NutritionValidationInput,
-    QualifiedFood,
-)
 from app.providers.reasoning.dto import (
+    ParsedMealItemDTO,
     ParseMealRequest,
     ParseMealResult,
     ProviderCallError,
@@ -62,7 +60,7 @@ from langgraph.types import Command, interrupt
 GRAPH_VERSION = "meal-agent-graph.v3"
 LOGGER = logging.getLogger(__name__)
 _EXPLICIT_GRAMS = re.compile(
-    r"(?<![\d.])(\d+(?:\.\d+)?)\s*(?:g(?![A-Za-z])|克)", re.IGNORECASE
+    r"(?<![\d.+-])\d+(?:\.\d+)?\s*(?:kg(?![A-Za-z])|g(?![A-Za-z])|千克|公斤|公克|克|市斤|斤|市两|两)", re.IGNORECASE
 )
 
 
@@ -287,21 +285,21 @@ class MealAnalysisGraph:
         parsed, current = await self._parse_with_one_transient_retry(state)
         if parsed is None:
             return {**flow, "state": current}
-        items = tuple(StateMealItem(item_id=item.item_id, normalized_name=item.food_name,
-                                    grams=item.grams, portion_description=item.quantity_text,
-                                    input_version="v1", is_dirty=True,
-                                    search_query=item.catalog_query or item.food_name)
-                      for item in parsed.value.items)
-        recovered = _recover_single_explicit_grams(message=state.messages[0], items=items)
-        if recovered is not None:
-            items = tuple(item.model_copy(update={"grams": recovered[1]})
-                          if item.item_id == recovered[0] else item for item in items)
-        portion = _recover_single_portion_description(message=state.messages[0], items=items)
-        if portion is not None:
-            items = tuple(item.model_copy(update={"portion_description": portion[1]})
-                          if item.item_id == portion[0] else item for item in items)
-        missing = tuple(f"{field.item_id}:{field.field}" for field in parsed.value.missing_fields
-                        if recovered is None or (field.item_id, field.field) != (recovered[0], "grams"))
+        items = _text_meal_items(state.messages[0], parsed.value.items)
+        known = {item.item_id for item in items if item.grams is not None}
+        # Without a gross weight, a missing quantity is a serving question.
+        # The model sometimes reports edible_portion even for plain rice.
+        missing_fields = []
+        for field in parsed.value.missing_fields:
+            if field.field == "grams" and field.item_id in known:
+                continue
+            if field.field == "edible_portion" and field.item_id not in known:
+                continue
+            missing_fields.append(f"{field.item_id}:{field.field}")
+        for item in parsed.value.items:
+            if item.food_name in {"未知食物", "未知", "不明食物", "未识别食物"}:
+                missing_fields.append(f"{item.item_id}:preparation")
+        missing = tuple(dict.fromkeys(missing_fields))
         return {**flow, "state": current.model_copy(update={"items": items, "messages": (),
                                                               "missing_fields": missing})}
 
@@ -577,12 +575,21 @@ class MealAnalysisGraph:
             if answer.get("exclude") is True:
                 changed[item_id] = item.model_copy(update={"is_dirty": False, "nutrients": None})
                 continue
+            if question.field == "grams" and set(answer) == {"portion"}:
+                portion = answer["portion"]
+                if not is_household_portion(portion):
+                    return state
+                changed[item_id] = item.model_copy(update={
+                    "grams": None, "portion_description": portion, "is_dirty": True,
+                    "serving": None, "nutrients": None, "input_version": _next_version(item.input_version),
+                })
+                continue
             if question.field in {"grams", "edible_portion"}:
                 grams = _decimal_answer(answer.get("grams"))
                 if grams is None:
                     return state
                 changed[item_id] = item.model_copy(
-                    update={"grams": grams, "portion_description": None, "nutrients": None, "input_version": _next_version(item.input_version), "is_dirty": True}
+                    update={"grams": grams, "serving": None, "is_estimated": False, "portion_description": None, "nutrients": None, "input_version": _next_version(item.input_version), "is_dirty": True}
                 )
                 continue
             if question.field == "preparation":
@@ -591,7 +598,7 @@ class MealAnalysisGraph:
                     return state
                 changed[item_id] = item.model_copy(update={
                     "normalized_name": name.strip(), "search_query": name.strip(),
-                    "food_id": None, "catalog_version": None, "nutrients": None,
+                    "food_id": None, "catalog_version": None, "nutrients": None, "serving": None, "estimate_confidence": None,
                     "input_version": _next_version(item.input_version), "is_dirty": True,
                 })
                 continue
@@ -655,12 +662,12 @@ class MealAnalysisGraph:
                 parsed_grams = _decimal_answer(grams)
                 if parsed_grams is None:
                     return state
-                item = item.model_copy(update={"grams": parsed_grams, "is_dirty": True})
+                item = item.model_copy(update={"grams": parsed_grams, "serving": None, "nutrients": None, "is_dirty": True, "is_estimated": False})
             if name is not None:
                 if not isinstance(name, str) or not name.strip():
                     return state
                 item = item.model_copy(
-                    update={"normalized_name": name.strip(), "search_query": name.strip(), "food_id": None, "catalog_version": None, "is_dirty": True}
+                    update={"normalized_name": name.strip(), "search_query": name.strip(), "food_id": None, "catalog_version": None, "is_dirty": True, "serving": None, "nutrients": None, "estimate_confidence": None}
                 )
                 unaccounted.discard(item_id)
             items[item_id] = item.model_copy(update={"input_version": _next_version(item.input_version)})
@@ -683,6 +690,7 @@ class MealAnalysisGraph:
         summaries = list(state.tool_summaries)
         unaccounted = list(state.unaccounted_items)
         tool_calls = state.budget.tool_calls
+        missing: dict[str, dict[str, str]] = {}
         for item in state.items:
             if item.item_id in unaccounted:
                 updated.append(item.model_copy(update={"is_dirty": False, "nutrients": None}))
@@ -690,8 +698,6 @@ class MealAnalysisGraph:
             if not item.is_dirty and item.nutrients is not None:
                 updated.append(item)
                 continue
-            # Missing preparation/edible weight must be resolved before a catalog miss
-            # can classify the item as unaccounted. Ask one field per item at a time.
             pending_field = next((field for field in ("preparation", "edible_portion")
                                   if item.item_id + ":" + field in state.missing_fields), None)
             if any(question.item_id == item.item_id for question in questions):
@@ -706,118 +712,82 @@ class MealAnalysisGraph:
                 ))
                 updated.append(item.model_copy(update={"is_dirty": False, "nutrients": None}))
                 continue
-            if item.grams is None and item.portion_description is None:
-                questions.append(_grams_question(item))
-                updated.append(item.model_copy(update={"is_dirty": False}))
+            if item.grams is None:
+                if item.is_dirty and item.portion_description and is_household_portion(item.portion_description):
+                    missing[item.item_id] = {"food": item.normalized_name, "portion": item.portion_description}
+                else:
+                    questions.append(_grams_question(item))
+                    item = item.model_copy(update={"is_dirty": False})
+            elif item.serving is None:
+                missing[item.item_id] = {"food": item.normalized_name, "grams": str(item.grams)}
+            updated.append(item)
+
+        # One bounded batch for missing nutrition and unresolved household measures.
+        estimates = {}
+        estimated_weights: dict[str, Decimal] = {}
+        if missing:
+            if state.budget.model_calls >= 4:
+                return _limit_state(state)
+            budget = state.budget.model_copy(update={"model_calls": state.budget.model_calls + 1})
+            state = state.model_copy(update={"budget": budget})
+            try:
+                response, metadata = await asyncio.wait_for(self._provider.estimate_foods(missing), timeout=42)
+                cost = budget.estimated_cost_usd + metadata.usage.cost_usd
+                if cost > Decimal("0.02"):
+                    return _limit_state(state)
+                state = state.model_copy(update={"budget": budget.model_copy(update={"estimated_cost_usd": cost})})
+                ids = {entry.item_id for entry in response.items}
+                if len(response.items) != len(ids) or ids != missing.keys():
+                    raise ValueError("mismatched estimate ids")
+                for entry in response.items:
+                    if "portion" in missing[entry.item_id]:
+                        if entry.estimated_grams is None or entry.nutrition is None:
+                            continue
+                        estimated_weights[entry.item_id] = entry.estimated_grams
+                    if entry.nutrition is None:
+                        unaccounted.append(entry.item_id)
+                    else:
+                        estimates[entry.item_id] = entry.nutrition.model_dump()
+            except (ProviderCallError, ValueError, TimeoutError):
+                return state.model_copy(update={"status": AgentRuntimeStatus.FAILED,
+                                               "next_action": AgentNextAction.STOP, "report": None})
+
+        calculated = {}
+        for index, item in enumerate(updated):
+            if item.item_id in missing and item.grams is None:
+                if item.item_id not in estimated_weights:
+                    questions.append(_grams_question(item))
+                    updated[index] = item.model_copy(update={"is_dirty": False})
+                    continue
+                item = item.model_copy(update={"grams": estimated_weights[item.item_id], "is_estimated": True})
+            serving = item.serving or estimates.get(item.item_id)
+            if (not serving or item.grams is None or item.item_id in unaccounted
+                    or any(q.item_id == item.item_id for q in questions)
+                    or (not item.is_dirty and item.nutrients is not None)):
                 continue
-            selected_food_id = item.food_id
-            catalog_version = item.catalog_version
-            if selected_food_id is not None and catalog_version is not None:
-                # A checkpoint candidate is a user-facing proposal, never authorization.  The
-                # resumed id/version must be found again through the current qualified search
-                # before calculation can consume it; a revoked or superseded proposal re-asks.
-                if tool_calls >= 12:
-                    return _limit_state(state)
-                search = await self._tools.search_food_catalog(
-                    FoodSearchInput(query=item.search_query or item.normalized_name)
-                )
-                tool_calls += 1
-                summaries.append(_summary(item.item_id, "search", search.action.value, search))
-                selected = search.selected_food
-                still_offered = (
-                    selected is not None
-                    and selected.id == selected_food_id
-                    and selected.catalog_version == catalog_version
-                ) or any(
-                    candidate.food_id == selected_food_id and candidate.catalog_version == catalog_version
-                    for candidate in search.candidates
-                )
-                if not still_offered:
-                    if search.candidates:
-                        questions.append(_food_question(item, search.candidates))
-                    elif item.item_id not in unaccounted:
-                        unaccounted.append(item.item_id)
-                    updated.append(item.model_copy(update={"food_id": None, "catalog_version": None, "is_dirty": False, "nutrients": None}))
-                    continue
-            else:
-                if tool_calls >= 12:
-                    return _limit_state(state)
-                search = await self._tools.search_food_catalog(FoodSearchInput(query=item.search_query or item.normalized_name))
-                tool_calls += 1
-                summaries.append(_summary(item.item_id, "search", search.action.value, search))
-                if search.selected_food is None:
-                    if search.candidates:
-                        questions.append(_food_question(item, search.candidates))
-                    elif item.item_id not in unaccounted:
-                        unaccounted.append(item.item_id)
-                    updated.append(item.model_copy(update={"is_dirty": False, "nutrients": None}))
-                    continue
-                if (
-                    item.estimate_confidence is not None
-                    and item.estimate_confidence < Decimal("0.7")
-                ):
-                    questions.append(_exact_food_question(item, search.selected_food))
-                    updated.append(item.model_copy(update={"is_dirty": False, "nutrients": None}))
-                    continue
-                selected_food_id = search.selected_food.id
-                catalog_version = search.selected_food.catalog_version
-            if tool_calls >= 12:
+            if tool_calls + 2 > 12:
                 return _limit_state(state)
-            calculation = await asyncio.to_thread(
-                self._tools.calculate_nutrition,
-                NutritionCalculationInput(
-                    food_id=selected_food_id,
-                    catalog_version=catalog_version,
-                    grams=item.grams,
-                    portion_description=item.portion_description,
-                ),
-            )
-            tool_calls += 1
-            summaries.append(_summary(item.item_id, "calculate", calculation.action.value, calculation))
-            if tool_calls >= 12:
-                return _limit_state(state)
-            validation = await asyncio.to_thread(
-                self._tools.validate_nutrition_result,
-                NutritionValidationInput(calculation=calculation),
-            )
-            tool_calls += 1
-            summaries.append(_summary(item.item_id, "validate", validation.action.value, validation))
-            if calculation.action.value == "BLOCK" or validation.action.value not in {"PASS", "WARN", "ASK"}:
-                # A tool rejection is not missing user weight. Terminate and discard
-                # any earlier report so a correction cannot expose stale success.
+            try:
+                values = validate_serving(serving, item.grams)
+            except ValueError:
                 return state.model_copy(update={
                     "status": AgentRuntimeStatus.FAILED, "next_action": AgentNextAction.STOP,
-                    "report": None, "clarification_questions": (), "messages": (),
-                    "validation_issues": (validation.rule_id,),
-                    "tool_summaries": tuple(summaries),
-                    "budget": state.budget.model_copy(update={"tool_calls": tool_calls}),
+                    "report": None, "validation_issues": (item.item_id,),
+                    "tool_summaries": (*summaries, _summary("batch", "validate", "BLOCK", item.item_id)),
                 })
-            if calculation.nutrients is None or calculation.food is None or validation.action.value not in {"PASS", "WARN"}:
-                questions.append(_grams_question(item))
-                updated.append(item.model_copy(update={"is_dirty": False, "nutrients": None}))
-                continue
-            food = calculation.food
-            nutrients = calculation.nutrients
-            updated.append(
-                item.model_copy(
-                    update={
-                        "normalized_name": food.canonical_name,
-                        "food_id": food.id,
-                        "catalog_version": food.catalog_version,
-                        "grams": calculation.grams,
-                        "is_dirty": False,
-                        "nutrients": StateNutritionResult(
-                            energy_kcal=nutrients.energy_kcal,
-                            protein_g=nutrients.protein_g,
-                            fat_g=nutrients.fat_g,
-                            carbohydrate_g=nutrients.carbohydrate_g,
-                            source_name=food.source_name,
-                            source_url=food.source_url,
-                            calculation_rule_version=calculation.calculation_rule_version,
-                        ),
-                    }
-                )
-            )
+            calculated[item.item_id] = values
+            updated[index] = item.model_copy(update={
+                "food_id": item.food_id or uuid.uuid5(state.thread_id, item.item_id + ":" + item.input_version),
+                "catalog_version": ESTIMATE_SOURCE, "serving": serving, "is_dirty": False,
+                "nutrients": StateNutritionResult(
+                    energy_kcal=values["energy_kcal"], fat_g=values["fat_g"],
+                    carbohydrate_g=values["carbohydrate_g"], protein_g=values["protein_g"],
+                    source_name="AI 估算", calculation_rule_version=PORTION_RULE),
+            })
+        if calculated:
+            summaries.extend((_summary("batch", "calculate", "PASS", calculated),
+                              _summary("batch", "validate", "PASS", calculated)))
+            tool_calls += 2
         pending_details = tuple(
             marker for marker in state.missing_fields
             if marker.rsplit(":", 1)[-1] in {"preparation", "edible_portion"}
@@ -837,24 +807,6 @@ class MealAnalysisGraph:
                 "budget": state.budget.model_copy(update={"tool_calls": tool_calls}),
             }
         )
-        catalog_version = next(
-            (item.catalog_version for item in result.items if item.catalog_version is not None),
-            None,
-        )
-        retrieve_context = getattr(self._tools, "retrieve_personal_context", None)
-        if catalog_version is not None and callable(retrieve_context):
-            # Re-read after catalog resolution so controlled knowledge is bound to exactly the
-            # version that deterministic calculation used, never to a floating latest catalog.
-            query = next((item.normalized_name for item in result.items), "")
-            hints = retrieve_context(user_id=result.user_id, query=query, catalog_version=catalog_version)
-            result = result.model_copy(
-                update={
-                    "context_hints": tuple(
-                        StateContextHint(source=hint.source, summary=hint.summary)
-                        for hint in hints[:9]
-                    )
-                }
-            )
         if questions:
             return result.model_copy(
                 update={
@@ -895,7 +847,7 @@ def _vision_result_state(state: MealAgentState, observed: VisionMealResult) -> M
     items = tuple(
         StateMealItem(
             item_id=item.item_id,
-            normalized_name=item.food_name,
+            normalized_name=(f"{item.preparation} {item.food_name}" if item.preparation and item.preparation not in item.food_name else item.food_name)[:200],
             grams=item.estimated_grams,
             portion_description=item.portion_clue,
             input_version="vision.v1",
@@ -911,6 +863,8 @@ def _vision_result_state(state: MealAgentState, observed: VisionMealResult) -> M
         update={
             "items": items,
             "messages": (),
+            "missing_fields": tuple(f"{item.item_id}:preparation" for item in observed.items
+                                    if item.confidence < Decimal("0.7")),
             "vision_metadata": StateVisionMetadata(
                 model_alias=metadata.model_alias,
                 provider_request_id=metadata.provider_request_id,
@@ -944,45 +898,56 @@ def _decimal_answer(value: object) -> Decimal | None:
         return None
 
 
-def _recover_single_explicit_grams(
-    *, message: str, items: tuple[StateMealItem, ...]
-) -> tuple[str, Decimal] | None:
-    """Recover one literal grams value the provider omitted, without inferring food facts.
-
-    A model observation is allowed to identify food, but it must not make an explicit user
-    quantity disappear.  The narrow shape below avoids assigning one quantity across a mixed
-    meal: exactly one parsed item, exactly one ``g``/``克`` literal, and no model-supplied grams.
-    """
-
-    if len(items) != 1 or items[0].grams is not None:
+def _explicit_weight(message: str, item: ParsedMealItemDTO, observations: list[ParsedMealItemDTO]) -> str | None:
+    """Use the matching clause first, even if the model translated 120克 into 120g."""
+    single = len(observations) == 1
+    source = message if single else ""
+    if not single:
+        clauses = re.split(r"[，,、；;。\n]", message)
+        matched = [part for part in clauses if item.food_name in part]
+        if len(matched) == 1 and sum(other.food_name in matched[0] for other in observations) == 1:
+            source = matched[0]
+    weights = _EXPLICIT_GRAMS.findall(source)
+    if len(weights) == 1 and not re.search(r"每|各|[×*]", source):
+        return weights[0]
+    if single or is_household_portion(item.quantity_text):
         return None
-    matches = _EXPLICIT_GRAMS.findall(message)
-    if len(matches) != 1:
-        return None
-    grams = _decimal_answer(matches[0])
-    return (items[0].item_id, grams) if grams is not None else None
+    # A mixed meal can contain equal estimated and explicit weights. Only match
+    # a weight quoted by the parser if it was also present in the original text.
+    amount = item.quantity_text or ""
+    if _EXPLICIT_GRAMS.fullmatch(amount):
+        return next((w for w in _EXPLICIT_GRAMS.findall(message)
+                     if _decimal_answer(w) == _decimal_answer(amount)), None)
+    return None
 
 
-def _recover_single_portion_description(
-    *, message: str, items: tuple[StateMealItem, ...]
-) -> tuple[str, str] | None:
-    """Preserve a single item's residual quantity phrase; the catalog decides usability.
-
-    This deliberately has no list of portions.  The parser only separates a recognized food
-    name from the remaining user text; ``calculate_nutrition`` accepts that residual only when
-    the matched food owns one exact, audited controlled portion with the same description.
-    """
-
-    if len(items) != 1 or items[0].grams is not None or items[0].portion_description:
-        return None
-    normalized_message = "".join(message.casefold().split())
-    normalized_food = "".join(items[0].normalized_name.casefold().split())
-    if not normalized_food or normalized_message.count(normalized_food) != 1:
-        return None
-    portion_description = normalized_message.replace(normalized_food, "", 1).strip("，,。.")
-    if not portion_description:
-        return None
-    return items[0].item_id, portion_description
+def _text_meal_items(message: str, observations: list[ParsedMealItemDTO]) -> tuple[StateMealItem, ...]:
+    """Weight literals belong to the user. Household conversions belong to the model."""
+    compact = "".join(message.casefold().split())
+    result = []
+    for item in observations:
+        name = item.food_name
+        if item.preparation and item.preparation not in name:
+            name = f"{item.preparation} {name}"
+        portion = item.quantity_text
+        literal = _explicit_weight(message, item, observations)
+        grams = _decimal_answer(literal) if literal else item.grams
+        if len(observations) == 1 and not is_household_portion(portion) and grams is None:
+            food = "".join(item.food_name.casefold().split())
+            if food and compact.count(food) == 1:
+                residual = compact.replace(food, "", 1).strip("，,。.")
+                if is_household_portion(residual) or not portion:
+                    portion = residual or None
+        # If the model used a different weight, discard the corresponding totals.
+        serving = item.nutrition if grams is not None and grams == item.grams else None
+        result.append(StateMealItem(
+            item_id=item.item_id, normalized_name=name[:200], grams=grams,
+            is_estimated=grams is not None and literal is None,
+            portion_description=portion[:120] if portion else None,
+            serving=serving.model_dump() if serving else None,
+            input_version="v1", is_dirty=True, search_query=item.catalog_query or item.food_name,
+        ))
+    return tuple(result)
 
 
 def _next_version(value: str) -> str:
@@ -1005,60 +970,7 @@ def _grams_question(item: StateMealItem) -> ClarificationQuestion:
     return ClarificationQuestion(
         item_id=item.item_id,
         field="grams",
-        message=f"请补充“{item.normalized_name}”的可审计克数。",
-    )
-
-
-def _food_question(
-    item: StateMealItem, candidates: tuple[FoodSearchCandidate, ...]
-) -> ClarificationQuestion:
-    safe_candidates = tuple(
-        StateCandidate(
-            item_id=item.item_id,
-            food_id=candidate.food_id,
-            catalog_version=candidate.catalog_version,
-            label=(
-                f"{candidate.canonical_name}（{candidate.prepared_state}）"
-                if candidate.prepared_state is not None
-                else candidate.canonical_name
-            ),
-            canonical_label=candidate.canonical_name,
-            relation_label=candidate.relation.value,
-            prepared_state=candidate.prepared_state,
-            portion_hints=candidate.portion_hints,
-            source_name=candidate.source_name,
-        )
-        for candidate in candidates[:3]
-    )
-    return ClarificationQuestion(
-        item_id=item.item_id,
-        field="food",
-        message=f"请从“{item.normalized_name}”的候选食物中选择一项。",
-        candidates=safe_candidates,
-    )
-
-
-def _exact_food_question(item: StateMealItem, food: QualifiedFood) -> ClarificationQuestion:
-    """Low-confidence exact confirmation does not invent a non-exact relation."""
-
-    return ClarificationQuestion(
-        item_id=item.item_id,
-        field="food",
-        message=f"请确认“{item.normalized_name}”是否为该受控目录条目。",
-        candidates=(
-            StateCandidate(
-                item_id=item.item_id,
-                food_id=food.id,
-                catalog_version=food.catalog_version,
-                label=f"{food.canonical_name}（{food.prepared_state}）",
-                canonical_label=food.canonical_name,
-                prepared_state=food.prepared_state,
-                portion_hints=tuple(
-                    portion.description for portion in food.portions if portion.audited
-                )[:3],
-                source_name=food.source_name,
-            ),
-        ),
+        message=f"吃了多少“{item.normalized_name}”？可以填份量或重量。",
     )
 
 
@@ -1119,7 +1031,8 @@ def route_main_graph(intent: AgentIntent) -> GraphRoute:
 class DietPlanningGraph:
     """Bounded planning subgraph that can only invoke the typed planning tool port."""
 
-    def __init__(self, *, tools: PlanningToolAdapter, checkpointer: object | None = None) -> None:
+    def __init__(self, *, tools: PlanningToolAdapter, provider: ReasoningModelProvider, checkpointer: object | None = None) -> None:
+        self._provider = provider
         self._tools = tools
         self._checkpointer = checkpointer
         self._compiled: Any = self._build_graph().compile(checkpointer=cast(Any, checkpointer))
@@ -1230,16 +1143,68 @@ class DietPlanningGraph:
         state = _planning_state(flow)
         if state.target is None or state.budget.tool_calls >= 12 or state.replan_count >= 3:
             return {"state": self._budget_limit(state)}
-        result = await asyncio.to_thread(self._tools.compose_daily_plan, user_id=state.user_id,
-                                         target=state.target, preferences=state.preferences,
-                                         replan_count=state.replan_count)
-        current = self._record_tool(state, "compose_plan", result.action.value, result)
-        if result.action is not PlanValidationAction.PASS:
-            current = self._safe_terminal(current, result.action, result.safe_message)
-        else:
-            current = current.model_copy(update={"meals": result.meals,
-                                                 "next_action": DietPlanningAction.VALIDATE_PLAN})
-        return {"state": current}
+        current, meals = await self._suggest(state)
+        if not meals:
+            return {"state": current}
+        return {"state": current.model_copy(update={
+            "meals": meals, "next_action": DietPlanningAction.VALIDATE_PLAN,
+        })}
+
+    async def _suggest(self, state: DietPlanningState, slot: MealSlot | None = None):
+        if state.budget.model_calls >= 4 or state.budget.tool_calls >= 12:
+            return self._budget_limit(state), ()
+        assert state.target is not None
+        fixed = [meal for meal in state.meals if meal.slot != slot]
+        constraints: dict[str, object] = {
+            "slots": [slot.value] if slot else ["breakfast", "lunch", "dinner"],
+            "portion_guide": meal_portion_guide(state.target, fixed, slot),
+            "target": state.target.model_dump(mode="json", exclude={"formula_version", "policy_version"}),
+            "exclusions": state.preferences.exclusions, "tastes": state.preferences.taste_preferences,
+            "fixed": [{"name": m.display_name, "nutrition": m.nutrients.model_dump(mode="json")} for m in fixed],
+            "replace": next((m.display_name for m in state.meals if m.slot == slot), None),
+            "food": state.pending_food_query, "intent": state.pending_adjustment_intent,
+        }
+        current = state
+        history = MenuHistory()
+        if slot is None:
+            history = await asyncio.to_thread(
+                self._tools.menu_history, user_id=state.user_id, thread_id=state.thread_id
+            )
+            constraints.update(history.constraints())
+            current = self._record_tool(current, "menu_history", "read", history)
+
+        name = "replace_planning_slot" if slot else "compose_plan"
+        deadline = asyncio.get_running_loop().time() + 42
+        for attempt in range(2):
+            remaining = deadline - asyncio.get_running_loop().time()
+            if current.budget.model_calls >= 4 or current.budget.tool_calls >= 12 or remaining <= 0:
+                return self._budget_limit(current), ()
+            budget = current.budget.model_copy(update={"model_calls": current.budget.model_calls + 1})
+            current = current.model_copy(update={"budget": budget})
+            try:
+                result, metadata = await asyncio.wait_for(self._provider.suggest_meals(constraints), timeout=remaining)
+                cost = budget.estimated_cost_usd + metadata.usage.cost_usd
+                if cost > Decimal("0.02"):
+                    return self._budget_limit(current), ()
+                current = current.model_copy(update={"budget": budget.model_copy(update={"estimated_cost_usd": cost})})
+                meals = build_plan(result, existing=state.meals, slot=slot, preferences=state.preferences,
+                                   food=state.pending_food_query, intent=state.pending_adjustment_intent,
+                                   history=history)
+            except RepeatedMeals as error:
+                current = self._record_tool(current, name, "repeated", error.slots)
+                if attempt or current.budget.model_calls >= 4:
+                    return self._safe_terminal(
+                        current, PlanValidationAction.REPLAN, "新搭配和原餐单过于相似，已保留原计划，请重试。"
+                    ), ()
+                constraints = {**constraints, "rejected": [
+                    {"slot": dish.slot, "name": dish.name} for dish in result.meals if dish.slot in error.slots
+                ]}
+                continue
+            except (ProviderCallError, ValueError, TimeoutError):
+                return self._safe_terminal(current, PlanValidationAction.REPLAN,
+                                           "未生成符合要求的餐单，请调整偏好或稍后重试。"), ()
+            return self._record_tool(current, name, "PASS", meals), meals
+        raise AssertionError("bounded menu retry must return")
 
     def _planning_after_compose(self, flow: _PlanningGraphState) -> str:
         return "stop" if _planning_state(flow).status in {AgentRuntimeStatus.FAILED, AgentRuntimeStatus.LIMIT_REACHED} else "validate"
@@ -1388,10 +1353,6 @@ class DietPlanningGraph:
                         },
                     }
                 )
-        elif current.pending_food_candidates or current.pending_recipe_candidates:
-            # Candidate identity is validated below against both the offered checkpoint
-            # projection and a fresh catalog read before it can affect composition.
-            pass
         elif (
             isinstance(selected_slot, str)
             and intent is not None
@@ -1408,170 +1369,10 @@ class DietPlanningGraph:
         if current_meal is None:
             return state
 
-        selected_food_id = None
-        selected_catalog_version = None
-        selected_recipe_id = None
-        selected_recipe_revision = None
-        if current.pending_recipe_candidates:
-            offered = next((item for item in current.pending_recipe_candidates
-                            if str(item.recipe_id) == resume.get("recipe_id")
-                            and item.revision == resume.get("recipe_revision")), None)
-            if offered is None:
-                return current
-            options = await asyncio.to_thread(self._recipe_options, current, offered.food_id, offered.catalog_version, slot, current_meal.recipe_id)
-            fresh = next((item for item in options if item.recipe_id == offered.recipe_id), None)
-            if fresh != offered:
-                return self._recipe_clarification(current, options, "菜谱已变更或停用，请重新选择。")
-            selected_food_id, selected_catalog_version = offered.food_id, offered.catalog_version
-            selected_recipe_id, selected_recipe_revision = offered.recipe_id, offered.revision
-        elif current.pending_food_candidates:
-            candidate_id = resume.get("candidate_id")
-            catalog_version = resume.get("catalog_version")
-            candidate = next(
-                (entry for entry in current.pending_food_candidates if str(entry.food_id) == candidate_id), None
-            )
-            if candidate is None or catalog_version != candidate.catalog_version or current.pending_food_query is None:
-                return state
-            search = await self._tools.search_food_catalog(FoodSearchInput(query=current.pending_food_query))
-            candidate_is_current = any(
-                food.food_id == candidate.food_id and food.catalog_version == candidate.catalog_version
-                for food in search.candidates
-            ) or (
-                search.selected_food is not None
-                and search.selected_food.id == candidate.food_id
-                and search.selected_food.catalog_version == candidate.catalog_version
-            )
-            if not candidate_is_current:
-                return current.model_copy(
-                    update={
-                        "pending_food_candidates": (),
-                        "pending_food_query": None,
-                        "status": AgentRuntimeStatus.WAITING_INPUT,
-                        "next_action": DietPlanningAction.NEEDS_INPUT,
-                        "report": {"stage": "needs_input", "message": "所选菜品已不再可用，请重新输入菜名。"},
-                    }
-                )
-            eligible_identities = await asyncio.to_thread(self._tools.keep_replaceable_food_identities,
-                identities=((candidate.food_id, candidate.catalog_version),),
-                affected_slot=slot,
-                current_recipe_id=current_meal.recipe_id,
-                preferences=current.preferences,
-            )
-            if not eligible_identities:
-                return current.model_copy(
-                    update={
-                        "pending_food_candidates": (),
-                        "pending_food_query": None,
-                        "status": AgentRuntimeStatus.WAITING_INPUT,
-                        "next_action": DietPlanningAction.NEEDS_INPUT,
-                        "report": {"stage": "needs_input", "message": f"所选菜品没有支持{_slot_label(slot)}的已启用菜谱，请重新输入菜名。"},
-                    }
-                )
-            selected_food_id = candidate.food_id
-            selected_catalog_version = candidate.catalog_version
-            current = current.model_copy(update={"pending_food_candidates": (), "pending_food_query": None})
-        elif current.pending_food_query:
-            search = await self._tools.search_food_catalog(FoodSearchInput(query=current.pending_food_query))
-            if search.selected_food is not None:
-                eligible_identities = await asyncio.to_thread(self._tools.keep_replaceable_food_identities,
-                    identities=((search.selected_food.id, search.selected_food.catalog_version),),
-                    affected_slot=slot,
-                    current_recipe_id=current_meal.recipe_id,
-                    preferences=current.preferences,
-                )
-                if not eligible_identities:
-                    return current.model_copy(
-                        update={
-                            "pending_food_query": None,
-                            "status": AgentRuntimeStatus.WAITING_INPUT,
-                            "next_action": DietPlanningAction.NEEDS_INPUT,
-                            "report": {"stage": "needs_input", "message": f"目录中存在该菜品，但没有支持{_slot_label(slot)}的已启用菜谱。请先在菜谱管理中新增或启用。"},
-                        }
-                    )
-                selected_food_id, selected_catalog_version = eligible_identities[0]
-                current = current.model_copy(update={"pending_food_query": None})
-            elif search.candidates:
-                eligible_identity_set = set(
-                    await asyncio.to_thread(self._tools.keep_replaceable_food_identities,
-                        identities=tuple((food.food_id, food.catalog_version) for food in search.candidates),
-                        affected_slot=slot,
-                        current_recipe_id=current_meal.recipe_id,
-                        preferences=current.preferences,
-                    )
-                )
-                eligible_candidates = tuple(
-                    food
-                    for food in search.candidates
-                    if (food.food_id, food.catalog_version) in eligible_identity_set
-                )
-                if not eligible_candidates:
-                    return current.model_copy(
-                        update={
-                            "pending_food_query": None,
-                            "status": AgentRuntimeStatus.WAITING_INPUT,
-                            "next_action": DietPlanningAction.NEEDS_INPUT,
-                            "report": {"stage": "needs_input", "message": f"没有找到支持{_slot_label(slot)}的已启用菜谱，请更换菜名或先在菜谱管理中新增。"},
-                        }
-                    )
-                candidates = tuple(
-                    StateCandidate(
-                        item_id="planning-substitution",
-                        food_id=food.food_id,
-                        catalog_version=food.catalog_version,
-                        label=f"{food.canonical_name}（{food.prepared_state}）" if food.prepared_state is not None else food.canonical_name,
-                        canonical_label=food.canonical_name,
-                        relation_label=food.relation.value,
-                        prepared_state=food.prepared_state,
-                        portion_hints=food.portion_hints,
-                        source_name=food.source_name,
-                    )
-                    for food in eligible_candidates
-                )
-                return current.model_copy(
-                    update={
-                        "pending_food_candidates": candidates,
-                        "status": AgentRuntimeStatus.WAITING_INPUT,
-                        "next_action": DietPlanningAction.NEEDS_INPUT,
-                        "report": {
-                            "stage": "food_clarification",
-                            "message": "请选择要用于替换的受控菜品。",
-                            "candidates": [candidate.model_dump(mode="json") for candidate in candidates],
-                        },
-                    }
-                )
-            else:
-                return current.model_copy(
-                    update={
-                        "status": AgentRuntimeStatus.WAITING_INPUT,
-                        "next_action": DietPlanningAction.NEEDS_INPUT,
-                        "report": {"stage": "needs_input", "message": "目录中没有可用于替换的菜品，请更换名称。"},
-                    }
-                )
-        if selected_food_id is not None and selected_recipe_id is None:
-            options = await asyncio.to_thread(self._recipe_options, current, selected_food_id, selected_catalog_version, slot, current_meal.recipe_id)
-            if len(options) != 1:
-                return self._recipe_clarification(current, options, "同一菜品有多种菜谱，请确认份量和做法。")
-            selected_recipe_id, selected_recipe_revision = options[0].recipe_id, options[0].revision
-        current = current.model_copy(update={"pending_recipe_candidates": ()})
-        if current.budget.tool_calls >= 12:
-            return self._budget_limit(current)
-        composition = await asyncio.to_thread(self._tools.replace_planning_slot,
-            user_id=current.user_id,
-            target=target,
-            preferences=current.preferences,
-            existing_meals=current.meals,
-            affected_slot=slot,
-            feedback_intent=intent,
-            selected_food_id=selected_food_id,
-            selected_catalog_version=selected_catalog_version,
-            selected_recipe_id=selected_recipe_id,
-            selected_recipe_revision=selected_recipe_revision,
-            replan_count=current.replan_count,
-        )
-        current = self._record_tool(current, "replace_planning_slot", composition.action.value, composition)
-        if composition.action is not PlanValidationAction.PASS:
-            return self._safe_terminal(current, composition.action, composition.safe_message)
-        current, validation = await asyncio.to_thread(self._validate_composed_meals, current, target, composition.meals)
+        current, meals = await self._suggest(current, slot)
+        if not meals:
+            return current
+        current, validation = await asyncio.to_thread(self._validate_composed_meals, current, target, meals)
         if validation is None:
             return current
         if validation.action is PlanValidationAction.BLOCK_HEALTH_SCOPE:
@@ -1581,17 +1382,17 @@ class DietPlanningGraph:
         if validation.action is PlanValidationAction.REPLAN:
             return self._safe_terminal(current, validation.action, validation.safe_message)
         next_count = current.replan_count + 1
-        report = _planning_report(target=target, meals=composition.meals)
+        report = _planning_report(target=target, meals=meals)
         report["adjustment"] = {
             "changed_slots": [slot.value],
             "matched_constraint": "清淡" if intent == "lighter" else "已确认调整",
-            "range_status": _range_statuses(target=target, meals=composition.meals),
-            **(_relaxation_projection(target=target, meals=composition.meals, reason=validation.safe_message)
+            "range_status": _range_statuses(target=target, meals=meals),
+            **(_relaxation_projection(target=target, meals=meals, reason=validation.safe_message)
                if validation.action is PlanValidationAction.RELAX else {}),
         }
         return current.model_copy(
             update={
-                "meals": composition.meals,
+                "meals": meals,
                 "replan_count": next_count,
                 "pending_adjustment_intent": None,
                 "pending_adjustment_slot": None,
@@ -1603,30 +1404,6 @@ class DietPlanningGraph:
                 "report": report,
             }
         )
-
-    def _recipe_options(self, state, food_id, catalog_version, slot, current_recipe_id):
-        return tuple(StateRecipeCandidate(
-            recipe_id=item.id, revision=item.revision, food_id=item.nutrition_item_id,
-            catalog_version=item.catalog_version, display_name=item.display_name,
-            meal_slot=item.meal_slot, portion_grams=item.portion_grams,
-            portion_description=item.portion_description,
-            method_tags=item.method_tags, flavour_tags=item.flavour_tags,
-        ) for item in self._tools.list_replacement_recipes(
-            food_id=food_id, catalog_version=catalog_version, affected_slot=slot,
-            current_recipe_id=current_recipe_id, preferences=state.preferences,
-        ))
-
-    @staticmethod
-    def _recipe_clarification(state, options, message):
-        report = {
-            "stage": "recipe_clarification", "schema_version": "recipe-choices.v1",
-            "message": message, "candidates": [item.model_dump(mode="json") for item in options],
-        } if options else {"stage": "needs_input", "message": "该菜品已没有可用菜谱，请重新输入调整要求。"}
-        return state.model_copy(update={
-            "pending_recipe_candidates": options, "pending_food_candidates": (),
-            "pending_food_query": None, "status": AgentRuntimeStatus.WAITING_INPUT,
-            "next_action": DietPlanningAction.NEEDS_INPUT, "report": report,
-        })
 
     def _capture_adjustment_preferences(self, state: DietPlanningState, feedback: str) -> DietPlanningState:
         marker = hashlib.sha256(feedback.encode("utf-8")).hexdigest()

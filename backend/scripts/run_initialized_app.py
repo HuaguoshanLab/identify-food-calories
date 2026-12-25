@@ -58,42 +58,6 @@ def setup_checkpointer(database_url: str) -> None:
     )
 
 
-def apply_seed(database_url: str) -> None:
-    for manifest_path in (
-        "app/nutrition/data/fdc-seed-v1.json",
-        "app/nutrition/data/fdc-seed-v1-rice-fist-v1.json",
-        "app/nutrition/data/chili-fried-pork-reference-v2.json",
-    ):
-        _run_for_test_target(
-            [
-                sys.executable,
-                "-m",
-                "app.nutrition.importer",
-                "--apply",
-                manifest_path,
-                "--database-url",
-                database_url,
-            ],
-            database_url,
-        )
-    for manifest_path in (
-        "app/planning/data/controlled-recipes.v1.json",
-        "app/planning/data/controlled-recipes.v2.json",
-    ):
-        _run_for_test_target(
-            [
-                sys.executable,
-                "-m",
-                "app.planning.importer",
-                "--apply",
-                manifest_path,
-                "--database-url",
-                database_url,
-            ],
-            database_url,
-        )
-
-
 def launch_uvicorn(_database_url: str, host: str, port: int) -> None:
     """Replace this process so Playwright owns the application lifecycle."""
 
@@ -126,7 +90,6 @@ def main(argv: list[str] | None = None) -> int:
     reset_test_schema(database_url)
     upgrade_alembic(database_url)
     setup_checkpointer(database_url)
-    apply_seed(database_url)
     if arguments.prepare_only:
         return 0
     launch_uvicorn(database_url, arguments.host, arguments.port)

@@ -395,60 +395,10 @@ def test_admin_cli_requires_explicit_reason_and_verified_active_admin_actor(
     assert rejected_target.role == UserRole.USER.value
 
 
-def test_vector_build_cli_uses_database_admin_and_replays_idempotently(
-    db_session: Session, capsys: pytest.CaptureFixture[str]
-) -> None:
-    administrator = _user(role=UserRole.ADMIN.value)
-    regular_user = _user(role=UserRole.USER.value)
-    db_session.add_all([administrator, regular_user])
-    db_session.commit()
-
-    def session_factory() -> object:
-        return nullcontext(db_session)
-
-    from tests.integration.test_hybrid_food_search import _publish, _index_name
-    publication = _publish(db_session, canonical_name="CLI 测试菜", aliases=["CLI 测试菜"])
-    _index_name(db_session, publication, "cli 测试菜")
-
-    command = [
-        "vector-build",
-        "--actor-user-id",
-        str(administrator.id),
-        "--reason",
-        "isolated E2E vector-space preparation",
-        "--idempotency-key",
-        "e2e-vector-build-cli-0001",
-    ]
-    assert admin_cli(command, session_factory=session_factory) == 0
-    first = capsys.readouterr().out.strip().split()
-    assert len(first) == 2
-    assert admin_cli(command, session_factory=session_factory) == 0
-    assert capsys.readouterr().out.strip().split() == first
-
-    email_command = [
-        "vector-build",
-        "--actor-email",
-        administrator.email,
-        "--reason",
-        "isolated E2E vector-space preparation by audited email lookup",
-        "--idempotency-key",
-        "e2e-vector-build-cli-email-0001",
-    ]
-    assert admin_cli(email_command, session_factory=session_factory) == 0
-    assert len(capsys.readouterr().out.strip().split()) == 2
-
-    assert admin_cli(
-        [
-            "vector-build",
-            "--actor-email",
-            regular_user.email,
-            "--reason",
-            "regular user is forbidden",
-            "--idempotency-key",
-            "e2e-vector-build-cli-email-denied-0001",
-        ],
-        session_factory=session_factory,
-    ) == 2
+def test_retired_vector_build_cli_is_rejected_before_connecting() -> None:
+    with pytest.raises(SystemExit) as stopped:
+        admin_cli(["vector-build"], session_factory=lambda: pytest.fail("unexpected database access"))
+    assert stopped.value.code == 2
 
 
 def test_role_and_audit_roll_back_together_when_persistence_commit_fails(

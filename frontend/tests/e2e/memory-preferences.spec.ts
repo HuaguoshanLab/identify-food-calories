@@ -1,6 +1,23 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 import { login, registerAndActivate } from './auth-helpers'
+
+async function openPlanReview(page: Page) {
+  await page.goto('/app/plans')
+  await page.getByRole('button', { name: '确认时区' }).click()
+  // Preference review is available only once the user can generate a plan.
+  await page.getByRole('link', { name: '去填写', exact: true }).click()
+  await page.getByRole('button', { name: '填写身体资料与目标' }).click()
+  await page.getByLabel('身高').fill('170')
+  await page.getByRole('spinbutton', { name: '体重' }).fill('65')
+  await page.getByLabel('年龄').fill('30')
+  await page.getByLabel('使用女性参数').check()
+  await page.getByLabel('日常活动水平').selectOption('moderate')
+  await page.getByLabel('目标', { exact: true }).selectOption('maintain')
+  await page.getByRole('button', { name: '保存个人资料' }).click()
+  await expect(page.getByRole('button', { name: '编辑个人资料' })).toBeVisible()
+  await page.goto('/app/plans')
+}
 
 test('legacy compound preferences are separated for review without rewriting memories', async ({ page, request }) => {
   const account = { email: 'preference-review@example.test', password: 'correct-horse-battery-staple' }
@@ -20,8 +37,7 @@ test('legacy compound preferences are separated for review without rewriting mem
   }
   await page.reload()
   await expect(page.getByRole('link', { name: /不吃辣 饮食清淡/ })).toBeVisible()
-  await page.goto('/app/plans')
-  await page.getByRole('button', { name: '确认时区' }).click()
+  await openPlanReview(page)
   await expect(page.getByText('忌口：已确认 不吃辣', { exact: true })).toBeVisible()
   await expect(page.getByText('口味：已确认 清淡', { exact: true })).toBeVisible()
   await expect(page.getByText(/今天不吃牛肉/)).toHaveCount(0)
@@ -32,4 +48,99 @@ test('legacy compound preferences are separated for review without rewriting mem
   await expect(page.getByRole('link', { name: /不吃辣 饮食清淡/ })).toBeVisible()
   const original = await page.request.get('/api/v1/memories', { headers })
   expect((await original.json()).map((item: { canonical_text: string }) => item.canonical_text).sort()).toEqual(['不吃辣 饮食清淡', '今天不吃牛肉'].sort())
+})
+
+test('manual preferences survive refresh, editing, deletion and intentional re-addition', async ({ page, request, browser }, testInfo) => {
+  test.setTimeout(75000)
+  const account = { email: 'manual-preferences@example.test', password: 'correct-horse-battery-staple' }
+  const capture = async (name: string) => {
+    await expect.poll(() => page.getByRole('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await page.screenshot({ path: testInfo.outputPath(name + '.png'), animations: 'disabled' })
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/register')
+  await registerAndActivate(page, request, account)
+  await login(page, account)
+  await page.getByRole('link', { name: '饮食偏好与记忆' }).click()
+  const add = page.getByRole('button', { name: '添加偏好' })
+  const save = page.getByRole('button', { name: '保存偏好' })
+  const field = page.getByLabel('偏好内容')
+  await expect(add).toBeVisible()
+  await capture('empty')
+  await add.click()
+  await field.fill('   ')
+  await expect(save).toBeDisabled()
+  await page.getByRole('button', { name: '取消' }).click()
+  await add.click()
+  await expect(field).toHaveValue('')
+  await page.getByRole('button', { name: '不吃香菜' }).click()
+  await capture('create')
+  async function submit(category: string, text: string) {
+    const response = page.waitForResponse(r => r.url().endsWith('/api/v1/memories') && r.request().method() === 'POST')
+    await save.click()
+    const created = await response
+    expect(created.status()).toBe(201)
+    expect(created.request().postDataJSON()).toEqual({ category, canonical_text: text })
+    await expect(page.getByText('已保存偏好')).toBeVisible()
+    const memory = await created.json()
+    expect(memory.source_kind).toBe('user_maintained')
+    return memory.id as string
+  }
+  const original = await submit('avoidance', '不吃香菜')
+  const row = page.getByRole('link', { name: /忌口 · 不吃香菜/ })
+  await row.click()
+  await page.getByRole('button', { name: '删除这条记忆' }).click()
+  await page.getByRole('button', { name: '确认删除' }).click()
+  await expect(page.getByText(/还没有长期偏好/)).toBeVisible()
+  await add.click()
+  await field.fill(' 不吃香菜 ')
+  const replacement = await submit('avoidance', '不吃香菜')
+  expect(replacement).not.toBe(original)
+  await page.reload()
+  await expect(row).toBeVisible()
+  await add.click()
+  await field.fill('不吃香菜')
+  await expect(save).toBeDisabled()
+  await expect(page.getByRole('alert')).toContainText('已存在')
+  await page.getByRole('radio', { name: '口味' }).check()
+  await field.fill('少油')
+  await submit('stable_preference', '少油')
+  await add.click()
+  await page.getByRole('radio', { name: '饮食目标' }).check()
+  await field.fill('维持体重')
+  await page.setViewportSize({ width: 320, height: 520 })
+  await capture('narrow')
+  await submit('goal', '维持体重')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.reload()
+  await expect(page.getByText('目标 · 维持体重')).toBeVisible()
+  await expect(page.getByText('口味 · 少油')).toBeVisible()
+  await expect(row).toHaveCount(1)
+  await capture('list')
+  await row.click()
+  await field.fill('不吃花生')
+  await page.getByRole('button', { name: '保存修改' }).click()
+  await expect(page.getByText('忌口 · 不吃花生')).toBeVisible()
+  await openPlanReview(page)
+  await expect(page.getByText('忌口：已确认 不吃花生', { exact: true })).toBeVisible()
+  await expect(page.getByText('口味：已确认 少油', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('我已复核以上饮食偏好')).not.toBeChecked()
+  await page.getByRole('link', { name: '管理饮食偏好' }).click()
+  await expect(add).toBeVisible()
+  const other = await browser.newPage()
+  try {
+    const second = { ...account, email: 'manual-isolation@example.test' }
+    await other.goto('/register')
+    await registerAndActivate(other, request, second)
+    await login(other, second)
+    await other.getByRole('link', { name: '饮食偏好与记忆' }).click()
+    await expect(other.getByText(/还没有长期偏好/)).toBeVisible()
+    const denied = other.waitForResponse(r => r.url().endsWith('/api/v1/memories/' + replacement))
+    await other.goto('/app/me/memories/' + replacement + '/edit')
+    expect((await denied).status()).toBe(404)
+    await expect(other.getByRole('alert')).toContainText('无法加载')
+    await expect(other.getByLabel('偏好内容')).toHaveCount(0)
+  } finally {
+    await other.close()
+  }
 })

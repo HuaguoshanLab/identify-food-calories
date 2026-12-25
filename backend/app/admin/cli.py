@@ -5,15 +5,14 @@ from __future__ import annotations
 import argparse
 from decimal import Decimal
 import sys
-import uuid
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 
 from sqlalchemy.orm import Session
 
 from app.admin.repository import SqlAlchemyAdminRepository
-from app.admin.service import AdminRoleChangeDenied, AdminService, CatalogVectorSpaceBuildConflict
-from app.admin.schemas import CatalogVectorSpaceBuildCommand, RuntimeConfigCommand
+from app.admin.service import AdminRoleChangeDenied, AdminService
+from app.admin.schemas import RuntimeConfigCommand
 from app.core.database import create_session_factory
 
 
@@ -53,29 +52,6 @@ def main(
                     target_user_id=target.id,
                     reason=arguments.reason,
                 )
-            elif arguments.command == "vector-build":
-                if arguments.actor_user_id is not None:
-                    actor_user_id = arguments.actor_user_id
-                else:
-                    actor = repository.get_user_by_email(_normalize_email(arguments.actor_email))
-                    if actor is None:
-                        return _denied("actor user was not found")
-                    # Email is only a local operational lookup convenience. The
-                    # service rechecks the persisted role and records this UUID.
-                    actor_user_id = actor.id
-                build = service.create_catalog_vector_space_build(
-                    actor_user_id=actor_user_id,
-                    command=CatalogVectorSpaceBuildCommand(
-                        # Persisted vector identities are immutable across the file naming migration.
-                        embedding_model="phase063-fake-embedding-v1",
-                        embedding_dimension=1024,
-                        adapter_version="phase063-eval",
-                        retrieval_version="retrieval-06-3-v1",
-                        reason=arguments.reason,
-                        confirm=True,
-                    ),
-                    command_key=arguments.idempotency_key,
-                )
             else:
                 actor = repository.get_user_by_email(_normalize_email(arguments.actor_email))
                 if actor is None:
@@ -95,12 +71,10 @@ def main(
                         confirm=True,
                     ),
                 )
-        except (AdminRoleChangeDenied, CatalogVectorSpaceBuildConflict, PermissionError) as error:
+        except (AdminRoleChangeDenied, PermissionError) as error:
             return _denied(str(error))
 
-    if arguments.command == "vector-build":
-        print(f"{build.id} {build.vector_space_id}")
-    elif arguments.command == "runtime-config":
+    if arguments.command == "runtime-config":
         print(f"runtime configuration recorded: {runtime_config.id}")
     else:
         print(f"admin role change recorded: {audit.id}")
@@ -119,12 +93,6 @@ def _parser() -> argparse.ArgumentParser:
     promote.add_argument("--actor-email", required=True, help="verified active admin email")
     promote.add_argument("--email", required=True, help="existing target account email")
     promote.add_argument("--reason", required=True, help="non-empty audit reason")
-    build = commands.add_parser("vector-build", help="freeze the fixed food search vector build through AdminService")
-    build_actor = build.add_mutually_exclusive_group(required=True)
-    build_actor.add_argument("--actor-user-id", type=uuid.UUID)
-    build_actor.add_argument("--actor-email", help="resolve the local operator to a UUID before service RBAC")
-    build.add_argument("--reason", required=True)
-    build.add_argument("--idempotency-key", required=True)
     runtime_config = commands.add_parser(
         "runtime-config", help="create an enabled, non-secret DeepSeek runtime policy"
     )

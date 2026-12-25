@@ -30,7 +30,7 @@ def test_meal_graph_has_independent_workflow_nodes() -> None:
 
 
 def test_planning_graph_has_independent_workflow_nodes() -> None:
-    graph = DietPlanningGraph(tools=cast(PlanningToolAdapter, object()))
+    graph = DietPlanningGraph(provider=FakeReasoningModelProvider(), tools=cast(PlanningToolAdapter, object()))
 
     nodes = set(graph._compiled.get_graph().nodes)  # noqa: SLF001 - architecture guard
 

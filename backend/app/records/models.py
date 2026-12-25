@@ -20,6 +20,7 @@ from sqlalchemy import (
     Uuid,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.auth.models import Base
@@ -174,6 +175,7 @@ class MealRecordItem(Base):
     )
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     display_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    original_serving: Mapped[dict[str, str] | None] = mapped_column(JSONB, nullable=True)
     food_reference: Mapped[str] = mapped_column(String(120), nullable=False)
     nutrition_catalog_version: Mapped[str] = mapped_column(String(80), nullable=False)
     grams: Mapped[Decimal] = mapped_column(Numeric(14, 6), nullable=False)

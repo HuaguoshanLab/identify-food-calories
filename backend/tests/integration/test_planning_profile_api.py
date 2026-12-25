@@ -45,30 +45,7 @@ def _prepare_database() -> None:
     )
 
 
-def _mailpit_code(*, email: str) -> str:
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        messages = httpx.get("http://127.0.0.1:8025/api/v1/messages", timeout=2).json().get("messages", [])
-        matching = next(
-            (
-                message
-                for message in messages
-                if any(address.get("Address", "").casefold() == email.casefold() for address in message.get("To", []))
-            ),
-            None,
-        )
-        if matching is not None:
-            body = httpx.get(
-                f"http://127.0.0.1:8025/api/v1/message/{matching['ID']}", timeout=2
-            ).json().get("Text", "")
-            code = re.search(r"\b(\d{6})\b", body)
-            if code is not None:
-                return code.group(1)
-        time.sleep(0.05)
-    raise AssertionError("Mailpit did not deliver a registration code")
-
-
-def _register_verify_and_login(client: TestClient, *, label: str) -> str:
+def _register_and_login(client: TestClient, *, label: str) -> str:
     email = f"planning-profile-public-{label}-{uuid.uuid4().hex}@example.test"
     password = "correct-horse-battery-staple"
     registered = client.post(
@@ -76,13 +53,8 @@ def _register_verify_and_login(client: TestClient, *, label: str) -> str:
         headers={"Origin": FRONTEND_ORIGIN},
         json={"email": email, "password": password},
     )
-    assert registered.status_code == 202, registered.text
-    verified = client.post(
-        "/api/v1/auth/register/verify",
-        headers={"Origin": FRONTEND_ORIGIN},
-        json={"code": _mailpit_code(email=email)},
-    )
-    assert verified.status_code == 200, verified.text
+    assert registered.status_code == 201, registered.text
+    assert registered.json() == {"status": "REGISTERED", "next_action": "login"}
     logged_in = client.post(
         "/api/v1/auth/login",
         headers={"Origin": FRONTEND_ORIGIN},
@@ -115,8 +87,8 @@ def test_planning_profile_public_crud_is_owner_scoped_minimal_and_soft_deleted()
         create_app(_settings()), base_url=FRONTEND_ORIGIN
     ) as client_b:
         assert client_a.get(PROFILE_PATH).status_code == 401
-        token_a = _register_verify_and_login(client_a, label="a")
-        token_b = _register_verify_and_login(client_b, label="b")
+        token_a = _register_and_login(client_a, label="a")
+        token_b = _register_and_login(client_b, label="b")
         headers_a = {"Authorization": f"Bearer {token_a}", "Origin": FRONTEND_ORIGIN}
         headers_b = {"Authorization": f"Bearer {token_b}", "Origin": FRONTEND_ORIGIN}
 
@@ -159,7 +131,7 @@ def test_planning_profile_rejects_extra_preference_identity_and_policy_inputs_wi
     _prepare_database()
     httpx.delete("http://127.0.0.1:8025/api/v1/messages", timeout=2).raise_for_status()
     with TestClient(create_app(_settings()), base_url=FRONTEND_ORIGIN) as client:
-        token = _register_verify_and_login(client, label="invalid")
+        token = _register_and_login(client, label="invalid")
         headers = {"Authorization": f"Bearer {token}", "Origin": FRONTEND_ORIGIN}
         invalid_payloads = (
             _profile_payload() | {"avoidances": ["spicy"]},

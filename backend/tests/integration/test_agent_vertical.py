@@ -235,7 +235,7 @@ def test_real_pg_api_resumes_same_waiting_run_without_repeating_the_parse() -> N
                 assert snapshot["status"] == "completed"
                 session.expire_all()
                 same_run = session.query(AgentRun).filter_by(id=first_run.id).one()
-                assert same_run.model_calls == 1 and same_run.tool_calls == 3
+                assert same_run.model_calls == 1 and same_run.tool_calls == 2
 
                 correction = client.post(
                     f"/api/v1/agent/threads/{thread_id}/input",
@@ -246,8 +246,8 @@ def test_real_pg_api_resumes_same_waiting_run_without_repeating_the_parse() -> N
                 corrected = client.get(f"/api/v1/agent/threads/{thread_id}", headers=headers).json()
                 assert corrected["report"]["totals"]["energy_kcal"] == "195.0"
                 latest = session.query(AgentRun).filter_by(thread_id=uuid.UUID(thread_id)).order_by(AgentRun.created_at.desc()).first()
-                # Correction rechecks catalog eligibility before calculate + validate.
-                assert latest is not None and latest.model_calls == 0 and latest.tool_calls == 3
+                # Correction requests a fresh serving estimate without another parse.
+                assert latest is not None and latest.model_calls == 1 and latest.tool_calls == 2
                 assert session.query(AgentRun).filter_by(user_id=user.id).count() == 2
     finally:
         engine.dispose()

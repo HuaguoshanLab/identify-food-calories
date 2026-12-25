@@ -14,6 +14,12 @@ function renderShell() {
 }
 
 describe('AdminShell', () => {
+  it.each(['营养目录', '菜谱管理', '向量检索', '内容管理'])('不再展示%s或其路由', (label) => {
+    const { container } = renderShell()
+    expect(screen.queryByText(label)).not.toBeInTheDocument()
+    expect(container.querySelector('a[href^="/admin/catalog"],a[href^="/admin/recipes"],a[href^="/admin/vector-retrieval"]')).toBeNull()
+  })
+
   it('提供 skip link、真实导航和可退出 session menu', async () => {
     const user = userEvent.setup()
     const { logout } = renderShell()
@@ -67,13 +73,13 @@ describe('AdminShell', () => {
     const user = userEvent.setup()
     renderShell()
 
-    await user.click(screen.getByRole('button', { name: '内容管理' }))
-    expect(screen.queryByRole('link', { name: '营养目录' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '内容管理' }))
-    await user.click(screen.getByRole('link', { name: '营养目录' }))
+    await user.click(screen.getByRole('button', { name: '系统运行' }))
+    expect(screen.queryByRole('link', { name: '运行审计' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '系统运行' }))
+    await user.click(screen.getByRole('link', { name: '运行审计' }))
 
-    expect(screen.getByRole('tab', { name: '营养目录' })).toHaveAttribute('aria-selected', 'true')
-    await user.click(screen.getByRole('button', { name: '关闭营养目录' }))
+    expect(screen.getByRole('tab', { name: '运行审计' })).toHaveAttribute('aria-selected', 'true')
+    await user.click(screen.getByRole('button', { name: '关闭运行审计' }))
     expect(screen.getByRole('tab', { name: '运行概览' })).toHaveAttribute('aria-selected', 'true')
   })
 })

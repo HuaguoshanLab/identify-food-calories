@@ -14,7 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.planning.selection import MealSelectionPolicy, PlanningSearchBudget
+from app.planning.selection import MealSelectionPolicy
 from app.core.logging import configure_logging, current_request_id, RequestLoggingMiddleware
 from app.auth.api import router as auth_router, users_router
 from app.admin.api import router as admin_router
@@ -38,12 +38,10 @@ from app.core.config import runtime_database_url
 from app.core.database import create_session_factory
 from app.core.provision import verify_runtime_schema
 from app.providers.reasoning.factory import create_reasoning_provider
-from app.providers.embedding.factory import create_embedding_provider
 from app.providers.vision.factory import create_vision_provider
 from app.providers.vision.ports import VisionModelProvider
 from app.images.repository import PrivateTemporaryImageRepository
 from app.images.service import ImageSafetyService
-from app.nutrition.index_worker import CatalogEmbeddingWorker
 from app.core.tracing import TracingRuntime, create_tracing_runtime, tracing_scope, TracingContextMiddleware
 
 
@@ -72,38 +70,10 @@ class PersistedAgentRuntimeFactory:
         with tracing_scope(tracing_runtime):
             memory_provider = create_memory_provider(self._settings)
             provider = create_reasoning_provider(self._settings, tracing=tracing_runtime)
-            embedding_provider = create_embedding_provider(self._settings)
         tools = SessionNutritionToolAdapter(
-            planning_selection_policy=MealSelectionPolicy(
-                breakfast_weight=self._settings.planning_breakfast_weight,
-                lunch_weight=self._settings.planning_lunch_weight,
-                dinner_weight=self._settings.planning_dinner_weight,
-                diversity_slots=self._settings.planning_diversity_slots,
-                diversity_weight=self._settings.planning_diversity_weight,
-                flavour_diversity_weight=self._settings.planning_flavour_diversity_weight,
-                bundle_enabled=self._settings.planning_bundle_enabled,
-                bundle_options_per_role=self._settings.planning_bundle_options_per_role,
-                bundle_max_combinations=self._settings.planning_bundle_max_combinations,
-                bundle_seconds=self._settings.planning_bundle_seconds,
-                bundle_staple_weight=self._settings.planning_bundle_staple_weight,
-                bundle_protein_weight=self._settings.planning_bundle_protein_weight,
-                bundle_vegetable_weight=self._settings.planning_bundle_vegetable_weight,
-                portion_adjustment_enabled=self._settings.planning_portion_adjustment_enabled,
-                portion_min_multiplier=self._settings.planning_portion_min_multiplier,
-                portion_max_multiplier=self._settings.planning_portion_max_multiplier,
-                max_target_deviation=self._settings.planning_max_target_deviation,
-            ),
-            planning_search_budget=PlanningSearchBudget(
-                batch_size=self._settings.planning_batch_size,
-                scan_per_slot=self._settings.planning_scan_per_slot,
-                options_per_slot=self._settings.planning_options_per_slot,
-                max_combinations=self._settings.planning_max_combinations,
-                scan_seconds_per_slot=self._settings.planning_scan_seconds_per_slot,
-                combination_seconds=self._settings.planning_combination_seconds,
-            ),
+            planning_selection_policy=MealSelectionPolicy(max_target_deviation=self._settings.planning_max_target_deviation),
             session_factory=session_factory,
             memory_provider=memory_provider,
-            embedding_provider=embedding_provider,
             tracing=tracing_runtime,
         )
         with tracing_scope(tracing_runtime):
@@ -150,6 +120,7 @@ class PersistedAgentRuntimeFactory:
         graph = RoutedAgentGraph(
             meal_graph=meal_graph,
             diet_planning_graph=DietPlanningGraph(
+                provider=provider,
                 tools=tools,
                 checkpointer=checkpointer,
             ),
@@ -177,17 +148,6 @@ class PersistedAgentRuntimeFactory:
             ),
             now=self._retention_now,
         )
-        if embedding_provider is not None and self._settings.embedding_worker_enabled:
-            await supervisor.start_embedding_worker(
-                worker=CatalogEmbeddingWorker(
-                    session_factory=session_factory,
-                    provider=embedding_provider,
-                    worker_id="fastapi-catalog-embedding-worker",
-                ),
-                poll_interval=timedelta(
-                    seconds=self._settings.embedding_worker_poll_interval_seconds
-                ),
-            )
         return AgentRuntime(
             graph=graph,
             tools=tools,

@@ -35,7 +35,7 @@ from app.agent.state import (
 )
 from app.agent.runtime_errors import AgentRuntimeStageError
 from app.agent.schemas import DietPlanningStartCommand
-from app.agent.weight import parse_weight_grams
+from app.agent.weight import is_household_portion, parse_weight_grams
 from app.planning.ports import PlanningCompletionProjectionWriter
 from app.planning.archive_ports import PlanArchiveWriter
 from app.planning.archive_schemas import PlanArchiveWrite, PlanReport, PlanComponentRecipeEvidence
@@ -75,7 +75,7 @@ class PersistedAgentGraph(Protocol):
 
 
 GRAPH_VERSION = "meal-agent-graph.v3"
-PROMPT_VERSION = "reasoning-parse.v2"
+PROMPT_VERSION = "reasoning-parse.v3"
 TOOL_VERSION = "nutrition-tools-v1"
 VISION_OPERATION_VERSION = "vision-meal.v1"
 DIET_PLANNING_GRAPH_VERSION = "diet-planning-graph.v2"
@@ -431,10 +431,11 @@ class AgentService:
         self._append_actual_stage_events(
             run=run, user_id=user_id, state=finished, graph_kind=graph_kind
         )
+        # append_safe_event commits the run and its payload together. A separate
+        # status commit lets a browser read 'completed' before the report exists.
         if finished.status is AgentRuntimeStatus.WAITING_INPUT:
             run.status = "waiting_input"
             run.finished_at = None
-            self._commit_or_rollback()
             self.append_safe_event(
                 thread_id=run.thread_id,
                 user_id=user_id,
@@ -448,7 +449,6 @@ class AgentService:
             run.status = "limit_reached"
             run.failure_code = "LIMIT_REACHED"
             run.finished_at = run.updated_at
-            self._commit_or_rollback()
             self.append_safe_event(
                 thread_id=run.thread_id,
                 user_id=user_id,
@@ -512,7 +512,6 @@ class AgentService:
                     return self._fail_run(run=reloaded, user_id=user_id, code="PLAN_ARCHIVE_FAILED")
             run.status = "completed"
             run.finished_at = run.updated_at
-            self._commit_or_rollback()
             self.append_safe_event(
                 thread_id=run.thread_id,
                 user_id=user_id,
@@ -531,7 +530,6 @@ class AgentService:
             else "ANALYSIS_NOT_COMPLETED"
         )
         run.finished_at = run.updated_at
-        self._commit_or_rollback()
         self.append_safe_event(
             thread_id=run.thread_id,
             user_id=user_id,
@@ -675,6 +673,8 @@ class AgentService:
                     return {"slot": text.casefold()}
                 return {"feedback": text}
             return None
+        if isinstance(state, DietPlanningState):
+            return None
         try:
             candidate = json.loads(text)
         except json.JSONDecodeError:
@@ -682,14 +682,20 @@ class AgentService:
         if isinstance(candidate, dict) and set(candidate) <= {"answers", "corrections"}:
             # Reject bad weights before changing run/lease/checkpoint state. Both UI JSON
             # and plain single-answer input share exactly one conversion contract.
-            for entries in candidate.values():
+            portion_ids = {q.item_id for q in state.clarification_questions if q.field == "grams"}
+            for kind, entries in candidate.items():
                 if isinstance(entries, dict):
-                    for answer in entries.values():
+                    for item_id, answer in entries.items():
                         if isinstance(answer, dict) and "grams" in answer and answer.get("exclude") is not True:
-                            answer["grams"] = format(parse_weight_grams(answer["grams"]), "f")
+                            if kind == "answers" and item_id in portion_ids and is_household_portion(answer["grams"]):
+                                answer["portion"] = answer.pop("grams").strip()
+                            else:
+                                answer["grams"] = format(parse_weight_grams(answer["grams"]), "f")
             return candidate
         if state.next_action is AgentNextAction.ASK_USER and len(state.clarification_questions) == 1:
             question = state.clarification_questions[0]
+            if question.field == "grams" and is_household_portion(text):
+                return {"answers": {question.item_id: {"portion": text.strip()}}}
             if question.field in {"grams", "edible_portion"}:
                 return {"answers": {question.item_id: {"grams": format(parse_weight_grams(text), "f")}}}
             if question.field == "preparation":

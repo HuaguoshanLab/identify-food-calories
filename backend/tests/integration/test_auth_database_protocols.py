@@ -26,6 +26,7 @@ from app.auth.models import (
     UserRole,
     VerificationChallenge,
 )
+from app.accounts.repository import SqlAlchemyAccountRecoveryRepository
 from app.auth.repository import SqlAlchemyAuthRepository
 from app.auth.security import hash_password
 from app.auth.service import AuthenticationService, InvalidCredentials, LoginRateLimited
@@ -126,11 +127,11 @@ def test_constraints_and_savepoint_rollback_are_enforced_by_postgres(
             updated_at=NOW,
         )
     )
-    repository.add_challenge(
+    SqlAlchemyAccountRecoveryRepository(db_session).add_challenge(
         VerificationChallenge(
             id=uuid.uuid4(),
             user_id=user.id,
-            purpose="registration",
+            purpose="password_reset",
             context_digest=uuid.uuid4().hex,
             code_digest=uuid.uuid4().hex,
             created_at=NOW,
@@ -145,7 +146,7 @@ def test_constraints_and_savepoint_rollback_are_enforced_by_postgres(
             VerificationChallenge(
                 id=uuid.uuid4(),
                 user_id=user.id,
-                purpose="registration",
+                purpose="password_reset",
                 context_digest=uuid.uuid4().hex,
                 code_digest=uuid.uuid4().hex,
                 created_at=NOW,

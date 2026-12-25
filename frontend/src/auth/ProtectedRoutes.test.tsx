@@ -72,7 +72,7 @@ describe('protected user routes', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })))
     renderApp('/admin')
 
-    expect(screen.getByRole('heading', { name: '拍下或描述一餐，获得可追问的饮食分析' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '好好吃饭，轻松记录' })).toBeInTheDocument()
     expect(screen.queryByText(/admin/i)).not.toBeInTheDocument()
   })
 

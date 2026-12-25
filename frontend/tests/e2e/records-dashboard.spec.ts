@@ -3,7 +3,7 @@ import { promisify } from 'node:util'
 
 import { expect, test, type Page } from '@playwright/test'
 
-import { clearMailbox, login, registerAndActivate, type E2eAccount } from './auth-helpers'
+import { clearMailbox, login, resetPasswordThroughUi, registerAndActivate, type E2eAccount } from './auth-helpers'
 
 const execFile = promisify(execFileCallback)
 const forbiddenTerms = /provider|node|stack|reasoning|raw payload|api[_ -]?key|password|base64|image data/i
@@ -109,6 +109,7 @@ test('runtime policy enables a normal user analyze, save, and Records dashboard'
   await clearMailbox(request)
   await page.goto('/register')
   await registerAndActivate(page, request, admin)
+    await resetPasswordThroughUi(page, request, { ...admin, replacementPassword: admin.password })
   await bootstrapFirstAdmin(admin)
   await configureTestRuntime(admin)
 
@@ -129,10 +130,15 @@ test('runtime policy enables a normal user analyze, save, and Records dashboard'
       const streamResponse = await stream
       expect(await streamResponse.text()).not.toMatch(forbiddenTerms)
       await expect(userPage.getByRole('status')).toHaveText('分析已完成')
+      await expect(userPage.getByLabel('估算总热量')).toBeInViewport({ ratio: 0.9 })
       await expect(userPage.getByRole('button', { name: '确认并保存' })).toBeVisible()
       await expect(userPage.locator('body')).not.toContainText(forbiddenTerms)
 
+      await expect(userPage.getByLabel('用餐时间')).toBeHidden()
+      await userPage.getByRole('button', { name: /调整$/ }).click()
       await userPage.getByRole('radio', { name: '早餐' }).click()
+      await userPage.getByRole('button', { name: /收起$/ }).click()
+      await expect(userPage.getByRole('button', { name: /早餐.*调整$/ })).toBeVisible()
       const savedResponse = userPage.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/meal-records' && response.request().method() === 'POST')
       await userPage.getByRole('button', { name: '确认并保存' }).click()
       expect((await (await savedResponse).json()).meal_slot).toBe('breakfast')
@@ -152,6 +158,10 @@ test('runtime policy enables a normal user analyze, save, and Records dashboard'
       await expect(userPage.getByRole('table', { name: '近七日能量数据表' })).toBeVisible()
       await expect(userPage.getByRole('heading', { name: '历史记录' })).toBeVisible()
       await expect(userPage.getByRole('heading', { name: '周复盘' })).toBeVisible()
+      const savedDay = userPage.getByRole('button', { name: /月.*日 130 kcal/ })
+      await savedDay.click()
+      await expect(savedDay).toHaveAttribute('aria-pressed', 'true')
+      await expect(userPage.getByText(/月.*日 130 kcal · 1 餐/)).toBeVisible()
       await expect(userPage.getByText(/记录仍不足以生成建议/)).toBeVisible()
       await expect(userPage.getByRole('link', { name: '分析' })).toBeVisible()
       await expect(userPage.getByRole('link', { name: '计划' })).toBeVisible()
@@ -161,6 +171,19 @@ test('runtime policy enables a normal user analyze, save, and Records dashboard'
       await expect.poll(() => statisticsObservation.requests.filter((request) => new URL(request.url).pathname.startsWith(dashboardPath)).length).toBeGreaterThanOrEqual(3)
       assertConfirmedDashboardReadContract(statisticsObservation, timeZone)
       assertOverviewTodayIsInItsServerOwnedWeek(await (await overviewResponse).json() as DashboardOverviewPayload)
+      const breakfast = userPage.getByRole('link', { name: /早餐.*米饭/ })
+      await expect(breakfast).toBeVisible()
+      const summary = userPage.locator('summary').filter({ hasText: '今天' })
+      await summary.click()
+      await expect(breakfast).toBeHidden()
+      await summary.click()
+      await savedDay.press('ArrowRight')
+      await expect(userPage.getByRole('table').getByRole('button', { pressed: true })).toHaveAccessibleName(/暂无记录|尚未到来/)
+      await breakfast.click()
+      await expect(userPage.getByRole('heading', { name: '米饭' })).toBeVisible()
+      await userPage.getByRole('button', { name: '返回上一页' }).click()
+      await userPage.getByRole('link', { name: '记一餐' }).click()
+      await expect(userPage).toHaveURL(/\/app\/analyze$/)
   }
 
 })

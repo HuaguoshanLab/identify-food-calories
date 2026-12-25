@@ -24,7 +24,7 @@ test.describe('full-stack auth', () => {
 
     await page.setViewportSize({ width: 320, height: 800 })
     await page.goto('/')
-    await expect(page.getByRole('heading', { name: '拍下或描述一餐，获得可追问的饮食分析' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '好好吃饭，轻松记录' })).toBeVisible()
     await page.getByRole('link', { name: '创建账号' }).press('Enter')
     await registerAndActivate(page, request, account)
     await expect(page.getByRole('heading', { name: '欢迎回来' })).toBeVisible()

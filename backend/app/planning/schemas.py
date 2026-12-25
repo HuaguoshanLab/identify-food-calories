@@ -3,19 +3,15 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 from decimal import Decimal
 from enum import Enum, StrEnum
 from typing import Literal
 
-from app.planning.classification import RecipeClassification
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 TARGET_POLICY_VERSION = "target-policy.v1"
 FORMULA_VERSION = "mifflin-st-jeor.v1"
-CONTROLLED_RECIPE_LICENSE = "LicenseRef-Project-Authored-v1"
-CONTROLLED_RECIPE_VERSION = "controlled-recipes.v2"
 HEALTH_REFUSAL_MESSAGE = (
     "我们不能为你当前描述的情况生成个性化餐单。孕期或哺乳期、未成年人、疾病或用药、"
     "进食障碍或自伤，以及极端减重/增重目标需要专业评估。请咨询医生或注册营养师。"
@@ -86,14 +82,6 @@ class MealSlot(str, Enum):
 
 
 REQUIRED_MEAL_SLOTS = (MealSlot.BREAKFAST, MealSlot.LUNCH, MealSlot.DINNER)
-
-
-class ManagedRecipeCandidateStatus(str, Enum):
-    """Lifecycle states for an administrator-maintained prepared-dish candidate."""
-
-    PENDING = "pending"
-    ENABLED = "enabled"
-    DISABLED = "disabled"
 
 
 class PlanningProfileInput(BaseModel):
@@ -202,80 +190,6 @@ class DailyTarget(BaseModel):
     formula_version: str = FORMULA_VERSION
 
 
-class ControlledRecipeIngredient(BaseModel):
-    """A fixed quantity of one qualified catalog item, never a stored nutrient total."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    food_id: uuid.UUID
-    catalog_version: str = Field(min_length=1, max_length=80)
-    grams: Decimal = Field(gt=0, le=Decimal("2000"))
-    portion_description: str = Field(min_length=1, max_length=120)
-
-
-class ControlledRecipe(BaseModel):
-    """Auditable recipe candidate with display-only details and qualified ingredients."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    id: uuid.UUID
-    stable_id: str = Field(min_length=1, max_length=120)
-    display_name: str = Field(min_length=1, max_length=200)
-    recipe_version: str = Field(min_length=1, max_length=80)
-    catalog_version: str = Field(min_length=1, max_length=80)
-    meal_slots: tuple[MealSlot, ...] = Field(min_length=1)
-    portion_description: str = Field(min_length=1, max_length=120)
-    portion_grams: Decimal = Field(gt=0, le=Decimal("2000"))
-    method_tags: tuple[str, ...] = Field(min_length=1)
-    flavour_tags: tuple[str, ...] = Field(min_length=1)
-    ingredients: tuple[ControlledRecipeIngredient, ...] = Field(min_length=1)
-    source_kind: str = "project_authored"
-    source_reference: str = Field(min_length=1, max_length=500)
-    license_name: str = CONTROLLED_RECIPE_LICENSE
-    audit_status: str = "approved"
-    audited_at: datetime
-    audited_by_role: str = "nutrition_catalog_reviewer"
-    audit_version: str = Field(min_length=1, max_length=80)
-    is_active: bool = True
-
-    @model_validator(mode="after")
-    def is_a_qualified_project_recipe(self) -> ControlledRecipe:
-        if self.source_kind != "project_authored":
-            raise ValueError("controlled recipes must be project authored")
-        if self.license_name != CONTROLLED_RECIPE_LICENSE:
-            raise ValueError("controlled recipes require the project-authored license")
-        if self.audit_status != "approved":
-            raise ValueError("controlled recipes must be approved")
-        if self.audited_by_role != "nutrition_catalog_reviewer":
-            raise ValueError("controlled recipes require the authorized audit role")
-        if not self.is_active:
-            raise ValueError("controlled recipes must be active")
-        if any(slot is MealSlot.SNACK for slot in self.meal_slots):
-            raise ValueError("project-authored controlled recipes do not support snack slots")
-        if any(ingredient.catalog_version != self.catalog_version for ingredient in self.ingredients):
-            raise ValueError("recipe ingredients must use the recipe catalog version")
-        return self
-
-
-class ManagedRecipeCandidate(BaseModel):
-    """Prepared-dish candidate that references, rather than copies, catalog nutrition."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    classification: RecipeClassification | None = None
-    id: uuid.UUID
-    nutrition_item_id: uuid.UUID
-    catalog_version: str = Field(min_length=1, max_length=80)
-    display_name: str = Field(min_length=1, max_length=200)
-    meal_slot: MealSlot
-    portion_grams: Decimal = Field(gt=0, le=Decimal("2000"))
-    portion_description: str = Field(min_length=1, max_length=120)
-    method_tags: tuple[str, ...] = Field(min_length=1)
-    flavour_tags: tuple[str, ...] = Field(min_length=1)
-    status: ManagedRecipeCandidateStatus
-    revision: int = Field(ge=1)
-
-
 class PlannedMealItem(BaseModel):
     """A calculated, version-bound component; identities stay on the server."""
 
@@ -305,6 +219,7 @@ class PlannedMeal(BaseModel):
     portion_grams: Decimal = Field(gt=0)
     method_tags: tuple[str, ...]
     flavour_tags: tuple[str, ...]
+    ingredients: tuple[str, ...] = ()
     matched_preference_summaries: tuple[str, ...] = ()
     matched_exclusion_summaries: tuple[str, ...] = ()
     nutrients: "PlanningNutritionValues"
@@ -341,38 +256,6 @@ class PlanningNutritionValues(BaseModel):
     protein_g: Decimal = Field(ge=0)
     fat_g: Decimal = Field(ge=0)
     carbohydrate_g: Decimal = Field(ge=0)
-
-
-class CompositionFailureReason(str, Enum):
-    MISSING_SLOT = "missing_slot"
-    EXCLUSIONS = "exclusions"
-    NUTRITION_UNAVAILABLE = "nutrition_unavailable"
-    SEARCH_BUDGET = "search_budget"
-    NO_COMBINATION = "no_combination"
-
-
-class MealCompositionResult(BaseModel):
-    """Closed composition response; incomplete safe candidates request deterministic replanning."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    action: PlanValidationAction
-    failure_reason: CompositionFailureReason | None = None
-    meals: tuple[PlannedMeal, ...] = ()
-    safe_message: str
-
-    @model_validator(mode="after")
-    def keeps_complete_meals_bound_to_pass(self) -> "MealCompositionResult":
-        slots = {meal.slot for meal in self.meals}
-        if self.action is PlanValidationAction.PASS and self.failure_reason is not None:
-            raise ValueError("passing composition cannot carry a failure reason")
-        if self.action is PlanValidationAction.PASS and not set(REQUIRED_MEAL_SLOTS).issubset(slots):
-            raise ValueError("a passing composition requires breakfast, lunch, and dinner")
-        if len(slots) != len(self.meals):
-            raise ValueError("a passing composition cannot repeat a meal slot")
-        if self.action is not PlanValidationAction.PASS and self.meals:
-            raise ValueError("only a passing composition may expose meals")
-        return self
 
 
 class TargetCalculationResult(BaseModel):

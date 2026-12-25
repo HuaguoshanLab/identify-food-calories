@@ -61,7 +61,7 @@ describe('App', () => {
     renderApp()
 
     expect(
-      screen.getByRole('heading', { name: '拍下或描述一餐，获得可追问的饮食分析' }),
+      screen.getByRole('heading', { name: '好好吃饭，轻松记录' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '创建账号' })).toHaveAttribute('href', '/register')
   })

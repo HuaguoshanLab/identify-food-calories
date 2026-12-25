@@ -9,7 +9,7 @@ def test_evaluator_executes_graph_tools_checkpoints_and_independent_scores(tmp_p
     path = tmp_path / "evaluation.json"
     report = run(DEFAULT_DATASET, path)
     assert verify_report(path, DEFAULT_DATASET) == report
-    assert report["summary"]["total"] == 63
+    assert report["summary"]["total"] == 33
     rows = {r["case_id"]: r for r in report["cases"]}
     assert all("execution_error" not in r["observed"] for r in rows.values())
     for id in [
@@ -39,7 +39,7 @@ def test_evaluator_executes_graph_tools_checkpoints_and_independent_scores(tmp_p
     for row in rows.values():
         if row["suite"] == "meal":
             assert row["observed"]["runtime_checks"]["checkpoint_reopened"]
-        elif row["suite"] in {"search", "vision"}:
+        elif row["suite"] == "vision":
             assert row["passed"], row
     # A real business failure must turn the release red; tests must not relabel it as correct.
     assert report["decision"] == (

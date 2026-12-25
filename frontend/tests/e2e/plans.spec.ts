@@ -2,7 +2,7 @@ import { execFile as execFileCallback } from 'node:child_process'
 import { promisify } from 'node:util'
 import { expect, test, type Page } from '@playwright/test'
 
-import { clearMailbox, login, registerAndActivate, type E2eAccount } from './auth-helpers'
+import { clearMailbox, login, resetPasswordThroughUi, registerAndActivate, type E2eAccount } from './auth-helpers'
 
 function mealCard(page: Page, mealName: '早餐' | '午餐' | '晚餐') {
   return page.getByRole('heading', { name: mealName, exact: true }).locator('xpath=ancestor::*[@data-slot="card"][1]')
@@ -17,6 +17,7 @@ test.describe('daily planning archive H5', () => {
     await clearMailbox(request)
     await page.goto('/register')
     await registerAndActivate(page, request, account)
+    await resetPasswordThroughUi(page, request, { ...account, replacementPassword: account.password })
     await promisify(execFileCallback)('../backend/.venv/bin/python', ['tests/run_pg.py', '--env-file', '.env.test.example', '--', '.venv/bin/python', '-m', 'app.admin.cli', 'bootstrap', '--email', account.email, '--reason', 'Planning E2E first-admin bootstrap'], { cwd: '../backend' })
     await page.goto(`http://127.0.0.1:${process.env.E2E_RECORDS_ADMIN_FRONTEND_PORT ?? '5185'}/admin/login?returnTo=/admin/model-configs`)
     await page.getByLabel('邮箱').fill(account.email)
@@ -34,7 +35,7 @@ test.describe('daily planning archive H5', () => {
     await expect(page.getByText('当前运行策略：第 1 版')).toBeVisible()
     await context.close()
   })
-  test('a real registered user generates the controlled breakfast, lunch, and dinner snapshot', async ({ page, request }) => {
+  test('a real registered user generates AI serving estimates without any published recipes', async ({ page, request }) => {
     await clearMailbox(request)
     const account: E2eAccount = { email: 'daily-plans@example.test', password: 'correct-horse-battery-staple' }
     await page.goto('/register')
@@ -57,7 +58,7 @@ test.describe('daily planning archive H5', () => {
     await page.getByLabel('我已复核以上饮食偏好').check()
     await page.getByRole('button', { name: '生成今日餐单' }).click()
 
-    // The small seed catalog cannot satisfy this profile even after bounded scaling.
+    // The synthetic serving totals fall outside this target.
     await expect(page.getByRole('alert')).toContainText('与营养目标差距过大，不能自动放宽')
     await expect(page.getByText(/已自动保存/)).toHaveCount(0)
     await page.getByRole('link', { name: '修改', exact: true }).click()
@@ -69,6 +70,8 @@ test.describe('daily planning archive H5', () => {
     await page.getByLabel('我已复核以上饮食偏好').check()
     await page.getByRole('button', { name: '生成今日餐单' }).click()
     await expect(page.getByRole('heading', { name: '今日饮食计划' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '早餐' })).toBeInViewport()
+    await expect(page.getByRole('heading', { name: '饮食计划', exact: true })).toBeInViewport({ ratio: 1 })
     await expect(page.getByRole('table', { name: '目标与实际差距' })).toBeVisible()
     await expect(page.getByRole('heading', { name: '早餐' })).toBeVisible()
     await expect(page.getByRole('heading', { name: '午餐' })).toBeVisible()
@@ -81,17 +84,51 @@ test.describe('daily planning archive H5', () => {
     await page.getByRole('link', { name: '历史计划', exact: true }).click()
     await page.getByRole('link', { name: /三餐计划/ }).click()
     await expect(page.getByRole('heading', { name: '计划详情', exact: true })).toBeVisible()
-    await expect(mealCard(page, '早餐')).toHaveText(savedBreakfast, { useInnerText: true })
+    // History preserves every meal detail but has no action for swapping today's meal.
+    await expect(mealCard(page, '早餐')).toHaveText(savedBreakfast.replace('换一换\n', ''), { useInnerText: true })
+    await expect(page.getByRole('button', { name: '换一换早餐' })).toHaveCount(0)
     await page.goto('/app/plans')
     const firstMeal = mealCard(page, '早餐')
-    await expect(firstMeal).toContainText(/\d+g · /)
-    await expect(firstMeal).toContainText(/ · /)
+    await expect(firstMeal.getByText('400g', { exact: true })).toBeVisible()
+    await expect(firstMeal).not.toContainText('400 克')
+    await expect(firstMeal).toContainText('合计 480 kcal')
     await expect(firstMeal.getByLabel('烹饪与口味标签')).toContainText('清淡')
-    await expect(page.locator('footer')).toHaveText('普通饮食参考，不替代医疗建议。')
+    await expect(page.locator('footer')).toHaveText('餐单营养为 AI 估算，仅供普通饮食参考，不替代医疗建议。')
     for (const width of [320, 375, 430, 768]) {
       await page.setViewportSize({ width, height: 932 })
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy()
+      await expect.poll(() => page.getByRole('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy()
     }
+    await page.setViewportSize({ width: 375, height: 740 })
+    const beforeDinner = await mealCard(page, '晚餐').innerText()
+    const adjustmentRequests: string[] = []
+    page.on('request', req => {
+      if (req.method() === 'POST' && req.url().endsWith('/input')) adjustmentRequests.push(req.postDataJSON().text)
+    })
+    await page.getByRole('button', { name: '换一换午餐' }).click()
+    await page.getByRole('button', { name: '自定义', exact: true }).click()
+    await expect(page.getByRole('button', { name: '确认更换午餐' })).toBeDisabled()
+    await page.getByLabel('午餐要求').fill('想吃鸡肉')
+    await page.getByRole('button', { name: '取消换餐' }).click()
+    expect(adjustmentRequests).toEqual([])
+    await page.getByRole('button', { name: '换一换午餐' }).click()
+    await page.getByRole('button', { name: '清淡一些', exact: true }).click()
+    await page.getByRole('button', { name: '确认更换午餐' }).click()
+    await expect(mealCard(page, '午餐')).toContainText('已调整')
+    expect(adjustmentRequests).toEqual(['午餐换清淡一些'])
+    expect(await mealCard(page, '早餐').innerText()).toBe(savedBreakfast)
+    expect(await mealCard(page, '晚餐').innerText()).toBe(beforeDinner)
+    await page.getByRole('button', { name: '重新生成今日计划' }).click()
+    await page.getByRole('button', { name: '取消重新生成' }).click()
+    await expect(page.getByText(/已自动保存.*第 2 版/)).toBeVisible()
+    await page.getByRole('button', { name: '重新生成今日计划' }).click()
+    await page.getByLabel('我已复核以上饮食偏好').check()
+    await page.getByRole('button', { name: '确认重新生成' }).click()
+    await expect(page.getByText(/已自动保存.*第 3 版/)).toBeVisible()
+    await page.getByRole('link', { name: '历史计划', exact: true }).click()
+    await page.getByRole('link', { name: /三餐计划/ }).click()
+    await expect(page.getByText('已更换', { exact: true })).toHaveCount(3)
+    await expect(mealCard(page, '早餐')).toContainText('上一版 · 鸡蛋燕麦粥')
   })
 
   test('a real user can adjust one owned plan without changing the other meal cards or the reading position', async ({ page, request }) => {
@@ -117,7 +154,13 @@ test.describe('daily planning archive H5', () => {
     await page.getByLabel('我已复核以上饮食偏好').check()
     await page.getByRole('button', { name: '生成今日餐单' }).click()
     await expect(page.getByRole('heading', { name: '今日饮食计划' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '早餐' })).toBeInViewport()
+    await expect(page.getByRole('heading', { name: '饮食计划', exact: true })).toBeInViewport({ ratio: 1 })
 
+    const foodRequests: string[] = []
+    page.on('request', req => {
+      if (/\/api\/v1\/.*(catalog|recipe-candidates|vector)/.test(req.url())) foodRequests.push(req.url())
+    })
     const breakfast = await mealCard(page, '早餐').innerText()
     const dinner = await mealCard(page, '晚餐').innerText()
     await page.getByLabel('告诉我们想换什么').fill('午餐换清淡一些')
@@ -141,6 +184,9 @@ test.describe('daily planning archive H5', () => {
     // Preserve the control's viewport position, not an absolute scroll offset.
     await expect.poll(async () => Math.abs(await submitButton.evaluate((element) => element.getBoundingClientRect().top) - submitTopBeforeAdjustment)).toBeLessThanOrEqual(8)
     await expect(mealCard(page, '午餐')).toContainText('已调整')
+    await page.getByRole('button', { name: '查看新午餐' }).click()
+    await expect(page.getByRole('heading', { name: '午餐' })).toBeFocused()
+    await expect(page.getByRole('heading', { name: '午餐' })).toBeInViewport()
     expect(await mealCard(page, '早餐').innerText()).toBe(breakfast)
     expect(await mealCard(page, '晚餐').innerText()).toBe(dinner)
     await expect(page.getByText(/已自动保存.*第 2 版/)).toBeVisible()
@@ -148,8 +194,12 @@ test.describe('daily planning archive H5', () => {
     await expect(page.getByText(/已自动保存.*第 2 版/)).toBeVisible()
     await page.getByRole('link', { name: '历史计划', exact: true }).click()
     await page.getByRole('link', { name: /三餐计划/ }).click()
+    await expect(mealCard(page, '早餐')).toContainText('沿用上版')
+    await expect(mealCard(page, '午餐')).toContainText('已更换')
+    await expect(mealCard(page, '晚餐')).toContainText('沿用上版')
     await page.getByRole('button', { name: '上一版' }).click()
     await expect(page.getByText(/第 1 \/ 2 版/)).toBeVisible()
+    expect(foodRequests).toEqual([])
     await page.getByRole('button', { name: '删除这天的计划' }).click()
     await page.getByRole('button', { name: '取消', exact: true }).click()
     await page.getByRole('button', { name: '删除这天的计划' }).click()

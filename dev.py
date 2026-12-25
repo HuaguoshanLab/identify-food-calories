@@ -53,7 +53,7 @@ def main():
                 raise RuntimeError("基础设施启动失败，请检查 Docker 是否运行。")
             processes.clear()
 
-        start("后端", ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--reload", "--host", "127.0.0.1", "--port", "8000"], ROOT / "backend")
+        start("后端", ["uv", "run", "--no-sync", "python", "-m", "uvicorn", "app.main:app", "--reload", "--host", "127.0.0.1", "--port", "8000"], ROOT / "backend")
         start("用户端", ["npm", "run", "dev"], ROOT / "frontend")
         start("管理后台", ["npm", "run", "dev"], ROOT / "admin-frontend")
         print("\n访问地址（就绪状态见各服务日志）：\n"

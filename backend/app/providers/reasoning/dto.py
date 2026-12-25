@@ -62,15 +62,49 @@ class ProviderCallMetadataDTO(ProviderDTO):
     provider_request_id: SafeIdentifier | None = None
     usage: ProviderUsageDTO
     latency_ms: int = Field(ge=0)
-    prompt_version: SafeIdentifier = "reasoning-parse.v2"
+    prompt_version: SafeIdentifier = "reasoning-parse.v3"
     schema_version: SafeIdentifier = "reasoning-provider.v1"
 
 
+class ServingDTO(ProviderDTO):
+    """Model estimates for the full portion, never per 100 g."""
+
+    energy_kcal: Decimal = Field(ge=0, le=18000, decimal_places=4)
+    protein_g: Decimal = Field(ge=0, le=2000, decimal_places=4)
+    fat_g: Decimal = Field(ge=0, le=2000, decimal_places=4)
+    carbohydrate_g: Decimal = Field(ge=0, le=2000, decimal_places=4)
+
+
+class FoodEstimateDTO(ProviderDTO):
+    item_id: SafeIdentifier
+    nutrition: ServingDTO | None
+    estimated_grams: Decimal | None = Field(default=None, gt=0, le=2000)
+
+
+class FoodEstimatesDTO(ProviderDTO):
+    items: list[FoodEstimateDTO] = Field(min_length=1, max_length=20)
+
+
+class PlanDishDTO(ProviderDTO):
+    slot: Literal["breakfast", "lunch", "dinner", "snack"]
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    ingredients: list[SafeIdentifier] = Field(min_length=1, max_length=24)
+    grams: int = Field(gt=0, le=2000)
+    method: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=24)]
+    flavour: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=24)]
+    nutrition: ServingDTO
+
+
+class MealSuggestionsDTO(ProviderDTO):
+    meals: list[PlanDishDTO] = Field(min_length=1, max_length=4)
+
+
 class ParsedMealItemDTO(ProviderDTO):
-    """A model observation only; deterministic tools own nutrition values."""
+    """A model observation. The tool validates whole-serving estimates before display."""
 
     item_id: SafeIdentifier
     food_name: SafeText
+    nutrition: ServingDTO | None = None
     quantity_text: SafeText | None = None
     grams: Decimal | None = Field(default=None, gt=Decimal("0"), le=Decimal("2000"))
     preparation: SafeText | None = None
@@ -117,7 +151,7 @@ class ParseMealRequest(ProviderDTO):
     """Transient parse input. Call ledgers must store only its hash, never this body."""
 
     meal_description: Annotated[str, StringConstraints(min_length=1, max_length=4000)]
-    prompt_version: SafeIdentifier = "reasoning-parse.v2"
+    prompt_version: SafeIdentifier = "reasoning-parse.v3"
     schema_version: SafeIdentifier = "reasoning-provider.v1"
 
 

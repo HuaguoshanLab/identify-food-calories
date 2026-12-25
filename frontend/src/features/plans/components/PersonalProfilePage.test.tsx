@@ -54,6 +54,35 @@ function requestWithProfile(initialProfile: typeof profile | null = profile) {
 }
 
 describe('PersonalProfilePage', () => {
+  it('changing a goal suggests its speed without saving or overwriting a subsequent choice', async () => {
+    const user = userEvent.setup()
+    const request = requestWithProfile()
+    renderPage(request)
+    await user.click(await screen.findByRole('button', { name: '编辑个人资料' }))
+    const speed = screen.getByLabelText('目标速度')
+    await user.selectOptions(screen.getByLabelText('目标'), 'gain')
+    expect(speed).toHaveValue('gradual_gain')
+    await user.selectOptions(speed, 'maintain')
+    await user.selectOptions(screen.getByLabelText('日常活动水平'), 'light')
+    expect(speed).toHaveValue('maintain')
+    await user.click(screen.getByRole('button', { name: '取消' }))
+    expect(screen.getByText('维持体重')).toBeVisible()
+    expect(request.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+  })
+
+  it('explains invalid values in Chinese before submitting the form', async () => {
+    const user = userEvent.setup()
+    const request = requestWithProfile()
+    renderPage(request)
+    await user.click(await screen.findByRole('button', { name: '编辑个人资料' }))
+    await user.clear(screen.getByLabelText('体重'))
+    await user.type(screen.getByLabelText('体重'), '15')
+    await user.click(screen.getByRole('button', { name: '保存个人资料' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('体重请填 20–350 kg')
+    expect(screen.getByLabelText('体重')).toHaveAccessibleDescription(/体重请填/)
+    expect(request.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+  })
+
   it('renders body and goal details with the memory page as the only preference destination', async () => {
     const request = requestWithProfile()
     renderPage(request)

@@ -1,24 +1,23 @@
 """Isolated browser fixture: replace only model observations and one tool fault.
 
 Run after scripts/run_initialized_app.py --prepare-only through tests/run_pg.py.
-Authentication, public API, catalog, ledger, PostgreSQL saver and graph are real.
+Authentication, public API, serving validation, ledger, PostgreSQL saver and graph are real.
 No fixture writes accounts, tokens, runtime policies or business rows.
 """
 
 from __future__ import annotations
 
 import argparse
+from decimal import Decimal
 
 import uvicorn
 
 from app.core.config import Settings, validate_test_database_configuration
-from app.nutrition.schemas import NutritionAction, NutritionValidationResult
 from app.providers.reasoning.dto import ParsedMealDTO, ParseMealRequest
 from app.providers.reasoning.fake import (
     FakeReasoningModelProvider,
     RiceOnlyFakeReasoningModelProvider,
 )
-from app.agent.tools import SessionNutritionToolAdapter
 
 
 class ClarificationProvider(RiceOnlyFakeReasoningModelProvider):
@@ -49,18 +48,12 @@ class ClarificationProvider(RiceOnlyFakeReasoningModelProvider):
         return await super().parse_meal(request)
 
 
-class FaultTools(SessionNutritionToolAdapter):
-    def validate_nutrition_result(self, request):
-        if (
-            request.calculation.food is not None
-            and request.calculation.food.canonical_name.startswith("Rice,")
-        ):
-            return NutritionValidationResult(
-                action=NutritionAction.BLOCK,
-                rule_id="browser.synthetic-block.v1",
-                safe_message="Synthetic validation rejection",
-            )
-        return super().validate_nutrition_result(request)
+    async def estimate_foods(self, items):
+        response, metadata = await super().estimate_foods(items)
+        for entry in response.items:
+            if items[entry.item_id]["food"] == "米饭":
+                entry.nutrition.energy_kcal = Decimal("17000")
+        return response, metadata
 
 
 def main():
@@ -74,7 +67,6 @@ def main():
     application.create_reasoning_provider = (
         lambda *_args, **_kwargs: ClarificationProvider()
     )
-    application.SessionNutritionToolAdapter = FaultTools
     uvicorn.run(
         application.create_app(settings),
         host="127.0.0.1",

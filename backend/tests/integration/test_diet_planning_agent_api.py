@@ -152,7 +152,7 @@ def test_health_scope_remains_fail_closed_through_public_planning_api() -> None:
         engine.dispose()
 
 
-def test_public_api_composes_v2_seed_above_floor_for_a_synthetic_ordinary_adult() -> None:
+def test_public_api_composes_ai_servings_above_floor_for_a_synthetic_ordinary_adult() -> None:
     settings = _settings()
     test_url = validate_test_database_configuration(settings)
     subprocess.run(
@@ -247,7 +247,7 @@ def test_diet_planning_command_is_owner_scoped_idempotent_and_streams_only_safe_
                 assert '"stage":"completed"' in stream.text
 
                 blocked_command = _command(save_profile=False)
-                blocked_command["preferences"]["exclusions"] = ["原味酸奶燕麦杯"]
+                blocked_command["preferences"]["exclusions"] = ["鸡蛋燕麦粥", "全麦吐司配牛奶"]
                 blocked = client.post(PLANNING_PATH, json=blocked_command, headers={
                     "Authorization": f"Bearer {owner_token}", "Idempotency-Key": "planning-no-breakfast-0001",
                 })
@@ -255,12 +255,12 @@ def test_diet_planning_command_is_owner_scoped_idempotent_and_streams_only_safe_
                 assert blocked.json()["status"] == "terminal"
                 failure = blocked.json()["report"]
                 assert set(failure) == {"stage", "message"}
-                assert "早餐没有可用候选" in failure["message"]
+                assert "未生成符合要求的餐单" in failure["message"]
                 assert "三次" not in failure["message"]
                 failure_id = blocked.json()["thread_id"]
                 reread = client.get(f"/api/v1/agent/threads/{failure_id}", headers={"Authorization": f"Bearer {owner_token}"})
                 assert reread.json()["report"] == failure
-                assert "metrics" not in reread.text and "原味酸奶燕麦杯" not in reread.text
+                assert "metrics" not in reread.text and "鸡蛋燕麦粥" not in reread.text and "全麦吐司配牛奶" not in reread.text
 
             assert session.query(PlanningProfile).filter_by(user_id=owner.id, deleted_at=None).count() == 1
             projection = session.query(PlanningCompletionProjection).filter_by(user_id=owner.id, revoked_at=None).one()
@@ -389,7 +389,7 @@ def test_saved_plan_api_preserves_versions_and_survives_runtime_cleanup(monkeypa
     try:
         with Session(engine) as session:
             owner, token = _create_user(session, label="archive")
-            _, other_token = _create_user(session, label="archive-other")
+            other, other_token = _create_user(session, label="archive-other")
             authentication = AuthenticationService(repository=SqlAlchemyAuthRepository(session), secret_key=SECRET, issuer="food-agent-api", audience="food-agent-h5", commit=session.commit, rollback=session.rollback)
             app = create_app(settings)
             app.dependency_overrides[get_authentication_service] = lambda: authentication
@@ -415,13 +415,25 @@ def test_saved_plan_api_preserves_versions_and_survives_runtime_cleanup(monkeypa
                 assert client.get(path + f"/{plan_id}", headers=headers).json()["current_version"] == 1
                 second = client.post(PLANNING_PATH, json=command, headers=headers | {"Idempotency-Key": "archive-second"})
                 assert second.json()["status"] == "completed", second.text
-                assert client.get(path + f"/{plan_id}", headers=headers).json()["current_version"] == 2
+                updated = client.get(path + f"/{plan_id}", headers=headers).json()
+                assert updated["current_version"] == 2
+                assert all(
+                    old["display_name"] != new["display_name"]
+                    for old, new in zip(plan["report"]["meals"], updated["report"]["meals"], strict=True)
+                )
                 assert client.get(path + f"/{plan_id}?version=1", headers=headers).json()["report"] == plan["report"]
                 assert client.get(path + f"/{plan_id}?version=99", headers=headers).status_code == 404
                 refusal = client.post(PLANNING_PATH, json=_command(profile_overrides={"age_years": 15}), headers=headers | {"Idempotency-Key": "archive-refusal"})
                 assert refusal.json()["status"] != "completed"
                 assert client.get(path + f"/{plan_id}", headers=headers).json()["current_version"] == 2
                 from app.planning.archive_repository import SqlAlchemyPlanArchiveRepository
+                from datetime import date
+                repo = SqlAlchemyPlanArchiveRepository(session)
+                day = date.fromisoformat(plan["plan_date"])
+                assert [v.version for _, v in repo.recent_versions(owner.id, day)] == [2, 1]
+                assert [v.version for _, v in repo.recent_versions(owner.id, day + timedelta(days=7))] == [2]
+                assert repo.recent_versions(owner.id, day + timedelta(days=8)) == []
+                assert repo.recent_versions(other.id, day) == []
                 original_add = SqlAlchemyPlanArchiveRepository.add_version
                 def fail_after_flush(repo, version):
                     original_add(repo, version)
@@ -442,6 +454,7 @@ def test_saved_plan_api_preserves_versions_and_survives_runtime_cleanup(monkeypa
                 assert client.get(path + "/today", headers=headers).json()["plan"] is None
                 rows = session.scalars(select(DietPlanVersion).where(DietPlanVersion.user_id == owner.id)).all()
                 assert all(row.report is None and row.provenance is None for row in rows)
+                assert repo.recent_versions(owner.id, day) == []
     finally:
         engine.dispose()
 

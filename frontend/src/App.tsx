@@ -10,7 +10,6 @@ import { RequireAuthentication } from './auth/RouteGuards'
 import { ForgotPasswordPage } from './auth/ForgotPasswordPage'
 import { LoginPage } from './auth/LoginPage'
 import { RegisterPage } from './auth/RegisterPage'
-import { RegisterVerifyPage } from './auth/RegisterVerifyPage'
 import { ResetPasswordPage } from './auth/ResetPasswordPage'
 import { AppShell } from './layouts/AppShell'
 import { DetailLayout } from './layouts/DetailLayout'
@@ -41,10 +40,6 @@ export function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
-      </Route>
-
-      <Route element={<PublicAuthLayout backTo="/register" mode="step" />}>
-        <Route path="/register/verify" element={<RegisterVerifyPage />} />
       </Route>
 
       <Route element={<PublicAuthLayout backTo="/forgot-password" mode="step" />}>

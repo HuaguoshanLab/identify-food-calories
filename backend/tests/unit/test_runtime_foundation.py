@@ -106,6 +106,39 @@ def test_deepseek_provider_retries_only_safe_transient_response_and_validates_js
     assert schema_error.value.code == "PROVIDER_SCHEMA_INVALID"
 
 
+def test_planning_instructions_match_the_requested_swap_and_flavour_contract() -> None:
+    import httpx
+
+    from app.providers.reasoning.deepseek import DeepSeekReasoningModelProvider
+    from app.providers.reasoning.dto import ProviderCallError
+
+    instructions: list[str] = []
+
+    def capture(request: httpx.Request) -> httpx.Response:
+        instructions.append(json.loads(request.content)["instructions"])
+        raise httpx.ReadTimeout("stop after capturing the request", request=request)
+
+    provider = DeepSeekReasoningModelProvider(
+        api_key="test-key",
+        model="deepseek-flash",
+        timeout_seconds=20,
+        price_snapshot={"input_usd_per_m": "1", "output_usd_per_m": "2"},
+        transport=httpx.MockTransport(capture),
+    )
+    for intent in (None, "replace", "lighter"):
+        with pytest.raises(ProviderCallError):
+            asyncio.run(provider.suggest_meals({
+                "slots": ["lunch"] if intent else ["breakfast", "lunch", "dinner"],
+                "replace": "鸡肉饭" if intent else None, "intent": intent,
+            }))
+    initial, regular, lighter = instructions
+    assert "Omit fixed meals" not in initial
+    assert "Omit fixed meals" in regular
+    assert "清淡" not in regular
+    assert "清淡 in the flavour field" in lighter
+    assert "鸡肉饭" not in lighter
+
+
 def test_deepseek_parse_rejects_internal_item_id_as_food_name_and_sends_contract() -> None:
     """A provider placeholder must never reach catalog search as a user food name."""
 
@@ -249,76 +282,8 @@ def test_tracing_config_and_allowlist_redact_sensitive_attributes() -> None:
 
 
 class _RecordingNutritionTools:
-    """Deterministic test double that records item-scoped tool calls, not model values."""
-
     def __init__(self) -> None:
-        from app.nutrition.schemas import ControlledPortion, NutritionValues, QualifiedFood
-
-        self.rice = QualifiedFood(
-            id=uuid.UUID('11111111-1111-4111-8111-111111111111'), canonical_name='熟米饭',
-            catalog_version='fdc-v1', prepared_state='cooked', source_name='FDC',
-            source_url='https://fdc.example/rice', license_name='CC0', aliases=('米饭',),
-            portions=(ControlledPortion(description='一拳', grams=Decimal('120'), source_reference='expert-review', version='rice-fist-v1'),),
-            nutrients_per_100g=NutritionValues(energy_kcal=Decimal('130'), protein_g=Decimal('2.7'), fat_g=Decimal('0.3'), carbohydrate_g=Decimal('28.2')),
-        )
-        self.egg = QualifiedFood(
-            id=uuid.UUID('22222222-2222-4222-8222-222222222222'), canonical_name='鸡蛋',
-            catalog_version='fdc-v1', prepared_state='whole', source_name='FDC',
-            source_url='https://fdc.example/egg', license_name='CC0', aliases=('鸡蛋',),
-            nutrients_per_100g=NutritionValues(energy_kcal=Decimal('143'), protein_g=Decimal('12.6'), fat_g=Decimal('9.5'), carbohydrate_g=Decimal('0.7')),
-        )
-        self.calls: list[tuple[str, str]] = []
-
-    async def search_food_catalog(self, request: object):
-        from app.nutrition.schemas import FoodRelation, FoodSearchCandidate, FoodSearchResult, NutritionAction
-
-        query = request.query
-        self.calls.append(('search', query))
-        if query == 'ambiguous':
-            return FoodSearchResult(
-                action=NutritionAction.ASK,
-                query=query,
-                candidates=tuple(
-                    FoodSearchCandidate(
-                        food_id=food.id,
-                        catalog_version=food.catalog_version,
-                        canonical_name=food.canonical_name,
-                        relation=FoodRelation.SAME_CLASS,
-                        prepared_state=food.prepared_state,
-                        source_name=food.source_name,
-                    )
-                    for food in (self.rice, self.egg)
-                ),
-                safe_message='choose',
-            )
-        if query == 'unknown':
-            return FoodSearchResult(action=NutritionAction.ASK, query=query, safe_message='unknown')
-        food = self.egg if query == '鸡蛋' else self.rice
-        return FoodSearchResult(action=NutritionAction.PASS, query=query, selected_food=food, safe_message='matched')
-
-    def calculate_nutrition(self, request: object):
-        from app.nutrition.schemas import NutritionAction, NutritionCalculationResult, NutritionValues
-
-        food = self.egg if request.food_id == self.egg.id else self.rice
-        self.calls.append(('calculate', str(food.id)))
-        grams = request.grams
-        if grams is None and request.portion_description is not None:
-            portions = [portion for portion in food.portions if portion.description == request.portion_description and portion.audited]
-            grams = portions[0].grams if len(portions) == 1 else None
-        assert grams is not None
-        factor = grams / Decimal('100')
-        source = food.nutrients_per_100g
-        return NutritionCalculationResult(
-            action=NutritionAction.PASS, food=food, grams=grams,
-            nutrients=NutritionValues(energy_kcal=source.energy_kcal * factor, protein_g=source.protein_g * factor, fat_g=source.fat_g * factor, carbohydrate_g=source.carbohydrate_g * factor),
-            safe_message='calculated',
-        )
-
-    def validate_nutrition_result(self, request: object):
-        from app.nutrition.schemas import NutritionAction, NutritionValidationResult
-
-        self.calls.append(('validate', str(request.calculation.food.id)))
-        return NutritionValidationResult(action=NutritionAction.PASS, rule_id='pass', safe_message='valid')
+        self.calls = []
 
 
 def _initial_state(message: str = 'test meal') -> object:
@@ -330,14 +295,20 @@ def _initial_state(message: str = 'test meal') -> object:
     )
 
 
-def _graph_with_items(*items: object):
+def _graph_with_items(*items: object, missing_fields=()):
     from app.agent.graph import MealAnalysisGraph
     from app.providers.reasoning.dto import ParsedMealDTO
     from app.providers.reasoning.fake import FakeReasoningModelProvider
 
-    provider = FakeReasoningModelProvider()
-    provider.queue_parse_result(ParsedMealDTO(items=list(items)))
     tools = _RecordingNutritionTools()
+
+    class RecordingProvider(FakeReasoningModelProvider):
+        async def estimate_foods(self, foods):
+            tools.calls.extend((item["food"], Decimal(item["grams"])) for item in foods.values())
+            return await super().estimate_foods(foods)
+
+    provider = RecordingProvider()
+    provider.queue_parse_result(ParsedMealDTO(items=list(items), missing_fields=list(missing_fields)))
     return MealAnalysisGraph(provider=provider, tools=tools), provider, tools
 
 
@@ -349,7 +320,7 @@ def test_real_agent_provider_tool_spans_are_allowlisted_and_parented() -> None:
 
     from app.agent.graph import MealAnalysisGraph
     from app.agent.supervisor import PostgresLeaseSupervisor
-    from app.core.tracing import TracedNutritionToolAdapter, create_tracing_runtime
+    from app.core.tracing import create_tracing_runtime
     from app.providers.reasoning.deepseek import DeepSeekReasoningModelProvider
 
     exporter = InMemorySpanExporter()
@@ -379,7 +350,7 @@ def test_real_agent_provider_tool_spans_are_allowlisted_and_parented() -> None:
                                 "type": "output_text",
                                 "text": (
                                     '{"items":[{"item_id":"rice-1","food_name":"米饭",'
-                                    '"catalog_query":"米饭","grams":"100"}]}'
+                                    '"grams":"100","nutrition":{"energy_kcal":130,"protein_g":2.7,"fat_g":0.3,"carbohydrate_g":28.2}}]}'
                                 ),
                             }
                         ],
@@ -397,7 +368,7 @@ def test_real_agent_provider_tool_spans_are_allowlisted_and_parented() -> None:
         transport=httpx.MockTransport(completed_response),
         tracing=runtime,
     )
-    tools = TracedNutritionToolAdapter(delegate=_RecordingNutritionTools(), tracing=runtime)
+    tools = _RecordingNutritionTools()
     graph = MealAnalysisGraph(provider=provider, tools=tools)
     supervisor = PostgresLeaseSupervisor(
         session_factory=lambda: pytest.fail("test must not claim a database lease"),
@@ -422,8 +393,6 @@ def test_real_agent_provider_tool_spans_are_allowlisted_and_parented() -> None:
     assert set(by_name) == {
         "agent.run",
         "agent.provider",
-        "nutrition.search_food_catalog",
-        "nutrition.calculate_nutrition",
         "nutrition.validate_nutrition_result",
         "graph.meal.prepare_input",
         "graph.meal.personal_context",
@@ -528,7 +497,7 @@ def test_graph_aggregates_questions_and_resume_does_not_repeat_parse() -> None:
     assert completed.status.value == 'completed'
     assert len(provider.calls) == 1
     assert completed.report is not None and completed.report['is_partial'] is False
-    assert len(tools.calls) == 6
+    assert tools.calls == [("米饭", 100), ("鸡蛋", 55)]
 
 
 def test_graph_recovers_one_explicit_gram_value_omitted_by_provider() -> None:
@@ -544,14 +513,10 @@ def test_graph_recovers_one_explicit_gram_value_omitted_by_provider() -> None:
     assert completed.clarification_questions == ()
     assert completed.report is not None
     assert completed.report['totals']['energy_kcal'] == '130.0'
-    assert tools.calls == [
-        ('search', '米饭'),
-        ('calculate', '11111111-1111-4111-8111-111111111111'),
-        ('validate', '11111111-1111-4111-8111-111111111111'),
-    ]
+    assert tools.calls == [("米饭", 100)]
 
 
-def test_graph_never_sends_an_internal_item_id_to_catalog_search() -> None:
+def test_graph_never_sends_an_internal_item_id_as_estimate_name() -> None:
     """A stale optional query must fall back to the actual normalized food name."""
 
     from app.providers.reasoning.dto import ParsedMealItemDTO
@@ -565,65 +530,64 @@ def test_graph_never_sends_an_internal_item_id_to_catalog_search() -> None:
     completed = asyncio.run(graph.ainvoke(_initial_state("米饭 100g")))
 
     assert completed.status.value == "completed"
-    assert tools.calls[0] == ("search", "米饭")
+    assert tools.calls[0] == ("米饭", 100)
 
 
-def test_graph_uses_an_audited_catalog_portion_without_hardcoding_its_name() -> None:
+def test_graph_asks_for_grams_instead_of_inventing_a_portion() -> None:
     from app.providers.reasoning.dto import ParsedMealItemDTO
 
     graph, _provider, _tools = _graph_with_items(
         ParsedMealItemDTO(item_id='rice-1', food_name='米饭', catalog_query='米饭')
     )
 
-    completed = asyncio.run(graph.ainvoke(_initial_state('米饭一拳')))
+    waiting = asyncio.run(graph.ainvoke(_initial_state('米饭一拳')))
+    assert waiting.status.value == "waiting_input"
+    assert waiting.items[0].portion_description == "一拳"
+    completed = asyncio.run(graph.ainvoke(waiting, resume={"answers": {"rice-1": {"grams": "120"}}}))
 
     assert completed.status.value == 'completed'
     assert completed.items[0].grams == Decimal('120')
-    assert completed.items[0].portion_description == '一拳'
+    assert completed.items[0].portion_description is None
     assert completed.report is not None
     assert completed.report['totals']['energy_kcal'] == '156.0'
 
 
-def test_graph_never_auto_selects_ambiguous_candidate_and_keeps_invalid_resume_waiting() -> None:
+def test_graph_requires_preparation_and_keeps_invalid_resume_waiting() -> None:
     from app.providers.reasoning.dto import ParsedMealItemDTO
 
     graph, provider, tools = _graph_with_items(
-        ParsedMealItemDTO(item_id='food-1', food_name='米饭', catalog_query='ambiguous', grams=Decimal('100')),
+        ParsedMealItemDTO(item_id="food-1", food_name="米饭", grams=Decimal("100")),
+        missing_fields=[{"item_id": "food-1", "field": "preparation", "prompt_key": "method"}],
     )
     waiting = asyncio.run(graph.ainvoke(_initial_state()))
-
-    assert waiting.status.value == 'waiting_input'
-    question = waiting.clarification_questions[0]
-    assert question.field == 'food' and len(question.candidates) == 2
+    assert waiting.status.value == "waiting_input"
+    assert waiting.clarification_questions[0].field == "preparation"
     assert waiting.items[0].food_id is None
-    invalid = asyncio.run(graph.ainvoke(waiting, resume={'answers': {'food-1': {'candidate_id': str(uuid.uuid4())}}}))
-    assert invalid == waiting and len(provider.calls) == 1 and len(tools.calls) == 1
-
-    completed = asyncio.run(graph.ainvoke(waiting, resume={'answers': {'food-1': {'candidate_id': str(question.candidates[0].food_id), 'catalog_version': question.candidates[0].catalog_version}}}))
-    assert completed.status.value == 'completed' and len(provider.calls) == 1
+    invalid = asyncio.run(graph.ainvoke(waiting, resume={"answers": {"food-1": {"name": ""}}}))
+    assert invalid == waiting and len(provider.calls) == 1 and not tools.calls
+    completed = asyncio.run(graph.ainvoke(waiting, resume={"answers": {"food-1": {"name": "蒸米饭"}}}))
+    assert completed.status.value == "completed" and len(provider.calls) == 1
+    assert tools.calls == [("蒸米饭", 100)]
 
 
 def test_graph_partial_and_correction_recalculate_only_dirty_item() -> None:
     from app.providers.reasoning.dto import ParsedMealItemDTO
 
     graph, _provider, tools = _graph_with_items(
-        ParsedMealItemDTO(item_id='rice-1', food_name='米饭', catalog_query='米饭', grams=Decimal('100')),
-        ParsedMealItemDTO(item_id='unknown-1', food_name='未知菜', catalog_query='unknown', grams=Decimal('50')),
+        ParsedMealItemDTO(item_id="rice-1", food_name="米饭", grams=Decimal("100")),
+        ParsedMealItemDTO(item_id="egg-1", food_name="鸡蛋", grams=Decimal("50")),
+        ParsedMealItemDTO(item_id="unknown-1", food_name="未知菜", grams=Decimal("50")),
     )
-    partial = asyncio.run(graph.ainvoke(_initial_state()))
-    assert partial.status.value == 'completed'
-    assert partial.report is not None and partial.report['is_partial'] is True
-    assert partial.unaccounted_items == ('unknown-1',)
+    full = asyncio.run(graph.ainvoke(_initial_state()))
+    partial = asyncio.run(graph.ainvoke(full, resume={"corrections": {"unknown-1": {"exclude": True}}}))
+    assert partial.status.value == "completed"
+    assert partial.report is not None and partial.report["is_partial"] is True
+    assert partial.unaccounted_items == ("unknown-1",)
     calls_before = list(tools.calls)
-
-    corrected = asyncio.run(graph.ainvoke(partial, resume={'corrections': {'rice-1': {'grams': '150'}}}))
-    assert corrected.status.value == 'completed'
-    assert corrected.items[1].nutrients is None
-    assert tools.calls[len(calls_before):] == [
-        ('search', '米饭'),
-        ('calculate', '11111111-1111-4111-8111-111111111111'),
-        ('validate', '11111111-1111-4111-8111-111111111111'),
-    ]
+    corrected = asyncio.run(graph.ainvoke(partial, resume={"corrections": {"rice-1": {"grams": "150"}}}))
+    assert corrected.status.value == "completed"
+    assert corrected.items[1] == full.items[1]
+    assert tools.calls[len(calls_before):] == [("米饭", 150)]
 
 
 def test_health_endpoint_has_versioned_stable_contract() -> None:
@@ -769,7 +733,7 @@ def test_agent_import_boundaries_require_graph_to_use_only_tool_adapter() -> Non
     assert not any(module.startswith("sqlalchemy") for module in imported_modules)
     assert "app.agent.models" not in imported_modules
     assert "app.agent.repository" not in imported_modules
-    assert "NutritionService" in tools_source
+    assert "from app.nutrition.estimates import validate_serving" in tools_source
 
 
 def test_lease_wait_does_not_block_event_loop() -> None:

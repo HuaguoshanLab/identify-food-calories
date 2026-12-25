@@ -21,8 +21,8 @@
 | `tabNavigation.ts` | 四项 Tab 的路由、标签、页头标题和图标唯一配置。 |
 | `PublicAuthLayout.tsx` | 公开页和认证页的无 Tab 外壳；显式区分品牌入口与有确定返回目标的后续步骤。 |
 | `DetailLayout.tsx` | 详情无 Tab 外壳，唯一滚动区与底部安全区；pathname变化时重置阅读位置。 |
-| `AppShell.tsx` | 固定页头、唯一主滚动区和导航在 frame 内同级；常规内容28px、窄屏16px边距，保留跳转入口。 |
-| `BottomNavigation.tsx` | 以 `routePaths.ts` 为唯一真相的真实四项路由导航；不维护本地 active 状态。 |
+| `AppShell.tsx` | 固定页头、唯一主滚动区和导航在 frame 内同级；常规内容20px、窄屏16px边距，保留跳转入口。 |
+| `BottomNavigation.tsx` | 四项悬浮胶囊导航，选中状态由 NavLink 与当前路由决定。 |
 | `layouts.test.tsx` | 外壳滚动、导航语义和可访问性合同测试。 |
 
-页头和底部导航的主体高度不含1px边框与安全区。详情/Tab根页面内容不再输出h1，主标题由布局拥有；公开认证页保留页面自己的h1。查询参数变化不重置滚动和焦点。
+导航和主滚动区通过 `styles.css` 的 `--tab-space` 共用高度与安全区间距。详情/Tab根页面内容不再输出h1，主标题由布局拥有；公开认证页保留页面自己的h1。查询参数变化不重置滚动和焦点。

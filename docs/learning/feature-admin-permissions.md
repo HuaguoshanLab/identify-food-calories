@@ -2,13 +2,17 @@
 
 [返回功能学习总目录](README.md)
 
-管理员通过独立后台管理目录与账号角色。后端每次操作核对数据库中的当前角色，并记录重要修改的原因和前后值。
+管理员通过独立后台检查运行情况、调整文字模型策略与管理账号角色。后端每次操作核对数据库中的当前角色，并记录重要修改的原因和前后值。
 
 ## 1. 先看一个实际例子
 
 管理员小周撤销另一位管理员的权限。对方旧访问令牌还没到期，下一次后台请求仍应被拒绝；普通用户功能不因此自动注销。
 
 这个例子贯穿下面的执行过程。示例数据用于理解代码，不是线上测量或真实模型效果证明。
+
+在 MealNote Admin 按 Ctrl / ⌘ + K 查找“管理员管理”。[AdminUsersPage](../../admin-frontend/src/features/system/UsersPage.tsx) 显示目标账号、变更影响和原因输入框。确认后调用 `changeRole`，服务端成功返回后才刷新账号与角色列表。误撤销时，另一位具备权限的管理员可以重新授权并填写原因，两次操作都保留审计记录。
+
+在“操作审计”选择“撤销管理员权限”，[AuditPage](../../admin-frontend/src/features/audit/AuditPage.tsx) 将动作映射为 `role.demote`，仅对允许的字段显示前后值。运行问题可从“运行概览”的失败率进入“运行审计”。后者按相同 UTC 区间读取指标和列表，详情只展示允许的诊断信息。
 
 ## 2. 为什么需要这样实现
 
@@ -45,7 +49,7 @@ flowchart TD
 
 **代码在哪里**
 
-[backend/app/admin/service.py](../../backend/app/admin/service.py) 的 `require_role`。
+[backend/app/admin/service_base.py](../../backend/app/admin/service_base.py) 的 `require_role`。
 
 ```python
 user = self._repository.get_user_by_id(user_id)
@@ -72,7 +76,7 @@ return user
 
 **代码在哪里**
 
-[backend/app/admin/service.py](../../backend/app/admin/service.py) 的 `change_user_role`。
+[backend/app/admin/service_access.py](../../backend/app/admin/service_access.py) 的 `change_user_role`。
 
 ```python
 if actor_user_id == target_user_id:
@@ -106,7 +110,7 @@ if after_role is UserRole.USER and self._repository.count_active_admins() <= 1:
 
 **代码在哪里**
 
-[backend/app/admin/service.py](../../backend/app/admin/service.py) 的 `change_user_role`。
+[backend/app/admin/service_access.py](../../backend/app/admin/service_access.py) 的 `change_user_role`。
 
 ```python
 before_role = target.role
@@ -152,6 +156,8 @@ cd backend
 
 观察普通用户拒绝、确认原因等输入约束，以及角色冲突映射。真实并发和最后管理员锁保护需要数据库验证。
 
+浏览器验收可在 `admin-frontend` 下单独执行 `npm run test:e2e -- admin-management.spec.ts`。用例通过用户端生成测试运行，再从后台查看详情、授予和撤销管理员权限，验证降权后的令牌访问后台返回 403，并在审计表核对操作。使用独立测试库和模拟模型，不验证真实模型的回答质量。
+
 本轮运行范围与结果见[总目录验证记录](README.md)。替身测试证明指定输入下的代码行为，不能替代真实模型效果、数据库并发或页面验收。
 
 ## 7. 读完应该能回答什么
@@ -160,4 +166,4 @@ cd backend
 2. 为什么不能信令牌中的旧角色？
 3. 审计与角色为何一起提交？
 
-源码阅读顺序：[admin/service.py](../../backend/app/admin/service.py)。先跟本例函数走一遍，再展开旁支。
+源码阅读顺序：[admin/service_access.py](../../backend/app/admin/service_access.py)。先跟本例函数走一遍，再展开旁支。

@@ -3,7 +3,7 @@ import { readdir, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { bootstrapFirstAdmin, registerAndVerify } from './auth-helpers'
 
-test('a verified administrator configures future runs; ordinary accounts remain forbidden', async ({ browser, page, request }) => {
+test('a verified administrator configures future runs; ordinary accounts remain forbidden', async ({ browser, page, request }, testInfo) => {
   const admin = { email: `runtime-admin-${Date.now()}@example.test`, password: 'Runtime-policy-test-2026!' }
   await registerAndVerify(page, request, admin)
   await bootstrapFirstAdmin(admin)
@@ -56,7 +56,12 @@ test('a verified administrator configures future runs; ordinary accounts remain 
     await ordinaryPage.getByRole('button', { name: '登录后台' }).click()
     await denied
     await expect(ordinaryPage).toHaveURL(/\/admin\/forbidden$/)
+    await expect(ordinaryPage.getByRole('heading', { name: '无后台访问权限' })).toBeVisible()
+    await ordinaryPage.screenshot({ path: testInfo.outputPath('forbidden.png') })
     await expect(ordinaryPage.getByRole('button', { name: '修改文字模型设置' })).toHaveCount(0)
+    await ordinaryPage.getByRole('link', { name: '返回用户端' }).click()
+    await expect(ordinaryPage).toHaveURL(`http://127.0.0.1:${process.env.E2E_ADMIN_USER_FRONTEND_PORT ?? '5183'}/app/analyze`)
+    await expect(ordinaryPage.getByRole('button', { name: '改为文字描述这餐' })).toBeVisible()
   } finally {
     await ordinaryContext.close()
   }

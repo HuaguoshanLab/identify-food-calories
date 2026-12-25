@@ -12,9 +12,6 @@ from app.core.tracing import (
     DisabledTracingRuntime, TracingContextMiddleware, create_tracing_runtime,
     current_tracing, traced, tracing_scope,
 )
-from app.nutrition.schemas import FoodSearchInput, NutritionValues, QualifiedFood
-from app.nutrition.service import NutritionService
-from app.providers.embedding.fake import FakeEmbeddingProvider
 
 
 class Client:
@@ -99,48 +96,6 @@ def test_graph_interrupt_is_preserved_without_exporting_its_payload():
     assert client.records[0]["updates"][-1]["metadata"]["status.code"] == "interrupted"
 
 
-@pytest.mark.parametrize("path", ["exact", "legacy", "hybrid", "failed"])
-def test_search_span_starts_before_database_and_covers_whole_lookup(monkeypatch, path):
-    import uuid
-    import app.nutrition.service as nutrition_module
-
-    clock = [100.0]
-    monkeypatch.setattr(nutrition_module.time, "monotonic", lambda: clock[0])
-    client = Client()
-    rice = QualifiedFood(
-        id=uuid.uuid4(), canonical_name="米饭", catalog_version="test", prepared_state="熟制",
-        source_name="test", source_url="https://example.test", license_name="CC0", aliases=("米饭",),
-        nutrients_per_100g=NutritionValues(energy_kcal=130, protein_g=2.7, fat_g=.3, carbohydrate_g=28.2),
-    )
-
-    def lookup(**kwargs):
-        assert client.active == 1, "database work started outside the search span"
-        clock[0] += 2.75
-        if path == "failed":
-            raise ConnectionError("private database error")
-        return [rice] if path == "exact" else []
-
-    repository = SimpleNamespace(search_qualified_foods=lookup)
-    search = SimpleNamespace(find_current_qualified_exact=lookup, find_text_candidates=lambda **kw: [])
-    service = NutritionService(
-        repository=repository, search_repository=None if path == "legacy" else search,
-        embedding_provider=FakeEmbeddingProvider(), tracing=runtime(client),
-    )
-    if path == "failed":
-        with pytest.raises(ConnectionError):
-            asyncio.run(service.search_food_catalog(FoodSearchInput(query="米饭")))
-        assert client.records[0]["updates"][-1]["metadata"]["status.code"] == "failed"
-    else:
-        result = asyncio.run(service.search_food_catalog(FoodSearchInput(query="米饭")))
-        assert result.action.value == ("PASS" if path == "exact" else "ASK")
-        metrics = client.records[0]["updates"][-1]["metadata"]
-        assert metrics["latency.ms"] == 2750
-        assert metrics["latency.bucket"] == "over_2s"
-        assert metrics["match.channel"] == {"exact": "exact", "legacy": "legacy", "hybrid": "text"}[path]
-    assert client.active == 0
-    assert client.exit_errors == []
-
-
 def test_context_stays_isolated_across_concurrent_tasks_and_worker_threads():
     clients = [Client(), Client()]
     runtimes = [runtime(client) for client in clients]
@@ -187,19 +142,15 @@ def test_http_context_reaches_sync_dependencies_and_is_cleared():
 
 
 def test_model_metrics_never_export_images_vectors_or_treat_cny_as_usd():
-    from app.providers.embedding.dto import EmbeddingRequest
     from app.providers.vision.fake import FakeVisionModelProvider
     from tests.test_qwen_vision_provider import _request
 
     client = Client()
     with tracing_scope(runtime(client)):
         vision = FakeVisionModelProvider(fallback_meal=True)
-        embedding = FakeEmbeddingProvider()
-        embedding.queue_result(((0.123456789,) * 1024,))
         request = _request()
         asyncio.run(vision.analyze_meal_image(request))
-        asyncio.run(embedding.embed(EmbeddingRequest(names=("米饭",), text_type="query", model_alias="test")))
-    assert [record["as_type"] for record in client.records] == ["generation", "generation"]
+    assert [record["as_type"] for record in client.records] == ["generation"]
     for record in client.records:
         metrics = next(update for update in record["updates"] if "usage_details" in update)
         assert metrics["metadata"]["cost.currency"] == "CNY"
@@ -208,8 +159,7 @@ def test_model_metrics_never_export_images_vectors_or_treat_cny_as_usd():
     assert "0.123456789" not in str(client.records)
     assert request.image.locator not in str(client.records)
     assert request.image.digest_sha256 not in str(client.records)
-    assert "米饭" not in str(client.records[1])
-    assert not any("input" in update or "output" in update for update in client.records[1]["updates"])
+    assert len(client.records) == 1
 
 
 def test_checkpoint_wrapper_preserves_native_interrupt_reopen_resume_and_deletion():
@@ -309,20 +259,3 @@ def test_weekly_provider_exports_counters_without_facts_or_generated_advice():
     exported = str(client.records)
     assert all(value not in exported for value in ["987654", private_advice, "private-key", "2026-10-12"])
     assert client.records[0]["updates"][1]["output"] == {"suggestion_count": 1}
-
-
-@pytest.mark.parametrize(("kind", "names", "label"), [
-    ("query", ("私有查询",), "向量模型 · 生成查询向量"),
-    ("document", ("私有条目甲", "私有条目乙"), "向量模型 · 生成目录索引向量"),
-])
-def test_embedding_distinguishes_query_from_catalog_batch_without_exporting_text(kind, names, label):
-    from app.providers.embedding.dto import EmbeddingRequest
-    client = Client()
-    with tracing_scope(runtime(client)):
-        provider = FakeEmbeddingProvider()
-        provider.queue_result(tuple((0.25,) * 1024 for _ in names))
-        result = asyncio.run(provider.embed(EmbeddingRequest(names=names, text_type=kind, model_alias="test")))
-    assert result.input_count == len(names)
-    assert client.records[0]["name"] == label
-    assert client.records[0]["metadata"]["count.inputs"] == len(names)
-    assert all(name not in str(client.records) for name in names)

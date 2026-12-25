@@ -256,3 +256,29 @@ def test_inflight_regeneration_cannot_recreate_a_day_deleted_after_it_started():
         service.record_completion(command(started_at=NOW))
     service.record_completion(command(started_at=NOW + timedelta(seconds=1)))
     assert len(service.history(OWNER, None, 20).items) == 1
+
+
+def test_menu_history_uses_thread_local_day_and_only_sends_meal_hints():
+    from types import SimpleNamespace
+
+    started = NOW - timedelta(minutes=10)
+    thread = uuid.uuid4()
+
+    class HistoryArchive(FakeArchive):
+        def thread_start(self, user_id, thread_id):
+            assert (user_id, thread_id) == (OWNER, thread)
+            return started
+
+        def recent_versions(self, user_id, day):
+            assert user_id == OWNER
+            assert day.isoformat() == "2026-09-06"  # 23:55 Shanghai, before midnight
+            return [
+                (day - timedelta(days=days), SimpleNamespace(report=report(name).model_dump(mode="json")))
+                for days, name in [(0, "豆浆"), (0, "煎饼"), (1, "红薯"), (2, "红薯")]
+            ]
+
+    history = PlanArchiveService(repository=HistoryArchive(), now=lambda: NOW).menu_history(OWNER, thread)
+    hints = history.constraints()
+    assert hints["previous"][0] == {"name": "豆浆", "slot": "breakfast", "method": ""}
+    assert hints["earlier_today"] == [{"name": "煎饼", "slot": "breakfast", "method": ""}]
+    assert hints["recent"] == [{"name": "红薯", "slot": "breakfast", "method": ""}]

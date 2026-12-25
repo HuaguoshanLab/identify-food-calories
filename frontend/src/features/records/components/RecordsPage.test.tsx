@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { MemoryRouter } from 'react-router-dom'
 import { AuthContext } from '@/auth/AuthContext'
 import type { AuthenticatedRequest } from '@/auth/AuthContext'
 import { RecordsPage } from './RecordsPage'
@@ -25,7 +26,7 @@ function renderPage(request: AuthenticatedRequest) {
   return render(
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ login: vi.fn(), logout: vi.fn(), request, retryBootstrap: vi.fn(), status: 'authenticated' }}>
-        <RecordsPage />
+        <MemoryRouter><RecordsPage /></MemoryRouter>
       </AuthContext.Provider>
     </QueryClientProvider>,
   )

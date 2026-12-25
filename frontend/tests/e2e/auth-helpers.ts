@@ -50,20 +50,17 @@ export async function readCode(request: APIRequestContext, email: string) {
 }
 
 /**
- * Account setup intentionally mirrors a new user: registration and verification are browser
+ * Account setup intentionally mirrors a new user: registration and sign-in are browser
  * interactions, while Mailpit is read only through its public HTTP test API. This prevents the
  * E2E suite from hiding route, cookie, or request-contract regressions behind direct seeding.
  */
-export async function registerAndActivate(page: Page, request: APIRequestContext, account: E2eAccount) {
+export async function registerAndActivate(page: Page, _request: APIRequestContext, account: E2eAccount) {
   await expect(page.getByRole('heading', { name: '创建账号' })).toBeFocused()
   await page.getByLabel('邮箱').fill(account.email)
   await page.getByLabel('密码', { exact: true }).fill(account.password)
   await page.getByLabel('确认密码').fill(account.password)
-  await page.getByRole('button', { name: '发送验证码' }).click()
-
-  await expect(page.getByRole('heading', { name: '验证邮箱' })).toBeVisible()
-  await page.getByLabel('6 位邮箱验证码').fill(await readCode(request, account.email))
-  await page.getByRole('button', { name: '验证并激活账号' }).click()
+  await page.getByRole('button', { name: '注册并前往登录' }).click()
+  await expect(page.getByLabel('6 位邮箱验证码')).toHaveCount(0)
   await expect(page).toHaveURL(/\/login$/)
 }
 

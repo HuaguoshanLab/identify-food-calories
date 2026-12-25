@@ -42,26 +42,3 @@ class MealHistoryEmbedding(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-
-
-class NutritionKnowledgeEmbedding(Base):
-    __tablename__ = "nutrition_knowledge_embeddings"
-    __table_args__ = (
-        CheckConstraint("source_type = 'nutrition_knowledge'", name="ck_nutrition_knowledge_embeddings_source_type"),
-        CheckConstraint("embedding_model = btrim(embedding_model) AND embedding_model <> ''", name="ck_nutrition_knowledge_embeddings_model"),
-        CheckConstraint("embedding_version = btrim(embedding_version) AND embedding_version <> ''", name="ck_nutrition_knowledge_embeddings_version"),
-        Index("ix_nutrition_knowledge_embeddings_eligible", "catalog_version", "created_at", postgresql_where="is_eligible AND deleted_at IS NULL"),
-    )
-
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    food_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("food_catalog_items.id", ondelete="CASCADE"), nullable=False)
-    catalog_version: Mapped[str] = mapped_column(String(80), nullable=False)
-    source_type: Mapped[str] = mapped_column(String(32), nullable=False, default="nutrition_knowledge")
-    embedding_model: Mapped[str] = mapped_column(String(120), nullable=False)
-    embedding_version: Mapped[str] = mapped_column(String(80), nullable=False)
-    embedding: Mapped[str] = mapped_column(Vector(), nullable=False)
-    safe_summary: Mapped[str] = mapped_column(String(500), nullable=False)
-    is_eligible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

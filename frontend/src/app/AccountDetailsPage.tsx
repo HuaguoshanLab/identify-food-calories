@@ -24,19 +24,19 @@ export function AccountDetailsPage() {
   }
 
   return (
-    <section aria-label="账号资料">
-      <dl className="divide-y divide-border/60 rounded-xl border border-border bg-card px-4 text-[15px] leading-6 shadow-sm">
-        <div className="space-y-1 py-4">
-          <dt className="text-[13px] leading-5 text-muted-foreground">邮箱</dt>
-          <dd className="break-all font-medium text-foreground">{user.email}</dd>
+    <section aria-label="账号资料" className="space-y-4">
+      <dl className="overflow-hidden rounded-2xl border border-border/70 bg-card text-[15px]">
+        <div className="space-y-1 bg-accent p-4">
+          <dt className="text-sm text-muted-foreground">邮箱</dt>
+          <dd className="break-all text-base font-semibold">{user.email}</dd>
         </div>
-        <div className="space-y-1 py-4">
-          <dt className="text-[13px] leading-5 text-muted-foreground">账号状态</dt>
-          <dd className="font-medium text-foreground">{user.is_active ? '正常' : '已停用'}</dd>
+        <div className="mx-4 flex items-center justify-between gap-3 border-b border-border/60 py-4">
+          <dt className="text-muted-foreground">账号状态</dt>
+          <dd className={user.is_active ? 'font-medium text-primary' : 'font-medium text-destructive'}>{user.is_active ? '正常' : '已停用'}</dd>
         </div>
-        <div className="space-y-1 py-4">
-          <dt className="text-[13px] leading-5 text-muted-foreground">角色</dt>
-          <dd className="font-medium text-foreground">{roleLabels[user.role] ?? '普通用户'}</dd>
+        <div className="flex items-center justify-between gap-3 p-4">
+          <dt className="text-muted-foreground">角色</dt>
+          <dd className="font-medium">{roleLabels[user.role] ?? '普通用户'}</dd>
         </div>
       </dl>
     </section>

@@ -23,6 +23,13 @@ export function SavedPlanPage() {
   const detail = useQuery({ queryKey: planArchiveKeys.detail(id, version), queryFn: () => getSavedPlan(request, id, version) })
   const deletion = useMutation({ mutationFn: () => deleteSavedPlan(request, id), onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: planArchiveKeys.all }); navigate(routePaths.planHistory, { replace: true }) } })
   const plan = detail.data
+  const previousVersion = plan && plan.version > 1 ? String(plan.version - 1) : null
+  const previous = useQuery({
+    queryKey: planArchiveKeys.detail(id, previousVersion),
+    queryFn: () => getSavedPlan(request, id, previousVersion),
+    enabled: previousVersion !== null,
+    retry: false,
+  })
   const relaxation = plan?.report.adjustment?.relaxation ?? plan?.report.relaxation
   return <section className="space-y-4">
     {detail.isPending ? <p role="status">正在读取计划…</p> : null}
@@ -30,10 +37,10 @@ export function SavedPlanPage() {
     {plan ? <>
       <header className="overflow-hidden rounded-2xl border border-primary/15 bg-accent/50">
         <div className="flex items-start gap-3 p-4">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-card/80 text-primary"><CalendarDays aria-hidden="true" className="size-5" /></span>
+          <span className="hidden size-11 shrink-0 items-center justify-center rounded-xl bg-card/80 text-primary min-[360px]:flex"><CalendarDays aria-hidden="true" className="size-5" /></span>
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-semibold tabular-nums leading-7"><time dateTime={plan.plan_date}>{plan.plan_date}</time></h2>
-            <p className="mt-1 text-sm text-muted-foreground">三餐计划 · {formatPlanNumber(plan.totals.energy_kcal)} kcal</p>
+            <p className="mt-1 text-sm text-muted-foreground">三餐计划 · <span className="whitespace-nowrap">{formatPlanNumber(plan.totals.energy_kcal)} kcal</span></p>
           </div>
           <span className="shrink-0 rounded-full bg-card/80 px-2.5 py-1 text-xs font-medium text-primary">{plan.version === plan.current_version ? '最新版' : '历史版'}</span>
         </div>
@@ -43,8 +50,13 @@ export function SavedPlanPage() {
           {plan.current_version > 1 ? <Button aria-label="下一版" className="h-11 gap-1 px-2 text-sm" disabled={plan.version >= plan.current_version} onClick={() => setParams({ id, version: String(plan.version + 1) })} variant="ghost">下一版<ChevronRight aria-hidden="true" className="size-4" /></Button> : null}
         </nav>
       </header>
+      {previousVersion && previous.isError && <p role="status" className="text-sm text-muted-foreground">暂时无法对比上一版，仍可查看本版餐单。</p>}
       {relaxation ? <Alert><AlertTitle>此版本已放宽部分营养目标</AlertTitle><p>{relaxation.reason}</p></Alert> : null}
-      <section aria-label="保存的三餐" className="space-y-3"><h2 className="sr-only">三餐内容</h2>{plan.report.meals.map((meal) => <MealCard key={meal.slot} meal={meal} />)}</section>
+      <section aria-label="保存的三餐" className="space-y-3"><h2 className="sr-only">三餐内容</h2>
+        {plan.report.meals.map((meal) => (
+          <MealCard key={meal.slot} meal={meal} previous={previousVersion ? previous.data?.report.meals.find(old => old.slot === meal.slot) : undefined} />
+        ))}
+      </section>
       <details className="group rounded-2xl border border-border/60 bg-card">
         <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 px-4 py-3 font-medium [&::-webkit-details-marker]:hidden"><ChartNoAxesCombined aria-hidden="true" className="size-5 text-primary" /><span className="flex-1">营养与目标</span><ChevronDown aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-open:rotate-180" /></summary>
         <div className="border-t border-border/60 p-3"><PlanOverview report={plan.report} /></div>

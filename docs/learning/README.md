@@ -6,7 +6,7 @@
 
 ## 从哪里开始
 
-先读 **01 登录注册**，理解后端如何识别用户；再沿着 **03 文字餐食分析 → 04 图片识别 → 05 菜品检索 → 06 营养计算 → 07 追问恢复** 学习 AI 主线。随后看餐食保存、长期记忆和饮食规划，理解一次对话如何变成可以长期使用的产品。
+先读 **01 登录注册**，理解后端如何识别用户；再沿着 **03 文字餐食分析 → 04 图片识别 → 06 整份营养估算 → 07 追问恢复** 学习 AI 主线。随后看餐食保存、长期记忆和饮食规划，理解一次对话如何变成可以长期使用的产品。
 
 导航按功能组织，分别说明业务场景、代码链路与验证方法。
 
@@ -16,9 +16,8 @@
 | ------- | -------------------------------------- |
 | 理解餐食文字  | 文本 Provider 提取结构化食物项，后端校验格式            |
 | 看餐食图片   | 视觉 Provider 识别食物与份量线索                  |
-| 查相似菜品   | Embedding 提供相似表达线索，后端融合候选，用户确认非精确结果    |
-| 算营养与目标  | 后端按目录、公式和规则计算                          |
-| 生成与调整餐单 | 当前主要由后端规则组合、替换和校验；不能描述成模型自由生成          |
+| 算营养与目标  | 模型估算整份营养，后端校验并计算目标                          |
+| 生成与调整餐单 | 模型生成指定餐次，后端校验整份数值和忌口并保留未调整的餐次          |
 | 恢复对话    | 原生 StateGraph 使用 PostgreSQL Checkpointer，interrupt 暂停、Command 恢复 |
 | 每周复盘    | 后端先汇总事实，再让模型输出受限建议                     |
 | 保存偏好    | 有限规则提取明确表达，本地账本控制归属与可见性，Mem0 保存受控副本    |
@@ -31,27 +30,22 @@
 | 02 | [密码找回与账号管理](feature-account-recovery.md) | 忘记密码、管理登录设备时，后端如何处理？ | 已按场景串联代码重写 |
 | 03 | [文字餐食分析](feature-text-analysis.md) | 一句“我吃了什么”，如何进入 Agent 并得到结果？ | 已补充同步账本工作线程与取消清理 |
 | 04 | [食物图片上传与识别](feature-image-analysis.md) | 跟着一张照片读懂上传、模型请求、状态转换与追问。 | 已按场景串联代码重写 |
-| 05 | [菜品检索与候选确认](feature-food-search.md) | 用户的叫法如何对应到可计算的菜品，何时需要确认？ | 已更新基础类别证据、目录身份约束、融合前过滤与回读校验 |
-| 06 | [营养计算与结果校验](feature-nutrition.md) | 为什么热量由工具计算，模型不能随意写数值？ | 已按场景串联代码重写 |
+| 06 | [营养计算与结果校验](feature-nutrition.md) | 如何校验整份营养并安全地调整克数？ | 已按场景串联代码重写 |
 | 07 | [信息追问与对话恢复](feature-clarification.md) | 信息不够时如何暂停，回复后如何继续？ | 已补齐做法、可食部恢复与工具拒绝终止 |
 | 08 | [重量输入与单位转换](feature-weight.md) | “0.5斤”这样的输入怎样转成可计算的克数？ | 已按场景串联代码重写 |
 | 09 | [餐食确认、餐次与历史记录](feature-meal-records.md) | 分析结果如何成为正式记录？ | 已按场景串联代码重写 |
 | 10 | [长期饮食偏好记忆](feature-memory.md) | 如何记住“不吃香菜”，又允许用户修改和删除？ | 已补充复合偏好拆分、临时范围隔离、原子保存与分类复核 |
 | 11 | [个人资料与饮食目标](feature-profile-targets.md) | 用户资料如何形成可校验的每日目标？ | 已按场景串联代码重写 |
-| 12 | [生成一日餐单](feature-daily-planning.md) | 如何按目标比较候选组合，并检查忌口和全天约束？ | 已补充扫描内营养预取、复用与资格复核 |
-| 13 | [餐单局部调整](feature-plan-adjustment.md) | 怎样落实清淡要求，并保留其他餐次快照？ | 已更新连续同文换餐、网络重试去重、固定餐次与受控标签约束 |
+| 12 | [生成一日餐单](feature-daily-planning.md) | 如何生成三餐并检查忌口和全天约束？ | 整份估算与目标校验 |
+| 13 | [餐单局部调整](feature-plan-adjustment.md) | 怎样落实清淡要求，并保留其他餐次快照？ | 已更新连续同文换餐、网络重试去重、固定餐次与配料校验 |
 | 14 | [餐单存档与历史版本](feature-plan-archive.md) | 完成的计划如何长期保存、按日期查找？ | 已按场景串联代码重写 |
 | 15 | [摄入统计与历史看板](feature-dashboard.md) | 如何把已确认记录变成今日与本周统计？ | 已按场景串联代码重写 |
 | 16 | [AI 每周饮食复盘](feature-weekly-review.md) | 怎样先算好事实，再让模型给出受限的文字解释？ | 已按场景串联代码重写 |
-| 17 | [后台营养目录维护](feature-catalog-admin.md) | 管理员怎样维护供 AI 工具使用的数据？ | 已按场景串联代码重写 |
-| 18 | [菜谱候选池管理](feature-recipe-pool.md) | 如何设置多餐次、三维分类并参与配餐？ | 包含组合筛选、导入、分类编辑、审计与候选筛选边界 |
-| 19 | [向量索引构建与管理](feature-vector-index.md) | 菜品如何准备好供语义检索使用，失败后怎么办？ | 已按场景串联代码重写 |
 | 20 | [管理员权限与审计](feature-admin-permissions.md) | 谁能修改后台数据，操作如何留下记录？ | 已按场景串联代码重写 |
 | 21 | [模型配置与运行记录](feature-runtime-operations.md) | 如何查看模型运行和失败信息，管理运行配置？ | 已补充正式型号迁移、历史兼容与旧策略拒绝 |
 | 22 | [Agent 可观测性与本地 Langfuse](feature-observability.md) | 如何查看调用链，以及 Dataset 的召回率、排名和业务准确率？ | 已补充真实文字/检索分离、目录与索引绑定 |
 | 23 | [后端运行日志与请求关联](feature-operational-logging.md) | 如何按请求编号排错，避免打印敏感数据？ | 标准输出与安全关联 |
 
-指定菜谱与份量的本地交互证据见[菜谱选择验收](../verification/2026-09-12-recipe-selection.md)。
 
 ## 后续维护规则
 
@@ -70,55 +64,3 @@
 7. **理解检查**：三个问题和最短源码阅读顺序。
 
 篇幅随功能复杂度调整；精简的是重复表达，不省略理解所必需的数据流。
-
-## 场景教程重写验证（本轮）
-
-本轮重写除图片篇以外的 20 篇；图片篇沿用已确认版本。核对 **61 段**连续 Python 节选与对应源码，并检查语法结构和本地链接。已有运行文档中的锁等待补充说明保留；其历史验证描述不等于本轮新增验收。
-
-按各篇测试命令去重执行 26 个文件或测试选择器，共 **296 项通过、3 项失败**。三个失败仍位于目录发布生命周期测试，原因是 FakeLifecycleRepository 缺少 add_catalog_search_version；因此不能宣称目录发布验证通过。
-
-本轮未执行真实模型、真实 PostgreSQL 集成测试或浏览器页面验收。下面保留此前验证记录，时间相同但执行批次和范围不同。
-
-## 本次验证记录（2026-09-12）
-
-本次修改学习文档，没有修改业务实现。已检查 21 篇功能文档与目录的本地链接；新增 20 篇中的 Python 节选逐段与当前源码比对。
-
-选取 24 个相关测试文件运行，共 **293 项通过、3 项失败**。覆盖文字与图片处理、检索、营养计算、追问恢复、记忆、餐食保存、目标与餐单、看板、周复盘、后台配置与权限等离线路径；不代表所有功能已完成实际页面或集成验收。
-
-失败集中在 `backend/tests/admin/test_catalog_lifecycle_service.py`：`FakeLifecycleRepository` 缺少 `add_catalog_search_version`，目录发布进入索引任务准备时抛出 `AttributeError`。因此本次不能确认该文件中的发布生命周期验证通过，本文只解释已核对的源码行为。
-
-本次未运行真实 PostgreSQL 集成测试、真实模型评测、邮件端到端测试或浏览器交互。第一篇此前单独运行的 15 项认证服务测试通过，不计入本次 296 项结果。
-
-<details>
-<summary>本次执行的测试文件（相对 backend/）</summary>
-
-```text
-tests/unit/test_weight_input.py
-tests/unit/test_nutrition.py
-tests/unit/test_runtime_foundation.py
-tests/unit/test_agent_multimodal.py
-tests/unit/test_image_safety.py
-tests/unit/test_hybrid_food_search.py
-tests/unit/test_agent_memory_context.py
-tests/unit/test_diet_planning_graph.py
-tests/records/test_record_service.py
-tests/memory/test_memory_service.py
-tests/planning/test_planning_service.py
-tests/planning/test_planning_profile_service.py
-tests/planning/test_managed_recipe_candidates.py
-tests/planning/test_plan_archive.py
-tests/dashboard/test_dashboard_service.py
-tests/dashboard/test_weekly_review_graph.py
-tests/dashboard/test_weekly_review_cache_service.py
-tests/admin/test_catalog_draft_service.py
-tests/admin/test_catalog_lifecycle_service.py
-tests/admin/test_runtime_config_service.py
-tests/unit/test_admin_user_management_api.py
-tests/unit/test_admin_rbac_api.py
-tests/unit/test_admin_run_api.py
-tests/unit/test_embedding_provider.py
-```
-
-在已安装测试依赖的 backend 环境中，将上列文件路径作为 `python -m pytest` 的参数可复查同一批测试。单独复查重量解析可运行 `python -m pytest tests/unit/test_weight_input.py -q`。此处仅运行离线测试，不需要加载生产凭证。
-
-</details>

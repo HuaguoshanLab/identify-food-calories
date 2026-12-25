@@ -12,7 +12,6 @@ from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 
-from app.core.embedding_budget import require_ledger_amount
 
 
 class ConfigurationError(ValueError):
@@ -22,7 +21,6 @@ class ConfigurationError(ValueError):
 ReasoningProviderMode: TypeAlias = Literal["fake", "deepseek"]
 VisionProviderMode: TypeAlias = Literal["fake", "qwen"]
 MemoryProviderMode: TypeAlias = Literal["fake", "mem0"]
-EmbeddingProviderMode: TypeAlias = Literal["disabled", "fake", "dashscope"]
 TracingBackend: TypeAlias = Literal["phoenix", "langfuse"]
 
 
@@ -87,54 +85,13 @@ class Settings(BaseSettings):
     qwen_up_to_256k_output_cny_per_m: Decimal | None = None
     vision_timeout_seconds: int = 20
     vision_max_pixels: int = 20_000_000
-    planning_breakfast_weight: Decimal = Field(default=Decimal("25"), gt=0, le=1000)
-    planning_lunch_weight: Decimal = Field(default=Decimal("40"), gt=0, le=1000)
-    planning_dinner_weight: Decimal = Field(default=Decimal("35"), gt=0, le=1000)
-    planning_diversity_slots: int = Field(default=4, ge=0, le=64)
-    planning_diversity_weight: Decimal = Field(default=Decimal("0.05"), ge=0, le=1)
-    planning_flavour_diversity_weight: Decimal = Field(default=Decimal("0.25"), ge=0, le=1)
-    planning_bundle_enabled: bool = True
-    planning_bundle_options_per_role: int = Field(default=4, ge=1, le=8)
-    planning_bundle_max_combinations: int = Field(default=64, ge=1, le=512)
-    planning_bundle_seconds: float = Field(default=0.5, gt=0, le=5, allow_inf_nan=False)
-    planning_bundle_staple_weight: Decimal = Field(default=Decimal("45"), gt=0, le=1000)
-    planning_bundle_protein_weight: Decimal = Field(default=Decimal("35"), gt=0, le=1000)
-    planning_bundle_vegetable_weight: Decimal = Field(default=Decimal("20"), gt=0, le=1000)
-    planning_portion_adjustment_enabled: bool = True
-    planning_portion_min_multiplier: Decimal = Field(default=Decimal("0.75"), ge=Decimal("0.5"), le=1)
-    planning_portion_max_multiplier: Decimal = Field(default=Decimal("1.25"), ge=1, le=Decimal("1.5"))
     planning_max_target_deviation: Decimal = Field(default=Decimal("0.10"), ge=0, le=Decimal("0.25"))
-    planning_batch_size: int = Field(default=64, ge=1, le=512)
-    planning_scan_per_slot: int = Field(default=2048, ge=1, le=100000)
-    planning_options_per_slot: int = Field(default=12, ge=1, le=64)
-    planning_max_combinations: int = Field(default=1728, ge=1, le=262144)
-    planning_scan_seconds_per_slot: float = Field(default=3, gt=0, le=30, allow_inf_nan=False)
-    planning_combination_seconds: float = Field(default=2, gt=0, le=30, allow_inf_nan=False)
     memory_provider_mode: MemoryProviderMode = "fake"
     mem0_api_key: SecretStr | None = None
     mem0_endpoint: str | None = None
     memory_operation_timeout_seconds: int = 10
     memory_retry_max_attempts: int = 3
     memory_retry_backoff_seconds: int = 30
-    embedding_provider_mode: EmbeddingProviderMode = "fake"
-    dashscope_api_key: SecretStr | None = None
-    embedding_model: str | None = None
-    embedding_dimension: int | None = None
-    embedding_adapter_version: str | None = None
-    embedding_price_snapshot_version: str | None = None
-    embedding_input_cny_per_m: Decimal | None = None
-    embedding_single_call_cap_cny: Decimal | None = None
-    embedding_period_cap_cny: Decimal | None = None
-    embedding_timeout_seconds: float | None = None
-    embedding_worker_poll_interval_seconds: int = 5
-    # The HTTP process normally owns the background worker.  Isolated E2E may
-    # start the same lifecycle in a short-lived sibling process to prove a
-    # restart changes the closed Fake outcome script without racing the UI app.
-    embedding_worker_enabled: bool = True
-    # Only the isolated test app can script an offline Fake worker outcome.
-    # Local and production deployments fail closed if this test seam is supplied.
-    test_embedding_outcomes: str | None = None
-
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -163,40 +120,6 @@ class Settings(BaseSettings):
                 raise ConfigurationError(f"{variable} must be positive when configured")
         if self.retention_poll_interval_seconds is not None and self.retention_poll_interval_seconds > 300:
             raise ConfigurationError("RETENTION_POLL_INTERVAL_SECONDS must not exceed 300")
-        if not 0 < self.embedding_worker_poll_interval_seconds <= 300:
-            raise ConfigurationError("EMBEDDING_WORKER_POLL_INTERVAL_SECONDS must be within (0, 300]")
-        if not self.embedding_worker_enabled and self.app_env != "test":
-            raise ConfigurationError("EMBEDDING_WORKER_ENABLED=false is only allowed in test")
-
-        if self.test_embedding_outcomes is not None:
-            if self.app_env != "test":
-                raise ConfigurationError("TEST_EMBEDDING_OUTCOMES is only allowed when APP_ENV=test")
-            outcomes = tuple(part.strip() for part in self.test_embedding_outcomes.split(","))
-            if not outcomes or any(part not in {"success", "permanent_failure"} for part in outcomes):
-                raise ConfigurationError("TEST_EMBEDDING_OUTCOMES accepts only success,permanent_failure")
-
-        # These caps are persisted by the cross-process ledger as NUMERIC(18, 8).
-        # Validate them even outside production: local DashScope must not start
-        # with a value that PostgreSQL would round into a different hard limit.
-        embedding_caps: tuple[tuple[str, Decimal | None], ...] = (
-            ("EMBEDDING_SINGLE_CALL_CAP_CNY", self.embedding_single_call_cap_cny),
-            ("EMBEDDING_PERIOD_CAP_CNY", self.embedding_period_cap_cny),
-        )
-        for cap_name, cap_value in embedding_caps:
-            if cap_value is None:
-                continue
-            try:
-                require_ledger_amount(cap_value, variable=cap_name)
-                if cap_name == "EMBEDDING_SINGLE_CALL_CAP_CNY":
-                    # The provider reserves both bounded HTTP attempts before
-                    # making the first vendor call.
-                    require_ledger_amount(
-                        cap_value * 2,
-                        variable="EMBEDDING_SINGLE_CALL_CAP_CNY retry reservation",
-                    )
-            except ValueError as error:
-                raise ConfigurationError(str(error)) from error
-
         if self.app_env != "production":
             return self
 
@@ -338,43 +261,6 @@ class Settings(BaseSettings):
         for field in ("memory_operation_timeout_seconds", "memory_retry_max_attempts", "memory_retry_backoff_seconds"):
             if field not in self.model_fields_set:
                 raise ConfigurationError(f"{field.upper()} must be explicitly configured in production")
-
-        if self.embedding_provider_mode != "dashscope":
-            raise ConfigurationError("production requires EMBEDDING_PROVIDER_MODE=dashscope")
-        embedding_required = {
-            "DASHSCOPE_API_KEY": self.dashscope_api_key.get_secret_value() if self.dashscope_api_key else None,
-            "EMBEDDING_MODEL": self.embedding_model,
-            "EMBEDDING_DIMENSION": self.embedding_dimension,
-            "EMBEDDING_ADAPTER_VERSION": self.embedding_adapter_version,
-            "EMBEDDING_PRICE_SNAPSHOT_VERSION": self.embedding_price_snapshot_version,
-            "EMBEDDING_INPUT_CNY_PER_M": self.embedding_input_cny_per_m,
-            "EMBEDDING_SINGLE_CALL_CAP_CNY": self.embedding_single_call_cap_cny,
-            "EMBEDDING_PERIOD_CAP_CNY": self.embedding_period_cap_cny,
-            "EMBEDDING_TIMEOUT_SECONDS": self.embedding_timeout_seconds,
-        }
-        for variable, embedding_value in embedding_required.items():
-            if embedding_value is None or not str(embedding_value).strip():
-                raise ConfigurationError(f"{variable} is required in production")
-        for field in (
-            "embedding_model", "embedding_dimension", "embedding_adapter_version",
-            "embedding_price_snapshot_version", "embedding_input_cny_per_m",
-            "embedding_single_call_cap_cny", "embedding_period_cap_cny", "embedding_timeout_seconds",
-        ):
-            if field not in self.model_fields_set:
-                raise ConfigurationError(f"{field.upper()} must be explicitly configured in production")
-        if self.embedding_model != "text-embedding-v4" or self.embedding_dimension != 1024:
-            raise ConfigurationError("embedding model and dimension must be text-embedding-v4/1024")
-        if self.embedding_timeout_seconds != 1.5:
-            raise ConfigurationError("EMBEDDING_TIMEOUT_SECONDS must be exactly 1.5")
-        if "embedding_worker_poll_interval_seconds" not in self.model_fields_set:
-            raise ConfigurationError(
-                "EMBEDDING_WORKER_POLL_INTERVAL_SECONDS must be explicitly configured in production"
-            )
-        if any(value is None or value <= 0 for value in (
-            self.embedding_input_cny_per_m, self.embedding_single_call_cap_cny,
-            self.embedding_period_cap_cny,
-        )):
-            raise ConfigurationError("embedding price and cost caps must be positive")
 
         return self
 

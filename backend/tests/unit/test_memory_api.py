@@ -27,7 +27,11 @@ class StubMemoryService:
     def __init__(self, memory: PreferenceMemoryLedger) -> None:
         self.memory = memory
 
-    def create_direct(self, *, user_id: uuid.UUID, category: str, canonical_text: str) -> PreferenceMemoryLedger:
+    def create_direct(
+        self, *, user_id: uuid.UUID, category: str, canonical_text: str,
+        manual_request_id: uuid.UUID | None = None,
+    ) -> PreferenceMemoryLedger:
+        self.manual_request_id = manual_request_id
         return self.memory
 
     def confirm_inference(self, *, memory_id: uuid.UUID, user_id: uuid.UUID) -> PreferenceMemoryLedger:
@@ -110,3 +114,17 @@ def test_preference_summary_is_owner_scoped_read_only_and_splits_legacy_text() -
         assert client.get("/api/v1/memories/preference-summary").json() == {"exclusions": [], "taste_preferences": []}
     assert memory.canonical_text == "不吃辣 饮食清淡"
     assert memory.external_memory_id == "must-never-appear"
+
+
+def test_manual_memory_request_key_is_validated_and_not_exposed() -> None:
+    owner, key = uuid.uuid4(), uuid.uuid4()
+    service = StubMemoryService(_memory(user_id=owner))
+    payload = {"category": "avoidance", "canonical_text": "不吃花生"}
+    with _client(principal=owner, service=service) as client:
+        created = client.post("/api/v1/memories", headers={"Idempotency-Key": str(key)}, json=payload)
+        assert created.status_code == 201
+        assert service.manual_request_id == key
+        assert str(key) not in created.text
+        assert client.post("/api/v1/memories", headers={"Idempotency-Key": "bad"}, json=payload).status_code == 422
+        assert client.post("/api/v1/memories", json=payload).status_code == 201
+        assert service.manual_request_id is None

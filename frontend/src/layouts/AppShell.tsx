@@ -7,8 +7,8 @@ import { PageScrollArea } from './PageScrollArea'
 import { TabHeader } from './TabHeader'
 
 /**
- * Tab roots share one scrolling main landmark. The navigation stays a flex sibling so content
- * never has to guess its bottom padding or use a brittle fixed-position offset.
+ * Tab roots share one scrolling main landmark. The floating navigation and the scroll area
+ * share their clearance in styles.css, including the device safe area.
  */
 export function AppShell() {
   const { pathname } = useLocation()
@@ -27,7 +27,7 @@ export function AppShell() {
         跳到主要内容
       </a>
       <TabHeader />
-      <PageScrollArea className="min-[375px]:px-5" contentId="main-content" ref={scrollRef}>
+      <PageScrollArea className="tab-content pt-0 min-[375px]:px-5" contentId="main-content" ref={scrollRef}>
         <Outlet />
       </PageScrollArea>
       <BottomNavigation />

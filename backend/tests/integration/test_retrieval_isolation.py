@@ -19,9 +19,8 @@ from app.core.config import Settings, validate_test_database_configuration
 from app.memory.providers import FakeMemoryProvider
 from app.memory.repository import SqlAlchemyMemoryLedgerRepository
 from app.memory.service import MemoryService
-from app.nutrition.models import FoodCatalogItem
 from app.records.models import MealRecord, PreferenceMemoryLedger
-from app.retrieval.models import MealHistoryEmbedding, NutritionKnowledgeEmbedding
+from app.retrieval.models import MealHistoryEmbedding
 from app.retrieval.repository import SqlAlchemyRetrievalRepository
 from app.retrieval.service import PersonalContextService
 
@@ -73,14 +72,11 @@ def test_personal_context_has_zero_cross_user_or_soft_deleted_recall() -> None:
                 PreferenceMemoryLedger(id=uuid.uuid4(), user_id=other.id, category="avoidance", source_kind="user_statement", canonical_text="other 私人偏好", external_memory_id="other", is_active=True, created_at=NOW, updated_at=NOW, deleted_at=None),
                 PreferenceMemoryLedger(id=uuid.uuid4(), user_id=owner.id, category="goal", source_kind="user_statement", canonical_text="deleted 私人偏好", external_memory_id="deleted", is_active=False, created_at=NOW, updated_at=NOW, deleted_at=NOW),
             ])
-            food = session.scalar(select(FoodCatalogItem).where(FoodCatalogItem.is_qualified.is_(True)).limit(1))
-            assert food is not None
-            session.add(NutritionKnowledgeEmbedding(id=uuid.uuid4(), food_id=food.id, catalog_version=food.catalog_version.version, source_type="nutrition_knowledge", embedding_model="fake", embedding_version="v1", embedding="[0,0,0]", safe_summary="米饭受控营养知识", is_eligible=True, created_at=NOW, updated_at=NOW, deleted_at=None))
             session.commit()
-            context = PersonalContextService(memory_service=MemoryService(repository=SqlAlchemyMemoryLedgerRepository(session), provider=FakeMemoryProvider()), repository=SqlAlchemyRetrievalRepository(session)).retrieve(user_id=owner.id, query="米饭", catalog_version=food.catalog_version.version)
+            context = PersonalContextService(memory_service=MemoryService(repository=SqlAlchemyMemoryLedgerRepository(session), provider=FakeMemoryProvider()), repository=SqlAlchemyRetrievalRepository(session)).retrieve(user_id=owner.id, query="米饭")
             summaries = [item.summary for item in context]
             assert "已参考你的忌口：不吃花生" in summaries
-            assert "owner 米饭历史" in summaries and "米饭受控营养知识" in summaries
+            assert "owner 米饭历史" in summaries and "米饭受控营养知识" not in summaries
             assert all("other" not in summary and "deleted" not in summary for summary in summaries)
     finally:
         engine.dispose()

@@ -15,7 +15,6 @@ from app.auth.models import (
     LoginAttempt,
     RefreshToken,
     User,
-    VerificationChallenge,
 )
 
 
@@ -110,41 +109,6 @@ class SqlAlchemyAuthRepository:
 
     def get_user_by_email(self, normalized_email: str) -> User | None:
         return self._session.scalar(select(User).where(User.email == normalized_email))
-
-    def add_challenge(self, challenge: VerificationChallenge) -> VerificationChallenge:
-        self._session.add(challenge)
-        self._session.flush()
-        return challenge
-
-    def get_current_challenge_for_update(
-        self, *, context_digest: str, purpose: str
-    ) -> VerificationChallenge | None:
-        statement = (
-            select(VerificationChallenge)
-            .where(
-                VerificationChallenge.context_digest == context_digest,
-                VerificationChallenge.purpose == purpose,
-                VerificationChallenge.consumed_at.is_(None),
-                VerificationChallenge.invalidated_at.is_(None),
-            )
-            .with_for_update()
-        )
-        return self._session.scalar(statement)
-
-    def get_current_challenge_for_user_for_update(
-        self, *, user_id: uuid.UUID, purpose: str
-    ) -> VerificationChallenge | None:
-        statement = (
-            select(VerificationChallenge)
-            .where(
-                VerificationChallenge.user_id == user_id,
-                VerificationChallenge.purpose == purpose,
-                VerificationChallenge.consumed_at.is_(None),
-                VerificationChallenge.invalidated_at.is_(None),
-            )
-            .with_for_update()
-        )
-        return self._session.scalar(statement)
 
     def add_session(self, auth_session: AuthSession) -> AuthSession:
         self._session.add(auth_session)

@@ -47,8 +47,6 @@ export default defineConfig({
         // The E2E spec starts the identical product lifecycle in short-lived
         // sibling processes for each scripted stage. Keep this UI process idle
         // so it cannot race those controlled worker restarts.
-        EMBEDDING_WORKER_ENABLED: 'false',
-        EMBEDDING_WORKER_POLL_INTERVAL_SECONDS: '1',
       },
       url: `${backendOrigin}/api/v1/health`,
       reuseExistingServer: false,
@@ -72,7 +70,7 @@ export default defineConfig({
     {
       name: 'Admin Vite preview',
       cwd: '.',
-      command: `VITE_ADMIN_API_BASE_URL=/api/v1/admin npm run build && VITE_ADMIN_API_BASE_URL=/api/v1/admin npm run preview -- --port ${adminFrontendPort}`,
+      command: `VITE_LOCAL_USER_PORT=${userFrontendPort} VITE_ADMIN_API_BASE_URL=/api/v1/admin npm run build && VITE_ADMIN_API_BASE_URL=/api/v1/admin npm run preview -- --port ${adminFrontendPort}`,
       env: { ...process.env, VITE_ADMIN_API_PROXY_TARGET: backendOrigin },
       url: adminFrontendUrl,
       reuseExistingServer: false,

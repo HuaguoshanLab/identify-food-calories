@@ -64,6 +64,7 @@ def _row(*, day: date, energy: str, count: int = 1) -> object:
             "meal_count": count,
             "consumed_at": NOW,
             "meal_slot": "breakfast",
+            "food_names": ["水煮蛋", "牛奶"],
             "id": uuid.uuid4(),
         },
     )()
@@ -114,6 +115,7 @@ def test_history_keeps_server_cursor_opaque_and_groups_only_persisted_local_days
 
     assert page.groups[0].consumed_local_date == date(2026, 9, 2)
     assert page.groups[0].totals.energy_kcal == Decimal("10")
+    assert page.groups[0].items[0].food_names == ("水煮蛋", "牛奶")
     assert page.next_cursor is not None and "{" not in page.next_cursor
     assert repository.history_calls[0][2] == 2
 

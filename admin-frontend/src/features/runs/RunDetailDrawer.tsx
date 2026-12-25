@@ -1,36 +1,48 @@
-import { useEffect } from 'react'
-
+import { Dialog } from '@base-ui/react/dialog'
+import { X } from 'lucide-react'
+import { utcTime } from '@/components/ConsolePage'
 import type { AdminRun } from './api'
 
-type RunDetailDrawerProps = Readonly<{
-  run: AdminRun | undefined
-  onClose: () => void
-}>
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' }).format(new Date(value))
+const statusLabels = {
+  completed: '完成', failed: '失败', limit_reached: '达到限制', prepared: '已准备', outcome_unknown: '结果未知',
+}
+export function Status({ status }: { status: keyof typeof statusLabels }) {
+  return <span className="status-tag" data-tone={status === 'completed' ? 'success' : status === 'failed' ? 'danger' : 'warning'}>{statusLabels[status]}</span>
 }
 
-/** The drawer intentionally maps only already allowlisted run DTO fields. */
-export function RunDetailDrawer({ run, onClose }: RunDetailDrawerProps) {
-  useEffect(() => {
-    if (!run) return undefined
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
-    document.addEventListener('keydown', closeOnEscape)
-    return () => document.removeEventListener('keydown', closeOnEscape)
-  }, [onClose, run])
+export function RunDetailDrawer({ run, onClose }: { run?: AdminRun; onClose: () => void }) {
   if (!run) return null
-  return <div aria-labelledby="run-detail-title" aria-modal="true" className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose} role="dialog">
-    <section className="h-full w-full max-w-xl overflow-y-auto bg-card p-6 shadow-xl sm:w-[32rem]" onClick={(event) => event.stopPropagation()}>
-      <div className="flex items-start justify-between gap-4"><div><h2 className="text-xl font-semibold" id="run-detail-title">运行详情</h2><p className="mt-1 text-sm text-muted-foreground">仅展示服务端白名单的诊断证据。</p></div><button aria-label="关闭运行详情" className="rounded-md border px-3 py-2" onClick={onClose} type="button">关闭</button></div>
-      <dl className="mt-6 grid grid-cols-[minmax(8rem,1fr)_minmax(0,2fr)] gap-x-4 gap-y-3 text-sm">
-        <dt className="text-muted-foreground">状态</dt><dd>{run.status}</dd><dt className="text-muted-foreground">图版本</dt><dd>{run.graph_version}</dd>
-        <dt className="text-muted-foreground">模型</dt><dd>{run.model_provider && run.model_version ? `${run.model_provider}:${run.model_version}` : '—'}</dd>
-        <dt className="text-muted-foreground">完成时间（UTC）</dt><dd>{formatDate(run.finished_at)}</dd><dt className="text-muted-foreground">耗时</dt><dd className="admin-numeric">{run.elapsed_ms} ms</dd>
-        <dt className="text-muted-foreground">图步骤 / 模型调用 / 工具调用</dt><dd className="admin-numeric">{run.graph_steps} / {run.model_calls} / {run.tool_calls}</dd>
-        <dt className="text-muted-foreground">估算费用</dt><dd className="admin-numeric">${run.estimated_cost_usd}</dd><dt className="text-muted-foreground">失败码</dt><dd>{run.failure_code ?? '—'}</dd>
-      </dl>
-      <section aria-label="调用证据" className="mt-8"><h3 className="font-medium">调用证据</h3>{run.invocations.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">无可展示的调用证据。</p> : <ul className="mt-3 space-y-3">{run.invocations.map((invocation) => <li className="rounded-md border p-3 text-sm" key={`${invocation.node_name}-${invocation.attempt}`}><strong>{invocation.node_name}</strong><p className="mt-1">{invocation.status} · 第 {invocation.attempt} 次 · <span className="admin-numeric">${invocation.cost_usd}</span></p><p className="mt-1 text-muted-foreground">失败码：{invocation.failure_code ?? '—'} · 安全摘要：{invocation.safe_result_digest ?? '—'}</p></li>)}</ul>}</section>
-    </section>
-  </div>
+  const facts = [
+    ['图版本', run.graph_version], ['模型', [run.model_provider, run.model_version].filter(Boolean).join(' / ') || '—'],
+    ['耗时', run.elapsed_ms + ' ms'], ['估算费用', '$' + run.estimated_cost_usd], ['失败码', run.failure_code ?? '—'],
+    ...(run.failure_stage ? [['失败阶段', run.failure_stage]] : []),
+    ...(run.failure_class ? [['失败类型', run.failure_class]] : []),
+  ]
+  return <Dialog.Root open onOpenChange={open => { if (!open) onClose() }}>
+    <Dialog.Portal>
+      <Dialog.Backdrop className="fixed inset-0 z-50 bg-foreground/35 backdrop-blur-[2px]" />
+      <Dialog.Popup className="fixed inset-y-0 right-0 z-50 w-full max-w-lg overflow-auto bg-background p-5 shadow-xl outline-none sm:p-6">
+        <div className="flex items-center gap-3">
+          <Dialog.Title className="text-xl font-semibold">运行详情</Dialog.Title><Status status={run.status} />
+          <Dialog.Close aria-label="关闭运行详情" className="btn ml-auto"><X aria-hidden="true" /></Dialog.Close>
+        </div>
+        <Dialog.Description className="mt-2 text-sm text-muted-foreground">完成于 {utcTime(run.finished_at)} UTC</Dialog.Description>
+        <dl className="panel mt-5 divide-y px-4 text-sm">
+          {facts.map(([label, value]) => <div key={label} className="flex justify-between gap-4 py-3"><dt className="shrink-0 text-muted-foreground">{label}</dt><dd className="text-right font-medium [overflow-wrap:anywhere]">{value}</dd></div>)}
+        </dl>
+        <dl className="panel mt-4 grid grid-cols-3 divide-x py-4 text-center">
+          {([['图步骤', run.graph_steps], ['模型调用', run.model_calls], ['工具调用', run.tool_calls]] as const).map(([key, count]) => <div key={key}><dt className="text-xs text-muted-foreground">{key}</dt><dd className="mt-1 text-lg font-semibold">{count}</dd></div>)}
+        </dl>
+        <section aria-label="调用证据" className="mt-6 space-y-3"><h3 className="font-semibold">调用证据</h3>
+          {!run.invocations.length && <p className="text-sm text-muted-foreground">无可展示的调用证据。</p>}
+          {run.invocations.map((item, index) => <article className="panel space-y-2 p-4 text-sm [overflow-wrap:anywhere]" key={index}>
+            <div className="flex items-center justify-between gap-2"><strong>{item.node_name}</strong><Status status={item.status} /></div>
+            <p className="text-muted-foreground">第 {item.attempt} 次 · ${item.cost_usd}</p>
+            {item.failure_code && <p className="text-red-700">失败码 {item.failure_code}</p>}
+            {item.safe_result_digest && <p className="text-xs text-muted-foreground">安全摘要 {item.safe_result_digest}</p>}
+          </article>)}
+        </section>
+      </Dialog.Popup>
+    </Dialog.Portal>
+  </Dialog.Root>
 }

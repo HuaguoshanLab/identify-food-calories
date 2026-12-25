@@ -17,15 +17,13 @@ if str(BACKEND_ROOT) not in sys.path:
 DATASET = BACKEND_ROOT / "evals/food_search/cases.jsonl"
 
 
-def test_evaluation_tracing_captures_span_updates_without_raw_payload():
-    from evals.food_search.evaluate import _EvaluationTracing
-
-    tracing = _EvaluationTracing()
-    with tracing.span("nutrition.hybrid_search", {"retrieval.version": "test-v1"}) as span:
-        assert span is not None
-        span.update(attributes={"fallback.code": "none", "match.channel": "text+vector"},
-                    input={"query": "private-query"}, output={"response": "private-output"})
-    assert tracing.spans == [{"retrieval.version": "test-v1", "fallback.code": "none", "match.channel": "text+vector"}]
+def test_archived_trace_does_not_contain_raw_payloads():
+    payload = json.loads((DATASET.parent / "release.json").read_text())
+    assert payload["cases"]
+    for row in payload["cases"]:
+        assert row["graph_calls"]
+        assert all(type(count) is int for count in row["graph_calls"].values())
+        assert {"input", "output", "prompt", "api_key", "raw_response"}.isdisjoint(row)
 
 
 def _write_rows(path: Path, rows: list[dict[str, object]]) -> None:
@@ -105,34 +103,19 @@ def test_dataset_rejects_privacy_fields_before_execution(tmp_path: Path, forbidd
         validate_dataset(dataset)
 
 
-def test_evaluator_exposes_hash_bound_real_postgresql_release_contract() -> None:
-    """Plan 16 must not silently turn the frozen evaluation into an in-memory replay."""
-
+def test_search_release_is_read_only() -> None:
     from evals.food_search import evaluate
 
     assert evaluate.EVALUATOR_VERSION == "food_search-evaluator.v3"
-    assert "SqlAlchemyHybridFoodSearchRepository" in evaluate.__doc__
-    assert hasattr(evaluate, "build_release")
-    assert hasattr(evaluate, "verify_release")
+    assert not hasattr(evaluate, "build_release")
+    assert evaluate.verify_release(DATASET.parent / "release.json")["decision"] == "PASS"
 
 
-def test_admin_activation_reuses_strict_evaluator_release_contract() -> None:
-    """Admin activation must accept the evaluator's current hash-bound version.
-
-    The service deliberately delegates schema, evaluator-version, and source-hash
-    checks to ``verify_release`` so a future evaluator version cannot leave a
-    stale, weaker copy in the activation path.
-    """
-
+def test_no_admin_can_activate_archived_vector_builds() -> None:
     from app.admin.service import AdminService
-    from evals.food_search.evaluate import RELEASE_SCHEMA_VERSION
 
-    release = AdminService._load_food_search_release(
-        object(), BACKEND_ROOT / "evals/food_search/release.json"
-    )
-
-    assert release["schema_version"] == RELEASE_SCHEMA_VERSION
-    assert release["decision"] == "PASS"
+    assert not hasattr(AdminService, "_load_food_search_release")
+    assert not any("vector" in name for name in dir(AdminService))
 
 
 def test_release_verification_rejects_any_hash_or_metric_tampering(tmp_path: Path) -> None:

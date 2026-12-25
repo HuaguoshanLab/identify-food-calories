@@ -8,16 +8,14 @@ from decimal import Decimal
 from typing import Any
 
 from langgraph.checkpoint.memory import InMemorySaver
-from sqlalchemy import select
 
 from app.agent.graph import GRAPH_VERSION, MealAnalysisGraph
 from app.agent.state import AgentNextAction, MealAgentState, StateImageReference
-from app.nutrition.models import FoodCatalogItem
 from app.providers.reasoning.dto import ProviderCallError, ProviderFailureKind
 from app.providers.reasoning.fake import FakeReasoningModelProvider
 from app.providers.vision.dto import VisionMealItemDTO
 from app.providers.vision.fake import FakeVisionModelProvider
-from evals.contracts import Case, ROOT
+from evals.contracts import Case
 from evals.meal_runtime import ObservedTools, Recorder, execute_case, script_provider
 
 
@@ -29,6 +27,13 @@ class TrackedProvider:
         self.calls: list[str] = []
         self.cost_usd = Decimal(0)
         self.model_aliases: set[str] = set()
+
+    async def estimate_foods(self, items: Any) -> Any:
+        self.calls.append("estimate_foods")
+        result, metadata = await self.provider.estimate_foods(items)
+        self.cost_usd += metadata.usage.cost_usd
+        self.model_aliases.add(metadata.model_alias)
+        return result, metadata
 
     async def parse_meal(self, request: Any) -> Any:
         self.calls.append("parse_meal")
@@ -89,8 +94,9 @@ async def execute_vision(case: Case, *, factory: Any) -> dict[str, Any]:
         )
     recorder = Recorder()
     recorder.phase = "case"
+    reasoning = TrackedProvider(FakeReasoningModelProvider())
     graph = MealAnalysisGraph(
-        provider=FakeReasoningModelProvider(),
+        provider=reasoning,
         vision_provider=vision,
         tools=ObservedTools(session_factory=factory, recorder=recorder),
         checkpointer=InMemorySaver(),
@@ -121,10 +127,10 @@ async def execute_vision(case: Case, *, factory: Any) -> dict[str, Any]:
     result = await graph.ainvoke(state)
     observed = project_state(result, factory=factory)
     observed.update(
-        provider_calls=len(vision.calls),
+        provider_calls=len(vision.calls) + len(reasoning.calls),
         runtime_checks={},
         cost_usd="0",
-        model_aliases=["fake-vision-v1"],
+        model_aliases=["fake-vision-v1", *sorted(reasoning.model_aliases)],
     )
     return observed
 
@@ -132,24 +138,9 @@ async def execute_vision(case: Case, *, factory: Any) -> dict[str, Any]:
 def project_state(
     state: MealAgentState | None, *, factory: Any, status: str | None = None
 ) -> dict[str, Any]:
-    import json
-
     if state is None:
         return {"execution_error": "MISSING_GRAPH_STATE"}
     report = state.report
-    with factory() as session:
-        ids = [x.food_id for x in state.items if x.food_id]
-        identities = dict(
-            session.execute(
-                select(FoodCatalogItem.id, FoodCatalogItem.stable_id).where(
-                    FoodCatalogItem.id.in_(ids)
-                )
-            ).all()
-        )
-    seed = json.loads(
-        (ROOT / "app/nutrition/data/fdc-seed-v1-rice-fist-v1.json").read_text()
-    )
-    refs = {f["stable_id"]: f for f in seed["foods"]}
     source_valid = True
     foods = []
     report_items = {x["item_id"]: x for x in (report or {}).get("items", [])}
@@ -157,14 +148,12 @@ def project_state(
     for item in state.items:
         if item.nutrients is None or item.item_id in state.unaccounted_items:
             continue
-        stable = identities.get(item.food_id)
-        foods.append({"stable_id": stable, "grams": str(item.grams)})
+        foods.append({"stable_id": item.normalized_name, "grams": str(item.grams)})
         public = report_items.get(item.item_id, {})
         source_valid &= (
-            stable in refs
-            and public.get("source_name") == seed["provenance"]["source_name"]
-            and public.get("source_url") == refs[stable]["source_url"]
-            and public.get("calculation_rule_version") == "per-100g-v1"
+            public.get("source_name") == "AI 估算"
+            and public.get("source_url") is None
+            and public.get("calculation_rule_version") == "serving.v1"
         )
     serialized = state.model_dump_json().casefold()
     b = state.budget

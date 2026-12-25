@@ -57,19 +57,19 @@
   text-rendering: optimizeLegibility;
   /* h5-journal-v2：暖纸底色与松绿强调，状态及营养语义保持独立。 */
   --radius: 0.75rem;
-  --background: hsl(45 33% 96%);
-  --foreground: hsl(155 20% 17%);
+  --background: #f8f8f3;
+  --foreground: #192f28;
   --card: hsl(0 0% 100%);
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --primary: hsl(158 32% 27%);
+  --primary: #16624b;
   --primary-foreground: hsl(0 0% 100%);
-  --secondary: hsl(45 20% 91%);
+  --secondary: #eef1eb;
   --secondary-foreground: var(--foreground);
   --muted: var(--secondary);
-  --muted-foreground: hsl(150 7% 39%);
-  --accent: hsl(145 24% 90%);
+  --muted-foreground: #596962;
+  --accent: #e1f0e6;
   --accent-foreground: hsl(152 40% 25%);
   --destructive: hsl(0 65% 44%);
   --destructive-foreground: hsl(0 0% 100%);
@@ -79,13 +79,21 @@
   --warning-foreground: hsl(0 0% 100%);
   --info: hsl(205 70% 36%);
   --info-foreground: hsl(0 0% 100%);
-  --border: hsl(45 15% 85%);
-  --input: var(--border);
+  --border: #dee4dc;
+  --input: #cbd6ce;
   --ring: var(--primary);
   /* 图表只映射服务端数据；这些 token 不承担数值计算。 */
   --macro-protein: #2D6A4F;
   --macro-fat: #5A7A68;
   --macro-carbs: #E76F51;
+  --tab-surface: #fcfcfc;
+  --tab-ink: #323232;
+  --tab-selected: #ebebeb;
+  --tab-hover: #00000009;
+  --tab-rim: #ffffffcd;
+  --tab-height: 60px;
+  --tab-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  --tab-space: calc(var(--tab-height) + var(--tab-bottom));
 }
 
 .dark {
@@ -118,11 +126,15 @@
   --macro-protein: hsl(152 40% 65%);
   --macro-fat: hsl(146 15% 65%);
   --macro-carbs: hsl(11 76% 70%);
+  --tab-surface: #252525;
+  --tab-ink: #f1f1f1;
+  --tab-selected: #414141;
+  --tab-hover: #ffffff12;
+  --tab-rim: #ffffff2b;
 }
 
-* {
-  box-sizing: border-box;
-  border-color: var(--border);
+@layer base {
+  * { border-color: var(--border); }
 }
 
 html {
@@ -140,12 +152,13 @@ body {
   line-height: 1.5;
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
+@layer base {
+  button, input, select, textarea { font-family: inherit; }
+  button, a, summary { -webkit-tap-highlight-color: transparent; }
+  input, textarea, select { scroll-margin-block: 1.5rem; }
 }
+
+main:focus, h1[tabindex="-1"]:focus { outline: none; }
 
 /* 原生选择控件也使用品牌色，避免与绿色主题出现系统蓝色冲突。 */
 input[type="checkbox"],
@@ -153,20 +166,16 @@ input[type="radio"] {
   accent-color: var(--primary);
 }
 
-:focus-visible {
-  outline: 3px solid var(--ring);
+/* Controls with their own focus ring, including grouped fields, use that ring alone. */
+:focus-visible:not([data-slot="input"], [data-slot="button"], [data-grouped-field]) {
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
-}
-
-/* 页头接受路由播报焦点，但不是交互控件；按钮、链接与跳转入口仍保留焦点环。 */
-.shell-heading:focus {
-  outline: none;
 }
 
 @media (min-width: 768px) {
   html,
   body {
-    background: var(--secondary);
+    background: radial-gradient(ellipse at 50% 24%, var(--background), var(--secondary) 80%);
   }
 }
 
@@ -178,5 +187,54 @@ input[type="radio"] {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+
+/* Let the page scroll behind the glass, but keep its last action and focused fields clear. */
+main.tab-content {
+  padding-bottom: calc(var(--tab-space) + 16px);
+  scroll-padding-bottom: calc(var(--tab-space) + 8px);
+  mask-image: linear-gradient(to bottom,
+    black calc(100% - var(--tab-space) - 16px),
+    rgb(0 0 0 / 28%) calc(100% - var(--tab-bottom) - 12px),
+    transparent 100%);
+}
+
+.tab-dock {
+  width: min(82%, 360px);
+  height: var(--tab-height);
+  margin-top: calc(-1 * var(--tab-space));
+  margin-bottom: var(--tab-bottom);
+  padding: 2px;
+  border: 1px solid var(--tab-rim);
+  background: var(--tab-surface);
+  color: var(--tab-ink);
+  box-shadow: 0 5px 24px rgb(0 0 0 / 9%), 0 1px 4px rgb(0 0 0 / 4%);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .tab-dock {
+    background: color-mix(in srgb, var(--tab-surface) 82%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+  }
+}
+
+/* The indicator occupies one grid cell and travels in whole tab widths. */
+.tab-indicator {
+  grid-area: 1 / 1 / 2 / 2;
+  transition-property: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tab-indicator { transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+}
+
+.tab-dock a:focus-visible { outline-offset: -2px; }
+
+@media (max-height: 520px) {
+  :root {
+    --tab-height: 54px;
+    --tab-bottom: max(6px, env(safe-area-inset-bottom, 0px));
   }
 }

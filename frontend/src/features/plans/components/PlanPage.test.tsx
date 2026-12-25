@@ -157,7 +157,7 @@ describe('PlanPage', () => {
     expect(screen.getByText('（80–100g）')).toBeInTheDocument()
     expect(screen.queryByText('查看目标范围与计划值')).not.toBeInTheDocument()
     expect(screen.queryByText('计划进度')).not.toBeInTheDocument()
-    expect(screen.getAllByText('普通饮食参考，不替代医疗建议。')).not.toHaveLength(0)
+    expect(screen.getAllByText('餐单营养为 AI 估算，仅供普通饮食参考，不替代医疗建议。')).not.toHaveLength(0)
   })
 
   it('never trusts raw stream text and does not provide a bypass when the safe snapshot refuses planning', async () => {
@@ -213,6 +213,39 @@ describe('PlanPage', () => {
     expect(screen.getByText(message)).toBeInTheDocument()
     expect(screen.queryByText('暂不能生成个性化餐单')).not.toBeInTheDocument()
     expect(screen.queryByText(/provider|node|stack|reasoning|raw payload/i)).not.toBeInTheDocument()
+  })
+
+  it('keeps the original plan visible and distinguishes a failed meal swap from a failed generation', async () => {
+    const user = userEvent.setup()
+    const fallback = requestWithSnapshot()
+    const submitted: string[] = []
+    const request = vi.fn(async (path: string, init?: RequestInit) => {
+      const thread_id = '33333333-3333-4333-8333-333333333333'
+      if (path.endsWith('/input')) {
+        submitted.push(JSON.parse(String(init?.body)).text)
+        return Response.json({ thread_id, status: 'partial' })
+      }
+      if (submitted.length && path === `/agent/threads/${thread_id}`) {
+        return Response.json({ thread_id, status: 'terminal', revision: 2, report: {
+          stage: 'needs_input', message: '未生成符合要求的餐单，请调整偏好或稍后重试。',
+        } })
+      }
+      return fallback(path, init)
+    })
+    renderPage(request)
+    await user.click(await screen.findByLabelText('我已复核以上饮食偏好'))
+    await user.click(screen.getByRole('button', { name: '生成今日餐单' }))
+    await user.click(await screen.findByRole('button', { name: '换一换午餐' }))
+    await user.click(screen.getByRole('button', { name: '自定义' }))
+    await user.type(screen.getByLabelText('午餐要求'), '想吃鸡肉')
+    expect(submitted).toEqual([])
+    await user.click(screen.getByRole('button', { name: '确认更换午餐' }))
+    expect(await screen.findByText('这次换餐未完成')).toBeVisible()
+    expect(submitted).toEqual(['午餐想吃鸡肉'])
+    expect(screen.getByText('鸡胸肉米饭午餐')).toBeVisible()
+    expect(screen.getByRole('alert')).toHaveTextContent('原餐单已保留')
+    expect(screen.queryByText('暂时无法生成计划')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '重新生成今日计划' })).toBeEnabled()
   })
 
   it('does not invent a previous meal when a saved adjustment is replayed after reload', async () => {
@@ -301,20 +334,28 @@ describe('PlanPage', () => {
     expect(keys[2]).not.toBe(keys[1])
   })
 
-  it('submits one labelled adjustment on the owned thread without moving focus to the polite replacement summary', async () => {
+  it.each([false, true])('submits one labelled adjustment without moving focus (archive ahead of snapshot: %s)', async (archiveAhead) => {
     const user = userEvent.setup()
     let adjusted = false
     const request = vi.fn(async (path: string, init?: RequestInit) => {
       void init
-      if (path === '/planning/plans/today') return new Response(JSON.stringify({ time_zone: 'Asia/Shanghai', today: '2026-09-06', plan: null }))
-    if (path === '/planning/profile') return new Response(JSON.stringify(profile))
+      if (path === '/planning/plans/today') {
+        const plan = archiveAhead && adjusted ? {
+          id: '44444444-4444-4444-8444-444444444444', plan_date: '2026-09-06', time_zone: 'Asia/Shanghai',
+          current_version: 2, version: 2, created_at: '2026-09-06T00:00:00Z', updated_at: '2026-09-06T00:01:00Z', saved_at: '2026-09-06T00:01:00Z',
+          report: adjustedReport, totals: { energy_kcal: '1900', carbohydrate_g: '200', protein_g: '100', fat_g: '60' },
+          adjustment_thread_id: '33333333-3333-4333-8333-333333333333',
+        } : null
+        return Response.json({ time_zone: 'Asia/Shanghai', today: '2026-09-06', plan })
+      }
+      if (path === '/planning/profile') return new Response(JSON.stringify(profile))
       if (path === '/memories/preference-summary') return new Response(JSON.stringify({ exclusions: [], taste_preferences: [] }))
       if (path === '/agent/threads/diet-planning') return new Response(JSON.stringify({ thread_id: '33333333-3333-4333-8333-333333333333', status: 'completed', revision: 1, report }))
       if (path === '/agent/threads/33333333-3333-4333-8333-333333333333/input') {
         adjusted = true
         return new Response(JSON.stringify({ thread_id: '33333333-3333-4333-8333-333333333333', status: 'completed' }))
       }
-      if (path === '/agent/threads/33333333-3333-4333-8333-333333333333') return new Response(JSON.stringify({ thread_id: '33333333-3333-4333-8333-333333333333', status: 'completed', revision: adjusted ? 2 : 1, report: adjusted ? adjustedReport : report }))
+      if (path === '/agent/threads/33333333-3333-4333-8333-333333333333') return new Response(JSON.stringify({ thread_id: '33333333-3333-4333-8333-333333333333', status: 'completed', revision: adjusted && !archiveAhead ? 2 : 1, report: adjusted && !archiveAhead ? adjustedReport : report }))
       if (path.endsWith('/events')) return new Response('', { headers: { 'Content-Type': 'text/event-stream' } })
       return new Response('', { status: 500 })
     })

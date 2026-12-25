@@ -18,7 +18,7 @@ export const runtimeConfigSchema = z.object({
 export type RuntimeConfig = z.infer<typeof runtimeConfigSchema>
 
 export const modelServiceSchema = z.object({
-  capability: z.enum(['text_reasoning', 'image_understanding', 'food_similarity']),
+  capability: z.enum(['text_reasoning', 'image_understanding']),
   provider_label: z.string().min(1),
   model_label: z.string().min(1),
   enabled: z.boolean(),
@@ -26,12 +26,10 @@ export const modelServiceSchema = z.object({
   timeout_seconds: z.union([z.string(), z.number()]),
   output_token_cap: z.number().int().positive().nullable(),
   pixel_cap: z.number().int().positive().nullable(),
-  batch_cap: z.number().int().positive().nullable(),
-  vector_dimension: z.number().int().positive().nullable(),
 }).strict()
 
 export const modelServicesSchema = z.object({
-  services: z.array(modelServiceSchema).length(3),
+  services: z.array(modelServiceSchema).length(2),
 }).strict()
 
 export type ModelService = z.infer<typeof modelServiceSchema>

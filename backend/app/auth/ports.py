@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Protocol
 
-from app.auth.models import AuthSession, RefreshToken, User, VerificationChallenge
+from app.auth.models import AuthSession, RefreshToken, User
 
 
 class AuthRepository(Protocol):
@@ -31,16 +31,6 @@ class AuthRepository(Protocol):
     def get_user_by_id(self, user_id: uuid.UUID) -> User | None: ...
 
     def get_user_by_email(self, normalized_email: str) -> User | None: ...
-
-    def add_challenge(self, challenge: VerificationChallenge) -> VerificationChallenge: ...
-
-    def get_current_challenge_for_update(
-        self, *, context_digest: str, purpose: str
-    ) -> VerificationChallenge | None: ...
-
-    def get_current_challenge_for_user_for_update(
-        self, *, user_id: uuid.UUID, purpose: str
-    ) -> VerificationChallenge | None: ...
 
     def add_session(self, auth_session: AuthSession) -> AuthSession: ...
 

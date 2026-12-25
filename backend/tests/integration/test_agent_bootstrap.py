@@ -7,7 +7,6 @@ import subprocess
 import sys
 import asyncio
 from contextlib import contextmanager
-from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from alembic.config import Config
@@ -20,48 +19,10 @@ from sqlalchemy.orm import sessionmaker
 from app.agent.supervisor import PostgresLeaseSupervisor
 from app.core.config import Settings, validate_test_database_configuration
 from app.main import PersistedAgentRuntimeFactory, create_app
-from app.nutrition.repository import SqlAlchemyNutritionRepository
-from app.nutrition.schemas import FoodSearchInput
-from app.nutrition.service import NutritionService
-from app.providers.embedding.fake import FakeEmbeddingProvider
 
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 SEED_HASH = "9009d03d802589038efc7fe996fcf62f8ff2424f7a555f8ba6d86c378794a91f"
-
-
-class _LifecycleRuntimeFactory:
-    """Keep the HTTP test offline while exercising lifespan-owned worker wiring."""
-
-    def __init__(self, supervisor: PostgresLeaseSupervisor, worker: object) -> None:
-        self.runtime = type("Runtime", (), {"supervisor": supervisor})()
-        self._supervisor = supervisor
-        self._worker = worker
-        self.created = False
-        self.closed = False
-
-    async def create(self) -> object:
-        self.created = True
-        await self._supervisor.start()
-        await self._supervisor.start_embedding_worker(
-            worker=self._worker,
-            poll_interval=timedelta(milliseconds=1),
-        )
-        return self.runtime
-
-    async def close(self, runtime: object | None) -> None:
-        assert runtime is self.runtime
-        self.closed = True
-        await self.runtime.supervisor.stop()
-
-
-class _IdleWorker:
-    def __init__(self) -> None:
-        self.calls = 0
-
-    def run_once(self) -> str:
-        self.calls += 1
-        return "idle"
 
 
 class _SpyTracingRuntime:
@@ -94,43 +55,6 @@ class _SpyTracingRuntime:
         self.shutdowns += 1
 
 
-def test_embedding_worker_lifecycle_is_singleton_and_stops_cleanly() -> None:
-    """The app owns the worker; tests never construct a real network provider."""
-
-    async def scenario() -> None:
-        settings = Settings(
-            _env_file=None,
-            app_env="test",
-            test_database_url="postgresql+psycopg://postgres:postgres@localhost:55432/food_agent_test",
-        )
-        engine = create_engine(validate_test_database_configuration(settings))
-        try:
-            supervisor = PostgresLeaseSupervisor(
-                session_factory=sessionmaker(engine), holder_id="embedding-lifespan-test"
-            )
-            worker = _IdleWorker()
-            factory = _LifecycleRuntimeFactory(supervisor, worker)
-            application = create_app(settings, runtime_factory=factory)
-            async with application.router.lifespan_context(application):
-                await asyncio.sleep(0.01)
-                assert supervisor.embedding_worker_started is True
-            assert factory.created is True
-            assert factory.closed is True
-            assert supervisor.embedding_worker_started is False
-            assert worker.calls > 0
-        finally:
-            engine.dispose()
-
-    asyncio.run(scenario())
-
-
-def test_embedding_worker_disabled_mode_does_not_block_lifespan() -> None:
-    """Exact/text retrieval stays usable when semantic retrieval is explicitly disabled."""
-
-    settings = Settings(_env_file=None, embedding_provider_mode="disabled")  # type: ignore[call-arg]
-    assert settings.embedding_provider_mode == "disabled"
-
-
 def test_hybrid_tracing_runtime_is_shared_and_lifecycle_owned(monkeypatch: object) -> None:
     """The real factory wires one safe telemetry runtime and the app closes it once."""
 
@@ -140,10 +64,7 @@ def test_hybrid_tracing_runtime_is_shared_and_lifecycle_owned(monkeypatch: objec
         test_database_url="postgresql+psycopg://postgres:postgres@localhost:55432/food_agent_test",
     )
     tracing = _SpyTracingRuntime()
-    embedding = FakeEmbeddingProvider()
-    embedding.queue_result((tuple(0.0 for _ in range(1024)),))
     monkeypatch.setattr("app.main.create_tracing_runtime", lambda _settings: tracing)  # type: ignore[attr-defined]
-    monkeypatch.setattr("app.main.create_embedding_provider", lambda _settings: embedding)  # type: ignore[attr-defined]
     application = create_app(settings)
     factory = application.state.agent_runtime_factory
     assert isinstance(factory, PersistedAgentRuntimeFactory)
@@ -152,22 +73,14 @@ def test_hybrid_tracing_runtime_is_shared_and_lifecycle_owned(monkeypatch: objec
         runtime = application.state.agent_runtime
         assert runtime.tools._tracing is tracing  # type: ignore[attr-defined]
         assert runtime.supervisor._tracing is tracing  # type: ignore[attr-defined]
-        await runtime.tools.search_food_catalog(FoodSearchInput(query="不存在的受控食物"))
+        assert not hasattr(runtime.tools, "search_food_catalog")
+        assert not hasattr(runtime.supervisor, "start_embedding_worker")
 
     from fastapi.testclient import TestClient
 
     with TestClient(application):
         asyncio.run(search())
 
-    hybrid = next(attributes for attributes in tracing.spans if "retrieval.version" in attributes)
-    assert set(hybrid) >= {
-        "retrieval.version",
-        "match.channel",
-        "fallback.code",
-        "latency.bucket",
-        "index.health",
-        "index.version",
-    }
     forbidden = {"query", "vector", "candidate", "user", "meal", "body", "health"}
     assert not any(forbidden & set(attributes) for attributes in tracing.spans)
     assert tracing.flushes == 1
@@ -203,43 +116,8 @@ def test_prepare_only_is_idempotent_and_keeps_database_targets_distinct() -> Non
         assert {"checkpoints", "checkpoint_blobs", "checkpoint_writes"} <= table_names
         with engine.connect() as connection:
             assert connection.scalar(text("SELECT version_num FROM alembic_version")) == ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
-            assert connection.scalar(
-                text(
-                    "SELECT content_hash FROM nutrition_catalog_versions "
-                    "WHERE version = 'foundation-foods-2025-04'"
-                )
-            ) == SEED_HASH
-            assert connection.scalar(
-                    text(
-                        "SELECT count(*) FROM food_catalog_items "
-                        "WHERE stable_id = 'fdc:169756' AND is_qualified "
-                        "AND catalog_version_id = (SELECT id FROM nutrition_catalog_versions "
-                        "WHERE version = 'foundation-foods-2026-08-rice-fist-v1')"
-                    )
-            ) == 1
-            assert connection.scalar(
-                text(
-                    "SELECT count(*) FROM controlled_recipes "
-                    "WHERE recipe_version = 'controlled-recipes.v2' AND is_active"
-                )
-            ) == 5
-            assert connection.scalar(
-                text(
-                    "SELECT count(*) FROM controlled_recipes "
-                    "WHERE recipe_version = 'controlled-recipes.v1' AND is_active"
-                )
-            ) == 0
-            assert connection.scalar(
-                text(
-                    "SELECT count(*) FROM food_catalog_items "
-                    "WHERE stable_id = 'recipe:chili-fried-pork-v2' AND is_qualified"
-                )
-            ) == 1
-        with sessionmaker(engine)() as session:
-            result = asyncio.run(NutritionService(repository=SqlAlchemyNutritionRepository(session)).search_food_catalog(
-                FoodSearchInput(query="辣椒炒肉")
-            ))
-            assert result.selected_food is not None
-            assert result.selected_food.canonical_name == "Chili fried pork, reference recipe v2"
+            assert not any(t.startswith(("catalog_", "food_catalog_", "nutrition_catalog")) for t in table_names)
+            assert {"meal_record_items", "diet_plans", "agent_runs"} <= table_names
+            assert not {"managed_recipe_candidates", "controlled_recipes"} & table_names
     finally:
         engine.dispose()

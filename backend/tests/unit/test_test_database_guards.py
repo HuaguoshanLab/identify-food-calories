@@ -123,7 +123,6 @@ def test_startup_order_uses_guarded_test_target_and_prepare_only(
     monkeypatch.setattr(startup, "reset_test_schema", record("reset"))
     monkeypatch.setattr(startup, "upgrade_alembic", record("migration"))
     monkeypatch.setattr(startup, "setup_checkpointer", record("checkpoint"))
-    monkeypatch.setattr(startup, "apply_seed", record("seed"))
     monkeypatch.setattr(
         startup,
         "launch_uvicorn",
@@ -135,14 +134,13 @@ def test_startup_order_uses_guarded_test_target_and_prepare_only(
         ("reset", COMPOSE_TEST_URL),
         ("migration", COMPOSE_TEST_URL),
         ("checkpoint", COMPOSE_TEST_URL),
-        ("seed", COMPOSE_TEST_URL),
     ]
 
 
 @pytest.mark.parametrize(
     "failing_step",
-    ["reset_test_schema", "upgrade_alembic", "setup_checkpointer", "apply_seed"],
-    ids=["reset_failure", "migration_failure", "checkpointer_failure", "seed_failure"],
+    ["reset_test_schema", "upgrade_alembic", "setup_checkpointer"],
+    ids=["reset_failure", "migration_failure", "checkpointer_failure"],
 )
 def test_startup_failure_stops_before_uvicorn_not_started(
     monkeypatch: pytest.MonkeyPatch, failing_step: str
@@ -151,7 +149,7 @@ def test_startup_failure_stops_before_uvicorn_not_started(
     startup = _startup_module()
     trace: list[str] = []
 
-    for name in ("reset_test_schema", "upgrade_alembic", "setup_checkpointer", "apply_seed"):
+    for name in ("reset_test_schema", "upgrade_alembic", "setup_checkpointer"):
         def action(_target: str, *, name: str = name) -> None:
             trace.append(name)
             if name == failing_step:
@@ -172,8 +170,7 @@ def test_startup_failure_stops_before_uvicorn_not_started(
         "reset_test_schema",
         "upgrade_alembic",
         "setup_checkpointer",
-        "apply_seed",
-    ][: ("reset_test_schema", "upgrade_alembic", "setup_checkpointer", "apply_seed").index(failing_step) + 1]
+    ][: ("reset_test_schema", "upgrade_alembic", "setup_checkpointer").index(failing_step) + 1]
 
 
 def test_startup_command_failure_does_not_echo_guarded_url(

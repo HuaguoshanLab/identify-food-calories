@@ -4,26 +4,25 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from decimal import Decimal
 
 from app.agent.graph import MealAnalysisGraph
 from app.agent.state import AgentNextAction, AgentRuntimeStatus, MealAgentState
-from app.agent.tools import CapturedPreferenceSummary, NutritionServiceToolAdapter
-from app.nutrition.schemas import NutritionValues, QualifiedFood
-from app.nutrition.service import NutritionService
+from app.agent.tools import CapturedPreferenceSummary
 from app.providers.reasoning.fake import RiceOnlyFakeReasoningModelProvider
 from app.retrieval.ports import RetrievedContextItem
 
 
-class FakeNutritionRepository:
-    def __init__(self, food: QualifiedFood) -> None:
-        self.food = food
+class MemoryTools:
+    def __init__(self, capture=None):
+        self.capture = capture
 
-    def search_qualified_foods(self, *, normalized_query: str, limit: int) -> list[QualifiedFood]:
-        return [self.food]
+    def retrieve_personal_context(self, **kw):
+        return FakeContextService().retrieve(**kw)
 
-    def get_qualified_food(self, *, food_id: uuid.UUID, catalog_version: str) -> QualifiedFood | None:
-        return self.food if food_id == self.food.id and catalog_version == self.food.catalog_version else None
+    def capture_explicit_preferences(self, user_id, run_id, statement):
+        return self.capture.capture_explicit_preferences(
+            user_id=user_id, source_run_id=run_id, statement=statement
+        ) if self.capture else ()
 
 
 class FakeContextService:
@@ -46,8 +45,7 @@ class FakeExplicitPreferenceCaptureService:
 
 
 def test_context_is_safe_report_metadata_and_does_not_change_nutrition_calculation() -> None:
-    food = QualifiedFood(id=uuid.uuid4(), canonical_name="米饭", catalog_version="fdc-v1", prepared_state="熟", source_name="FDC", source_url="https://fdc.example", license_name="CC0", aliases=("米饭",), nutrients_per_100g=NutritionValues(energy_kcal=Decimal("130"), protein_g=Decimal("2.7"), fat_g=Decimal("0.3"), carbohydrate_g=Decimal("28")))
-    tools = NutritionServiceToolAdapter(service=NutritionService(repository=FakeNutritionRepository(food)), context_service=FakeContextService())
+    tools = MemoryTools()
     graph = MealAnalysisGraph(provider=RiceOnlyFakeReasoningModelProvider(), tools=tools)
     state = MealAgentState(user_id=uuid.uuid4(), thread_id=uuid.uuid4(), run_id=uuid.uuid4(), messages=("米饭 100 克",), graph_version="v1", prompt_version="v1", tool_version="v1", next_action=AgentNextAction.PARSE, status=AgentRuntimeStatus.ACCEPTED)
     result = asyncio.run(graph.ainvoke(state))
@@ -58,9 +56,8 @@ def test_context_is_safe_report_metadata_and_does_not_change_nutrition_calculati
 
 
 def test_fresh_text_captures_explicit_preference_once_without_exposing_memory_internals() -> None:
-    food = QualifiedFood(id=uuid.uuid4(), canonical_name="米饭", catalog_version="fdc-v1", prepared_state="熟", source_name="FDC", source_url="https://fdc.example", license_name="CC0", aliases=("米饭",), nutrients_per_100g=NutritionValues(energy_kcal=Decimal("130"), protein_g=Decimal("2.7"), fat_g=Decimal("0.3"), carbohydrate_g=Decimal("28")))
     capture = FakeExplicitPreferenceCaptureService()
-    tools = NutritionServiceToolAdapter(service=NutritionService(repository=FakeNutritionRepository(food)), context_service=FakeContextService(), explicit_preference_capture_service=capture)
+    tools = MemoryTools(capture)
     graph = MealAnalysisGraph(provider=RiceOnlyFakeReasoningModelProvider(), tools=tools)
     state = MealAgentState(user_id=uuid.uuid4(), thread_id=uuid.uuid4(), run_id=uuid.uuid4(), messages=("米饭 100 克，我不吃辣",), graph_version="v1", prompt_version="v1", tool_version="v1", next_action=AgentNextAction.PARSE, status=AgentRuntimeStatus.ACCEPTED)
 
@@ -82,9 +79,8 @@ def test_fresh_text_captures_explicit_preference_once_without_exposing_memory_in
 
 
 def test_only_fresh_text_can_attempt_direct_preference_capture() -> None:
-    food = QualifiedFood(id=uuid.uuid4(), canonical_name="米饭", catalog_version="fdc-v1", prepared_state="熟", source_name="FDC", source_url="https://fdc.example", license_name="CC0", aliases=("米饭",), nutrients_per_100g=NutritionValues(energy_kcal=Decimal("130"), protein_g=Decimal("2.7"), fat_g=Decimal("0.3"), carbohydrate_g=Decimal("28")))
     capture = FakeExplicitPreferenceCaptureService()
-    tools = NutritionServiceToolAdapter(service=NutritionService(repository=FakeNutritionRepository(food)), context_service=FakeContextService(), explicit_preference_capture_service=capture)
+    tools = MemoryTools(capture)
     graph = MealAnalysisGraph(provider=RiceOnlyFakeReasoningModelProvider(), tools=tools)
     fresh = MealAgentState(user_id=uuid.uuid4(), thread_id=uuid.uuid4(), run_id=uuid.uuid4(), messages=("米饭 100 克",), graph_version="v1", prompt_version="v1", tool_version="v1", next_action=AgentNextAction.PARSE, status=AgentRuntimeStatus.ACCEPTED)
 

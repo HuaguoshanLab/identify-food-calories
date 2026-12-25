@@ -13,6 +13,17 @@ _GRAMS_PER_UNIT = {
 }
 
 
+# Only recognize portion *descriptions*. Their weights are estimated by the model.
+_PORTION = re.compile(
+    r"(?:[1-9][0-9]?(?:\.[0-9]+)?|0\.[0-9]*[1-9][0-9]*|[一二两三四五六七八九十]+|半)\s*"
+    r"(?:小|中|大|普通|标准)?(?:个|只|颗|根|片|块|枚|份|碗|杯|瓶|盒|袋|包|盘|勺|条|串|张|罐|支|粒|瓣|块儿|笼|把|朵)半?"
+)
+
+
+def is_household_portion(value: object) -> bool:
+    return isinstance(value, str) and len(value) <= 24 and bool(_PORTION.fullmatch(value.strip()))
+
+
 class InvalidWeightInput(ValueError):
     """Contains only a fixed user-safe explanation, never echoes raw input."""
 

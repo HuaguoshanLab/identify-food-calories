@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from evals.contracts import (
     ContractError,
+    ARCHIVED_DATASET,
     DEFAULT_DATASET,
     MODEL_DATASET,
     Dataset,
@@ -29,7 +30,7 @@ def sample():
     case = load_dataset(DEFAULT_DATASET).cases[0]
     observed = dict(
         status="completed",
-        foods=[dict(stable_id="fdc:169756", grams="150.0")],
+        foods=[dict(stable_id="米饭", grams="150.0")],
         question_fields=[],
         unaccounted_names=[],
         is_partial=False,
@@ -47,8 +48,9 @@ def sample():
 
 def test_case_catalog_has_four_required_parts_and_real_coverage():
     data = load_dataset(DEFAULT_DATASET)
-    assert len(data.cases) == 63
-    assert {c.suite for c in data.cases} == {"meal", "vision", "search"}
+    assert len(data.cases) == 33
+    assert len(load_dataset(ARCHIVED_DATASET).cases) == 63
+    assert {c.suite for c in data.cases} == {"meal", "vision"}
     assert all(
         c.user_input and c.scenario and c.expected and c.criteria for c in data.cases
     )
@@ -125,7 +127,7 @@ def test_nonfinite_numbers_are_not_equal(left, right):
 
 
 def test_empty_search_targets_are_not_recall_successes():
-    data = load_dataset(DEFAULT_DATASET)
+    data = load_dataset(ARCHIVED_DATASET)
     empty = next(
         c
         for c in data.cases
@@ -274,7 +276,7 @@ def test_draft_labels_block_release_even_if_all_evaluators_pass(monkeypatch):
     fake = {
         "mode": "fake",
         "decision": "PASS",
-        "cases": [{"suite": s} for s in ("meal", "vision", "search")],
+        "cases": [{"suite": s} for s in ("meal", "vision")],
         "evidence_hash": "f",
     }
     real = {"mode": "model-replay", "decision": "PASS", "evidence_hash": "r"}
@@ -294,7 +296,7 @@ def test_draft_labels_block_release_even_if_all_evaluators_pass(monkeypatch):
     assert set(result["blockers"]) == {
         "independent_label_review_required",
         "real_image_acceptance_missing",
-        "real_embedding_acceptance_missing",
+        "real_serving_estimate_acceptance_missing",
     }
 
 

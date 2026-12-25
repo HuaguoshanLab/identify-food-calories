@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { MonitorSmartphone } from 'lucide-react'
 import { useRef, useState } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -17,7 +18,7 @@ async function readSessions(request: (path: string, init?: RequestInit) => Promi
 
 function formatDate(value: string) {
   const date = new Date(value)
-  return Number.isNaN(date.valueOf()) ? '未知时间' : new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium' }).format(date)
+  return Number.isNaN(date.valueOf()) ? '未知时间' : new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
 export function SessionList() {
@@ -53,9 +54,9 @@ export function SessionList() {
   const isLoading = !canLoadSessions || sessionsQuery.isLoading
   return (
     <section className="grid gap-4" aria-labelledby="sessions-heading">
-      <h2 ref={headingRef} tabIndex={-1} id="sessions-heading" className="text-base font-semibold leading-6">登录会话</h2>
+      <h2 ref={headingRef} tabIndex={-1} id="sessions-heading" className="sr-only">登录会话</h2>
       {message ? <p role="status" aria-live="polite" className="text-base text-foreground">{message}</p> : null}
-      {isLoading ? <div role="status" aria-label="正在加载登录会话" className="grid gap-4"><Skeleton className="h-36 w-full rounded-lg" /><Skeleton className="h-36 w-full rounded-lg" /></div> : null}
+      {isLoading ? <div role="status" aria-label="正在加载登录会话" className="grid gap-4"><Skeleton className="h-44 w-full rounded-2xl" /><Skeleton className="h-44 w-full rounded-2xl" /></div> : null}
       {sessionsQuery.isError ? <InlineRetryState error onRetry={() => void sessionsQuery.refetch()} /> : null}
       {!isLoading && !sessionsQuery.isError ? <div className="grid gap-4">
         {currentSession ? <SessionRow session={currentSession} onCurrentLogout={logoutCurrentDevice} loggingOut={loggingOut} /> : null}
@@ -70,17 +71,22 @@ export function SessionList() {
 
 function SessionRow({ loggingOut = false, onCurrentLogout, onRevoke, session }: { loggingOut?: boolean; onCurrentLogout?: () => void; onRevoke?: () => void; session: AuthSessionSummary }) {
   return (
-    <article className="rounded-xl border border-border bg-card p-4 shadow-sm text-card-foreground">
-      <div className="flex flex-col gap-4 min-[380px]:flex-row min-[380px]:items-start min-[380px]:justify-between">
-        <div className="min-w-0">
-          <h3 className="break-words text-base font-semibold leading-6">{session.device_label ?? '未知设备'}{session.is_current ? '（当前设备）' : ''}</h3>
-          <div data-testid="session-dates" className="mt-2 grid gap-1 text-[13px] leading-5 text-muted-foreground tabular-nums">
-            <p>最近活动：{formatDate(session.last_seen_at)}</p>
-            <p>到期：{formatDate(session.expires_at)}</p>
-          </div>
-        </div>
-        {session.is_current ? <Button className="min-h-11 w-full shrink-0 min-[380px]:w-auto" disabled={loggingOut} onClick={onCurrentLogout} variant="outline">{loggingOut ? '正在退出…' : '退出当前设备'}</Button> : <Button className="min-h-11 w-full shrink-0 min-[380px]:w-auto" onClick={onRevoke} variant="destructive">撤销会话</Button>}
+    <article className="space-y-3 rounded-2xl border border-border/70 bg-card p-4">
+      <div className="flex items-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-primary">
+          <MonitorSmartphone className="size-5" aria-hidden="true" />
+        </span>
+        <h3 className="min-w-0 font-semibold leading-6 [overflow-wrap:anywhere]">
+          {session.device_label ?? (session.is_current ? '本机浏览器' : '未知设备')}{session.is_current && <span className="text-sm font-medium text-primary">（当前设备）</span>}
+        </h3>
       </div>
+      <dl data-testid="session-dates" className="space-y-1 text-[13px] leading-5 tabular-nums">
+        <div className="flex flex-wrap justify-between gap-x-2"><dt className="text-muted-foreground">最近活动</dt><dd>{formatDate(session.last_seen_at)}</dd></div>
+        <div className="flex flex-wrap justify-between gap-x-2"><dt className="text-muted-foreground">到期时间</dt><dd>{formatDate(session.expires_at)}</dd></div>
+      </dl>
+      {session.is_current
+        ? <Button className="min-h-11 w-full" disabled={loggingOut} onClick={onCurrentLogout} variant="outline">{loggingOut ? '正在退出…' : '退出当前设备'}</Button>
+        : <Button className="min-h-11 w-full" onClick={onRevoke} variant="destructive">撤销会话</Button>}
     </article>
   )
 }
@@ -97,9 +103,9 @@ function InlineRetryState({ error = false, onRetry }: { error?: boolean; onRetry
 
 function NormalEmptyState() {
   return (
-    <section className="rounded-xl border border-border bg-card p-4 shadow-sm text-card-foreground" aria-labelledby="other-sessions-heading">
+    <section className="rounded-2xl bg-muted p-4 text-center" aria-labelledby="other-sessions-heading">
       <h3 id="other-sessions-heading" className="text-base font-semibold leading-6">暂无其他登录会话</h3>
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">只有当前设备保持登录。新的设备登录后会显示在这里。</p>
+      <p className="mt-1 text-sm leading-6 text-muted-foreground">只有当前设备保持登录。</p>
     </section>
   )
 }

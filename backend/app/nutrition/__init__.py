@@ -1,1 +1,1 @@
-"""Deterministic nutrition catalog and calculation domain."""
+"""Whole-serving estimate validation and saved portion adjustments."""

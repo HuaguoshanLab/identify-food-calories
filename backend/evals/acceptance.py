@@ -16,7 +16,7 @@ def acceptance(
     blockers = []
     if fake["mode"] != "fake" or fake["decision"] != "PASS":
         blockers.append("regression_not_passed")
-    if {r["suite"] for r in fake["cases"]} != {"meal", "search", "vision"}:
+    if {r["suite"] for r in fake["cases"]} != {"meal", "vision"}:
         blockers.append("regression_coverage_incomplete")
     if real["mode"] != "model-replay" or real["decision"] != "PASS":
         blockers.append("real_text_model_not_passed")
@@ -25,7 +25,7 @@ def acceptance(
     if scope == "full-agent":
         # The current repository contains no independently labelled image/semantic corpus.
         blockers.extend(
-            ["real_image_acceptance_missing", "real_embedding_acceptance_missing"]
+            ["real_image_acceptance_missing", "real_serving_estimate_acceptance_missing"]
         )
     return {
         "scope": scope,

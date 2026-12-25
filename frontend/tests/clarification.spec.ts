@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { expect, test } from '@playwright/test'
-import { login, registerAndActivate } from './e2e/auth-helpers'
+import { login, resetPasswordThroughUi, registerAndActivate } from './e2e/auth-helpers'
 
 // Only the Provider observation and validation fault are scripted in the isolated server.
 // Accounts, admission policy, API, graph, tools, checkpoint recovery and browser are real.
@@ -11,6 +11,7 @@ test.beforeAll(async ({ browser, request }) => {
   const admin = { email: 'clarification-admin@example.test', password: 'Clarification-admin-2026!' }
   await page.goto('/register')
   await registerAndActivate(page, request, admin)
+  await resetPasswordThroughUi(page, request, { ...admin, replacementPassword: admin.password })
   for (const command of [
     ['bootstrap', '--email', admin.email, '--reason', 'Isolated clarification browser fixture'],
     ['runtime-config', '--actor-email', admin.email, '--reason', 'Fake clarification runtime policy', '--idempotency-key', 'clarification-policy-v1'],
@@ -57,6 +58,6 @@ test('a validation BLOCK ends analysis without a report or grams question', asyn
   await page.getByLabel('餐食描述').fill('米饭100克')
   await page.getByRole('button', { name: '开始分析' }).click()
   await expect(page.getByRole('alert')).toContainText('本次餐食分析未完成')
-  await expect(page.getByLabel('克数', { exact: true })).not.toBeVisible()
+  await expect(page.getByLabel('份量或克数', { exact: true })).not.toBeVisible()
   await expect(page.getByLabel('估算总热量', { exact: true })).not.toBeVisible()
 })

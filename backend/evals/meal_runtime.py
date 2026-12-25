@@ -27,7 +27,6 @@ from app.agent.service import (
 from app.agent.state import AgentBudget, MealAgentState
 from app.agent.tools import SessionNutritionToolAdapter
 from app.auth.models import User
-from app.nutrition.schemas import NutritionAction, NutritionValidationResult
 from app.providers.reasoning.dto import (
     ParsedMealDTO,
     ProviderFailureKind,
@@ -148,39 +147,6 @@ class ObservedTools(SessionNutritionToolAdapter):
         super().__init__(session_factory=session_factory)
         self.recorder = recorder
         self.validation_fault = validation_fault
-        self.searches: dict[str, Any] = {}
-
-    async def search_food_catalog(self, request: Any) -> Any:
-        result = await super().search_food_catalog(request)
-        self.recorder.record("search_food_catalog", action=result.action.value)
-        if result.selected_food is not None:
-            self.searches[str(result.selected_food.id)] = (
-                request.query,
-                result.selected_food,
-            )
-        return result
-
-    def calculate_nutrition(self, request: Any) -> Any:
-        result = super().calculate_nutrition(request)
-        self.recorder.record("calculate_nutrition", action=result.action.value)
-        return result
-
-    def validate_nutrition_result(self, request: Any) -> Any:
-        if self.validation_fault:
-            result = NutritionValidationResult(
-                action=NutritionAction.BLOCK,
-                rule_id="eval.validation_fault.v1",
-                safe_message="Injected deterministic validation failure",
-            )
-            self.recorder.scenario["validation_fault_exercised"] = True
-        else:
-            result = super().validate_nutrition_result(request)
-        self.recorder.record(
-            "validate_nutrition_result",
-            action=result.action.value,
-            injected=self.validation_fault,
-        )
-        return result
 
 
 class ObservedGraph(MealAnalysisGraph):
@@ -228,6 +194,15 @@ class ObservedGraph(MealAnalysisGraph):
         self.recorder.names.update(
             {item.item_id: item.normalized_name for item in result["state"].items}
         )
+        return result
+
+    async def _meal_resolve_node(self, flow: Any) -> Any:
+        result = await super()._meal_resolve_node(flow)
+        state = result["state"]
+        if state.validation_issues or any(item.nutrients for item in state.items):
+            self.recorder.record("validate_serving", rejected=bool(state.validation_issues))
+        if self._tools.validation_fault:
+            self.recorder.scenario["validation_fault_exercised"] = bool(state.validation_issues)
         return result
 
     async def _meal_interrupt_node(self, flow: Any) -> Any:
@@ -570,10 +545,5 @@ async def execute_case(
             "event_projection_version": EVENT_PROJECTION_VERSION,
             "checkpoint_reopened": recorder.scenario["checkpoint_reopened"],
             "item_names": recorder.names,
-            "matched_aliases": {
-                identity: query
-                for identity, (query, food) in tools.searches.items()
-                if query in food.aliases
-            },
             "state_digest": _digest(finished) if finished is not None else None,
         }

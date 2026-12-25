@@ -2,9 +2,7 @@
 
 ## 状态与目标
 
-`admin-frontend/` 是已交付的独立、桌面优先管理后台 React SPA。它已包含独立应用入口、依赖锁、认证壳、运行概览、营养目录、菜谱、向量检索、Agent 运行、模型配置、审计和系统管理页面。本文件同时作为现有实现的架构边界和后续变更合同。
-
-后台服务于五类管理员工作：运行概览、营养目录版本治理、Agent 运行审计、模型服务与操作审计。模型服务页通过安全摘要区分 DeepSeek 文字理解、通义千问图片识别和 DashScope 菜品向量检索，不把服务端环境配置伪装成浏览器可编辑项。它只访问公开 `/api/v1/admin/*`；用户 H5 保持四 Tab，绝不包含后台路由、导航或业务组件。
+`admin-frontend/` 是独立、桌面优先的 MealNote Admin React SPA。管理页面覆盖运行概览、运行审计、模型服务、操作审计、管理员管理和角色管理。文字服务支持未来策略变更，图片服务仅显示服务端摘要。管理数据只经公开 `/api/v1/admin/*` 读取和变更，用户端保持独立。
 
 ```text
 浏览器
@@ -51,12 +49,9 @@ main.tsx
 | `src/components/` | 真正跨两个以上后台 feature 的组合组件 | 必须先证明复用；否则组件留在所属 feature。 |
 | `src/auth/` | 管理员登录、运行时身份、probe、登出与 guard | 只处理认证协议与会话体验，不把前端状态当授权来源。 |
 | `src/features/overview/` | 近 24 小时运行指标与到 runs 的筛选深链 | 指标 API、格式化、页面和测试都留在本 feature。 |
-| `src/features/catalog/` | 目录草稿、审核、发布、失格与字段级差异 | 所有目录 mutation 走严格 API 客户端与理由确认。 |
 | `src/features/runs/` | 运行筛选、列表和最小化详情 | 只消费安全摘要；不渲染 Provider 原文或完整 State。 |
 | `src/features/config/` | 非密钥 Provider/模型版本、费用上限与启停 | 不出现密钥、端点或 Provider body 字段。 |
-| `src/features/recipes/` | 成品菜候选的 CSV 导入导出与批量生命周期 | 营养计算和候选资格仍由后端决定。 |
 | `src/features/system/` | 账号列表、固定角色说明与受审计的管理员升降权 | 页面状态不代替后端实时 RBAC。 |
-| `src/features/vector-retrieval/` | 向量空间构建、状态、重试和显式激活 | 只展示安全投影，发布准入由后端冻结证据决定。 |
 | `src/features/audit/` | 管理员操作审计时间线/表格 | 只读、分页、最小化 DTO；不自行拼装敏感详情。 |
 | `src/test/` | Vitest、Testing Library、MSW 通用 setup | 清理 mock、Query cache 与 DOM；不放 feature 测试主体。 |
 | `tests/e2e/` | Playwright 真实公开 API 跨栈路径 | 不通过直写数据库、伪造 token 或内部函数建立验收状态。 |
@@ -68,13 +63,15 @@ main.tsx
 ```text
 /admin/login
 /admin/overview
-/admin/catalog
+/admin/forbidden
 /admin/runs
 /admin/model-configs
 /admin/audit
+/admin/users
+/admin/roles
 ```
 
-`AdminShell` 面向桌面工作流：1280px 及以上使用 240px 固定侧栏；1024–1279px 为 208px 紧凑侧栏；768–1023px 收起为可键盘关闭的 Sheet；小于 768px 只显示受控说明和退出入口，不伪装成可操作的 H5 后台。页面根不得横向溢出，宽表允许在自身区域横向滚动。
+`AdminShell` 在 1280px 及以上默认展开 248px 侧栏，在 1024–1279px 默认折叠为 76px 图标栏。更窄屏幕使用可按 Escape 关闭的抽屉。宽表在独立区域滚动，页面根保持视口宽度。页面查找只索引本地导航。
 
 ## 依赖规则
 
@@ -102,8 +99,8 @@ components/ui → React / Base UI / 样式工具
 
 - access token 只能存于 `AdminAuthProvider` 的内存；refresh token 是 HttpOnly Cookie，不能被 JavaScript 读取或复制到浏览器持久化存储。
 - 前端 guard 只决定体验路径；每个 `/api/v1/admin/*` 请求由后端从 PostgreSQL 当前角色做最终授权。普通用户收到 403 时必须安全失败。
-- 运行列表与详情只允许工具名、耗时、估算费用、调用计数、图/模型版本、失败节点/码和安全摘要。禁止用户邮箱、原文、原图、完整 Graph State、Provider body、密钥与模型思维链。
-- 目录发布、失格、Provider 启停和模型配置变更必须展示后端返回的字段级可读差异/影响范围，并要求理由与确认；不可把原始 JSON diff 当作管理界面。
+- 运行列表与详情只允许工具名、耗时、估算费用、调用计数、图/模型版本、失败节点、阶段、类型、失败码和安全摘要。禁止用户邮箱、原文、原图、完整 Graph State、Provider body、密钥与模型思维链。
+- 角色变更和文字模型策略调整必须展示后端返回的字段级可读差异/影响范围，并要求理由与确认；不可把原始 JSON diff 当作管理界面。
 - 当前配置只显示非密钥字段。历史版本和运行配置快照必须可追溯，但不得让正在运行的任务被前端“硬中断”。
 
 ## 质量门禁
@@ -117,5 +114,5 @@ components/ui → React / Base UI / 样式工具
 1. 新增或修改接口时，先在对应 feature `api/` 定义并校验公开 HTTP 合约，再写 Query/页面；禁止先写假数据页面。
 2. 新建 capability 根目录时记录稳定职责和非显然依赖；常规子目录不强制独立 README。
 3. 引入 UI 原语只允许官方 shadcn/Base UI registry，且不得引入新的图表库、远程字体或用户 H5 组件复制品。
-4. 后端 RBAC、审计、不可变目录版本、迁移和服务事务仍在 `backend/` 实现；后台前端不拥有这些规则。
+4. 后端 RBAC、审计、策略版本、迁移和服务事务仍在 `backend/` 实现；后台前端不拥有这些规则。
 5. 任何对敏感字段、令牌存储或权限体验的变动，必须同时通过静态扫描、组件/API 测试与真实浏览器路径验证。

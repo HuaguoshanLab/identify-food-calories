@@ -2,7 +2,7 @@
 
 [返回功能学习总目录](README.md)
 
-把用户明确表达的忌口、目标和偏好保存下来，供后续对话使用，并支持修改删除。当前不是让模型自动记住整段聊天。
+用户可以在分析餐食时明确表达长期偏好，也可以在“我的 → 饮食偏好与记忆”手动添加、修改和删除。
 
 ## 1. 先看一个实际例子
 
@@ -174,6 +174,14 @@ self._persist(lambda: None)
 
 新增记忆提交后会主动唤醒后台同步。同步未开始时编辑只改本地正文，后台读取最新正文；同步已经开始或结果未确认时，接口返回 409，避免另一笔同步创建与原任务竞争。关键入口是 `MemoryService.update_memory`、`queue_fake_replica_migration` 和 `SqlAlchemyMemoryLedgerRepository.queue_fake_replica_migration`。
 
+### 4.6 不分析餐食，直接添加一条偏好
+
+在“我的 → 饮食偏好与记忆”点“添加偏好”，选“忌口”，填写“不吃香菜”后保存。空列表和已有记录的列表都有入口。[MemoryCreateForm](../../frontend/src/features/memory/components/MemoryCreateForm.tsx) 只在确认保存时调用 [createMemory](../../frontend/src/features/memory/api/client.ts)。空白和相同类型的重复内容不提交。失败时保留草稿，取消后不保存。
+
+[POST /api/v1/memories](../../backend/app/memory/api.py) 从登录身份取得用户 ID，手动创建的记录标记为 `user_maintained`。同一次提交重试沿用相同的 `Idempotency-Key`，新表单使用新的 UUID。[MemoryService.create_direct](../../backend/app/memory/service.py) 把手动请求编号纳入请求键。有效记录仍按用户、类别和规范化文本去重。若先删除再重新添加相同内容，新请求会生成新记录，旧请求重放不会恢复被删除的记录。分析流程继续按运行编号去重。
+
+手动保存的是长期记录。计划页复核忌口和口味时沿用已有的分类与临时范围规则。饮食目标只作为记忆保存，身体资料和热量目标仍在个人资料中维护。
+
 ## 5. 换一种输入，会走哪条路
 
 | 情况 | 判断与处理 | 应观察的结果 |
@@ -185,6 +193,8 @@ self._persist(lambda: None)
 | 删除时尚未同步 | 取消待办 | 不能重新激活 |
 
 ## 6. 自己验证一次
+
+在 `frontend` 下运行 `npm run test:e2e -- memory-preferences.spec.ts`，通过真实页面注册并登录，验证手动保存、刷新、删除后重加、不同账号隔离，以及补齐个人资料后在计划页复核。测试用模拟服务，不验证云端 Mem0。
 
 在仓库根目录执行现有测试，使用后端已安装的测试环境：
 

@@ -92,7 +92,7 @@ class RecoveryService:
 
         now = self._now()
         user = self._repository.get_user_by_email(email.strip().lower())
-        if user is None or not user.is_active or user.email_verified_at is None:
+        if user is None or not user.is_active:
             # Keep body and cookie shapes indistinguishable. This context has no DB row,
             # hence cannot be used to verify or reset a password.
             return self._decoy_dispatch(now=now)
@@ -159,6 +159,7 @@ class RecoveryService:
         user = self._user_for(challenge)
         try:
             user.password_hash = hash_password(new_password)
+            user.email_verified_at = user.email_verified_at or now
             user.updated_at = now
             challenge.consumed_at = now
             self._session_family_revoker.revoke_all_session_families(

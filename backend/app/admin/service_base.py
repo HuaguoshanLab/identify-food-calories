@@ -167,11 +167,3 @@ class AdminServiceBase:
             separators=(",", ":"),
         )
         return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-
-
-    def _commit_catalog_mutation(self) -> None:
-        try:
-            self._commit()
-        except Exception:
-            self._rollback()
-            raise

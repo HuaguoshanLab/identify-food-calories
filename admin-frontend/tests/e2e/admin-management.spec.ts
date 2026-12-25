@@ -1,90 +1,6 @@
-import { execFile as execFileCallback, spawn, type ChildProcess } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
-import { promisify } from 'node:util'
-
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 import { registerAndVerify, bootstrapFirstAdmin, type Account } from './auth-helpers'
-
-const execFile = promisify(execFileCallback)
-const e2eDatabaseUrl = 'postgresql+psycopg://postgres:postgres@127.0.0.1:55433/food_agent_e2e_test'
-const e2eCliEnvironment = {
-  ...process.env,
-  APP_ENV: 'test',
-  DATABASE_URL: 'postgresql+psycopg://postgres:postgres@127.0.0.1:5432/food_agent_dev',
-  TEST_DATABASE_URL: e2eDatabaseUrl,
-}
-
-async function adminUserId(page: Page, email: string) {
-  const users = page.waitForResponse((response) => response.url().includes('/api/v1/admin/users') && response.status() === 200)
-  await page.getByRole('link', { name: '管理员管理' }).click()
-  const body = await (await users).json() as { items: Array<{ id: string, email: string }> }
-  const user = body.items.find((item) => item.email === email)
-  if (!user) throw new Error('authenticated administrator is missing from the public admin users response')
-  return user.id
-}
-
-type VectorBuild = Readonly<{ buildId: string, vectorSpaceId: string }>
-
-async function createVectorBuild(actorUserId: string, suffix: string): Promise<VectorBuild> {
-  const result = await execFile('../backend/.venv/bin/python', [
-    '-m', 'app.admin.cli', 'vector-build', '--actor-user-id', actorUserId,
-    '--reason', 'isolated E2E evidence-bound activation preparation',
-    '--idempotency-key', `e2e-vector-build-${suffix}`,
-  ], { cwd: '../backend', env: e2eCliEnvironment })
-  const [buildId, vectorSpaceId] = result.stdout.trim().split(/\s+/)
-  if (!buildId || !vectorSpaceId) throw new Error('controlled vector-build CLI returned no build identifiers')
-  return { buildId, vectorSpaceId }
-}
-
-async function activateVectorBuild(actorUserId: string, build: VectorBuild, suffix: string) {
-  return execFile('../backend/.venv/bin/python', [
-    '-m', 'evals.food_search.activate', '--actor-user-id', actorUserId,
-    '--build-id', build.buildId, '--vector-space-id', build.vectorSpaceId,
-    '--reason', 'isolated E2E activation after completion evidence',
-    '--idempotency-key', `e2e-vector-activation-${suffix}`,
-  ], { cwd: '../backend', env: e2eCliEnvironment })
-}
-
-async function startProductWorker(request: APIRequestContext, outcomes: string): Promise<ChildProcess> {
-  const child = spawn('../backend/.venv/bin/python', ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8005'], {
-    cwd: '../backend',
-    env: { ...e2eCliEnvironment, EMBEDDING_WORKER_ENABLED: 'true', EMBEDDING_WORKER_POLL_INTERVAL_SECONDS: '1', TEST_EMBEDDING_OUTCOMES: outcomes },
-    // Keep the product lifecycle's safe operational logs visible when a local
-    // E2E environment fails to start; the worker never logs controlled names.
-    stdio: 'inherit',
-  })
-  await expect.poll(async () => {
-    try {
-      return (await request.get('http://127.0.0.1:8005/api/v1/health')).status()
-    } catch {
-      return 0
-    }
-  }, { timeout: 15_000 }).toBe(200)
-  return child
-}
-
-async function stopProductWorker(child: ChildProcess) {
-  if (child.exitCode !== null) return
-  const stopped = new Promise<void>((resolve) => child.once('exit', () => resolve()))
-  child.kill('SIGTERM')
-  await Promise.race([stopped, new Promise<void>((resolve) => setTimeout(resolve, 10_000))])
-  if (child.exitCode === null) child.kill('SIGKILL')
-}
-
-async function activateAfterCompletion(actorUserId: string, build: VectorBuild, suffix: string) {
-  let latestError: Error | undefined
-  for (let attempt = 0; attempt < 30; attempt += 1) {
-    try {
-      await activateVectorBuild(actorUserId, build, suffix)
-      return
-    } catch (error) {
-      latestError = error instanceof Error ? error : new Error('activation command failed')
-      await new Promise((resolve) => setTimeout(resolve, 1_000))
-    }
-  }
-  throw latestError ?? new Error('activation did not observe worker completion evidence')
-}
 
 async function loginToAdmin(page: Page, account: Account, returnTo: string) {
   const probe = page.waitForResponse((response) => response.url().endsWith('/api/v1/admin/probe')
@@ -118,136 +34,17 @@ async function createRuntimeConfig(page: Page) {
   await expect(page.getByText('当前运行策略：第 1 版')).toBeVisible()
 }
 
-async function createAndDisqualifyCatalogEntry(page: Page, suffix: string) {
-  // Protected routes keep the Bearer token only in React memory, so navigate through the
-  // SPA shell rather than using a full browser load that would deliberately clear it.
-  await page.getByRole('link', { name: '营养目录' }).click()
-  await expect(page).toHaveURL(/\/admin\/catalog$/)
-  await expect(page.getByRole('table')).toBeVisible()
-  await page.getByRole('button', { name: '新增', exact: true }).click()
-  const editor = page.getByRole('dialog', { name: '新增营养目录' })
-  await editor.getByLabel('菜品名称').fill(`E2E 燕麦 ${suffix}`)
-  await editor.getByLabel('别名').fill(`E2E燕麦${suffix}, e2e-oats-${suffix}`)
-  await editor.getByLabel('每 100g 能量（kcal）').fill('389')
-  await editor.getByLabel('每 100g 蛋白质（g）').fill('16.9')
-  await editor.getByLabel('每 100g 脂肪（g）').fill('6.9')
-  await editor.getByLabel('每 100g 碳水（g）').fill('66.3')
-  await editor.getByLabel('来源名称').fill('USDA FoodData Central')
-  await editor.getByLabel('来源链接').fill('https://fdc.nal.usda.gov/')
-  await editor.getByLabel('授权状态').selectOption('authorized')
-  await editor.getByLabel('变更原因').fill('E2E 验证目录治理的公开审计链')
-  const created = page.waitForResponse((response) => response.url().endsWith('/api/v1/admin/catalog-drafts') && response.request().method() === 'POST' && response.status() === 201)
-  await editor.getByRole('button', { name: '保存草稿' }).click()
-  await created
-
-  for (const [button, confirm, reason, responsePath] of [
-    ['审核', '确认审核草稿', 'E2E 已完成来源复核', '/review'],
-    ['发布', '确认发布版本', 'E2E 已确认发布范围', '/publish'],
-  ] as const) {
-    await page.getByRole('row').filter({ hasText: `E2E 燕麦 ${suffix}` }).getByRole('button', { name: button, exact: true }).click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog.getByRole('button', { name: '关闭窗口' })).toBeFocused()
-    const bounds = await dialog.boundingBox()
-    expect(bounds).toBeTruthy()
-    expect(Math.abs(bounds!.x + bounds!.width / 2 - 640)).toBeLessThan(2)
-    expect(Math.abs(bounds!.y + bounds!.height / 2 - 450)).toBeLessThan(2)
-    await expect(dialog.locator('details')).not.toHaveAttribute('open')
-    await dialog.getByLabel('操作原因').fill(reason)
-    const mutation = page.waitForResponse((response) => response.url().includes('/api/v1/admin/catalog-drafts') && response.url().endsWith(responsePath) && response.request().method() === 'POST' && response.status() === 200)
-    const confirmation = dialog.getByRole('button', { name: confirm })
-    await confirmation.scrollIntoViewIfNeeded()
-    await expect(confirmation).toBeInViewport()
-    await confirmation.click()
-    await mutation
-    await expect(dialog).toBeHidden()
-  }
-  await page.getByRole('link', { name: '详情', exact: true }).click()
-  await page.getByRole('button', { name: '立即失格', exact: true }).click()
-  const disqualify = page.getByRole('alertdialog')
-  await disqualify.getByLabel('变更原因').fill('E2E 验证未来使用立即失格')
-  await disqualify.getByRole('button', { name: '确认立即失格', exact: true }).click()
-  await expect(page.getByText('已立即失格，操作已记录。')).toBeVisible()
-  await expect(page.getByRole('heading', { name: '操作审计' })).toBeVisible()
-}
-
-async function verifyCatalogCsvAndFilters(page: Page, suffix: string) {
-  await page.getByRole('link', { name: '营养目录', exact: true }).click()
-  const filename = `CSV 燕麦 ${suffix}`
-  const csvText = '\ufeff菜品名称,别名,能量(kcal/100g),蛋白质(g/100g),脂肪(g/100g),碳水(g/100g),来源名称,来源链接,授权状态\r\n'
-    + `${filename},csv-oats,389,16.9,6.9,66.3,CSV fixture,https://example.test/,待确认\r\n`
-  await page.getByRole('button', { name: '导入', exact: true }).click()
-  await page.getByLabel('选择 CSV 文件').setInputFiles({ name: 'catalog.csv', mimeType: 'text/csv', buffer: Buffer.from(csvText) })
-  await expect(page.getByText('共 1 条，1 条校验通过。')).toBeVisible()
-  await page.getByLabel('导入原因').fill('CSV 表格管理隔离验收')
-  const imported = page.waitForResponse((response) => response.url().endsWith('/catalog-drafts/import') && response.status() === 201)
-  await page.getByRole('button', { name: '确认导入 1 条' }).click()
-  expect((await (await imported).json()).imported_count).toBe(1)
-  await expect(page.getByText(/成功导入 1 条草稿/)).toBeVisible()
-  await page.getByPlaceholder('搜索名称或别名').fill('csv-oats')
-  await page.getByRole('button', { name: '查询', exact: true }).click()
-  await expect(page.getByRole('table').getByRole('button', { name: filename, exact: true })).toBeVisible()
-  await expect(page.getByRole('table').getByRole('row')).toHaveCount(2)
-  const exporting = page.waitForResponse((response) => response.url().includes('/catalog-drafts/export?') && response.status() === 200)
-  const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: '导出', exact: true }).click()
-  const downloaded = await download
-  expect(downloaded.suggestedFilename()).toBe('营养目录.csv')
-  const response = await exporting
-  expect(new URL(response.url()).searchParams.get('search')).toBe('csv-oats')
-  const path = await downloaded.path()
-  expect(path).toBeTruthy()
-  const csv = await readFile(path!, 'utf-8')
-  expect(csv).toContain(filename)
-  expect(csv).not.toContain(`E2E 燕麦 ${suffix}`)
-  await page.getByPlaceholder('搜索名称或别名').fill('no matching nutrition item')
-  await page.getByRole('button', { name: '查询', exact: true }).click()
-  await expect(page.getByText('没有符合条件的目录')).toBeVisible()
-  await page.getByRole('button', { name: '重置', exact: true }).click()
-  await expect(page.getByRole('table').getByRole('row')).toHaveCount(3)
-  await page.getByRole('row').filter({ hasText: filename }).getByRole('button', { name: '编辑', exact: true }).click()
-  const editor = page.getByRole('dialog', { name: '编辑营养目录' })
-  await editor.getByLabel('菜品名称').fill(`${filename} 更新`)
-  await editor.getByLabel('变更原因').fill('CSV 导入后编辑验证')
-  await editor.getByRole('button', { name: '保存草稿' }).click()
-  await expect(page.getByRole('table').getByRole('button', { name: `${filename} 更新`, exact: true })).toBeVisible()
-}
-
-test.describe.configure({ mode: 'serial' })
-
-async function verifyBulkLifecycle(page: Page, suffix: string) {
-  const names = [`批量验收甲 ${suffix}`, `批量验收乙 ${suffix}`]
-  const csv = '菜品名称,别名,能量(kcal/100g),蛋白质(g/100g),脂肪(g/100g),碳水(g/100g),来源名称,来源链接,授权状态\r\n'
-    + names.map((name, i) => `${name},bulk-${suffix}-${i},100,3,2,18,隔离批量验收,https://example.test/,已授权\r\n`).join('')
-  await page.getByRole('button', { name: '导入', exact: true }).click()
-  await page.getByLabel('选择 CSV 文件').setInputFiles({ name: 'bulk.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
-  await expect(page.getByText('共 2 条，2 条校验通过。')).toBeVisible()
-  await page.getByLabel('导入原因').fill('隔离环境批量审核发布验收')
-  await page.getByRole('button', { name: '确认导入 2 条' }).click()
-  await expect(page.getByText(/成功导入 2 条草稿/)).toBeVisible()
-  await page.getByPlaceholder('搜索名称或别名').fill(`bulk-${suffix}`)
-  await page.getByRole('button', { name: '查询', exact: true }).click()
-  await expect(page.getByRole('table').getByRole('row')).toHaveCount(3)
-  await page.getByRole('button', { name: '全选全部（2）' }).click()
-  await expect(page.getByText('已选 2 条')).toBeVisible()
-  for (const action of ['审核', '发布']) {
-    await page.getByRole('button', { name: `批量${action}`, exact: true }).click()
-    const dialog = page.getByRole('dialog', { name: `批量${action}` })
-    await expect(dialog.getByRole('button', { name: `确认批量${action}（2）` })).toBeEnabled()
-    await dialog.getByLabel('批量操作原因').fill(`批量${action}隔离验收`)
-    await dialog.getByRole('button', { name: `确认批量${action}（2）` }).click()
-    await expect(dialog.getByRole('status')).toHaveText('成功 2 条 · 跳过/失败 0 条 · 结果未确认 0 条 · 待处理 0 条')
-    await expect(dialog.getByText(new RegExp(`${action}成功 · v1 · 已记录审计`))).toHaveCount(2)
-    await dialog.getByRole('button', { name: '完成', exact: true }).click()
-  }
-  await page.getByRole('button', { name: '批量发布', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: '批量发布' })
-  await expect(dialog.getByText('当前版本已发布，跳过。')).toHaveCount(2)
-  await expect(dialog.getByRole('button', { name: '确认批量发布（0）' })).toBeDisabled()
-  await dialog.getByRole('button', { name: '取消', exact: true }).click()
-}
-
-test('verified first admin uses public RuntimeConfig and catalog lifecycle; ordinary user is denied', async ({ browser, page, request }) => {
+test('verified first admin uses public RuntimeConfig and role lifecycle; ordinary user is denied', async ({ browser, page, request }, testInfo) => {
   test.setTimeout(180_000)
+  const capture = async (name: string) => {
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.screenshot({ path: testInfo.outputPath(name + '.png'), fullPage: true, animations: 'disabled' })
+  }
+  await page.goto('/admin/login')
+  await page.getByRole('button', { name: '显示密码' }).click()
+  await expect(page.getByLabel('密码', { exact: true })).toHaveAttribute('type', 'text')
+  await page.getByRole('button', { name: '隐藏密码' }).click()
+  await capture('login')
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 10_000)}`
   const admin = { email: `e2e-admin-${suffix}@example.test`, password: 'E2E-admin-password-2026!' }
   // Verification reads are scoped to this run's unique email; leave other local mail intact.
@@ -255,15 +52,40 @@ test('verified first admin uses public RuntimeConfig and catalog lifecycle; ordi
   await bootstrapFirstAdmin(admin)
   await loginToAdmin(page, admin, '/admin/model-configs')
   await createRuntimeConfig(page)
-  await createAndDisqualifyCatalogEntry(page, suffix)
-  await verifyCatalogCsvAndFilters(page, suffix)
-  await verifyBulkLifecycle(page, suffix)
   // A real reload loses React memory: only the HttpOnly cookie may restore access.
   const restored = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/refresh') && response.status() === 200)
   await page.reload()
   await restored
-  await expect(page).toHaveURL(/\/admin\/catalog$/)
-  await expect(page.getByRole('table')).toBeVisible()
+  await expect(page).toHaveURL(/\/admin\/model-configs$/)
+  await expect(page.getByText('当前运行策略：第 1 版')).toBeVisible()
+  await expect(page.getByRole('link', { name: /食物|食谱|菜谱|向量/ })).toHaveCount(0)
+
+  await capture('config')
+  await page.getByRole('button', { name: '修改文字模型设置' }).click()
+  await expect(page.getByLabel('变更原因')).toHaveValue('')
+  await capture('config-edit')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await expect.poll(() => page.getByRole('alertdialog').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await page.getByRole('button', { name: '取消' }).scrollIntoViewIfNeeded()
+  await expect(page.getByRole('button', { name: '取消' })).toBeInViewport()
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.getByRole('button', { name: '取消' }).click()
+
+  const ordinaryContext = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  const ordinaryPage = await ordinaryContext.newPage()
+  const ordinary = { email: `e2e-user-${suffix}@example.test`, password: 'E2E-user-password-2026!' }
+  await registerAndVerify(ordinaryPage, request, ordinary)
+  await ordinaryPage.goto(`http://127.0.0.1:${process.env.E2E_ADMIN_USER_FRONTEND_PORT ?? '5183'}/login?returnTo=%2Fapp%2Fanalyze`)
+  await ordinaryPage.getByLabel('邮箱').fill(ordinary.email)
+  await ordinaryPage.getByLabel('密码', { exact: true }).fill(ordinary.password)
+  await ordinaryPage.getByRole('button', { name: '登录并继续' }).click()
+  await ordinaryPage.getByRole('button', { name: '改为文字描述这餐' }).click()
+  await ordinaryPage.getByLabel('餐食描述').fill('米饭 100 克')
+  await ordinaryPage.getByRole('button', { name: '开始分析' }).click()
+  await expect(ordinaryPage.getByLabel('估算总热量', { exact: true })).toBeVisible()
+  await ordinaryPage.goto(`http://127.0.0.1:${process.env.E2E_ADMIN_USER_FRONTEND_PORT ?? '5183'}/app/me/sessions`)
+  await ordinaryPage.getByRole('button', { name: '退出当前设备' }).click()
+  await expect(ordinaryPage).toHaveURL(/\/login/)
 
   const adminRequests: string[] = []
   page.on('request', (requestEvent) => {
@@ -272,22 +94,41 @@ test('verified first admin uses public RuntimeConfig and catalog lifecycle; ordi
   })
   await page.getByRole('link', { name: '概览' }).click()
   await expect(page.getByTestId('admin-shell')).toBeVisible()
-  await page.getByRole('link', { name: '运行审计' }).click()
+  await page.getByRole('button', { name: '近 7 天' }).click()
+  const failed = page.getByRole('link', { name: '失败率' })
+  await expect(failed).toBeVisible()
+  await capture('overview')
+  const expectedPath = await failed.getAttribute('href')
+  await failed.click()
+  await expect(page).toHaveURL(expectedPath!)
+  await expect(page.getByLabel('运行状态')).toHaveValue('failed')
+  await expect(page.getByText('该筛选范围内没有终态运行。')).toBeVisible()
+  await page.getByRole('link', { name: '运行审计', exact: true }).click()
+  await expect(page.getByRole('tab', { name: '运行审计' })).toHaveCount(1)
+  await expect(page.getByLabel('运行状态')).toHaveValue('')
+  const detail = page.getByRole('button', { name: '查看运行详情' }).first()
+  await expect(detail).toBeVisible()
+  await capture('runs')
+  await detail.click()
+  await expect(page.getByRole('dialog', { name: '运行详情' })).toBeVisible()
+  await capture('detail')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('table', { name: '终态运行列表' })).toBeVisible()
   expect(adminRequests).not.toHaveLength(0)
   expect(adminRequests.every((path) => path.startsWith('/api/v1/admin/'))).toBeTruthy()
   await expect(page.locator('body')).not.toContainText(admin.email)
   await expect(page.locator('body')).not.toContainText(/api_key|endpoint|reasoning|provider body/i)
 
-  const ordinaryContext = await browser.newContext({ viewport: { width: 1280, height: 900 } })
-  const ordinaryPage = await ordinaryContext.newPage()
-  const ordinary = { email: `e2e-user-${suffix}@example.test`, password: 'E2E-user-password-2026!' }
-  await registerAndVerify(ordinaryPage, request, ordinary)
   await page.getByRole('link', { name: '管理员管理' }).click()
+  await expect(page.getByRole('cell', { name: ordinary.email })).toBeVisible()
+  await capture('users')
   await page.getByLabel('邮箱').fill(ordinary.email)
   await page.getByRole('button', { name: '查询', exact: true }).click()
   const targetRow = page.getByRole('row').filter({ hasText: ordinary.email })
   await targetRow.getByRole('button', { name: '设为管理员' }).click()
+  await expect(page.getByRole('button', { name: '确认变更角色' })).toBeDisabled()
+  await capture('promote')
   await page.getByLabel('变更原因').fill('E2E 验证管理员角色治理')
   await page.getByRole('button', { name: '确认变更角色' }).click()
   await expect(page.getByRole('status')).toContainText('操作已记录')
@@ -301,13 +142,45 @@ test('verified first admin uses public RuntimeConfig and catalog lifecycle; ordi
   await targetRow.getByRole('button', { name: '撤销管理员' }).click()
   await page.getByLabel('变更原因').fill('E2E 验证降权保留普通用户会话')
   await page.getByRole('button', { name: '确认变更角色' }).click()
-  await expect(page.getByRole('status')).toContainText('更新为 user')
+  await expect(page.getByRole('status')).toHaveText('角色已更新为普通用户，操作已记录。')
   const demotedStatus = await ordinaryPage.evaluate(async (authorization) => {
     const response = await fetch('/api/v1/admin/runs', { headers: { Authorization: authorization } })
     return response.status
   }, ordinaryAdminToken as string)
   expect(demotedStatus).toBe(403)
   await ordinaryContext.close()
+  await page.keyboard.press('Control+k')
+  await page.getByLabel('页面名称').fill('操作审计')
+  await page.getByLabel('页面名称').press('Enter')
+  await expect(page.getByRole('cell', { name: '撤销管理员权限' })).toBeVisible()
+  await page.getByText('查看 8 项').click()
+  await expect(page.getByText('单次上限')).toBeVisible()
+  await page.getByText('查看 8 项').click()
+  await capture('audit')
+  await page.getByLabel('操作动作').fill('role.demote')
+  await expect(page.getByRole('cell', { name: '授予管理员权限' })).toHaveCount(0)
+  await expect(page.getByRole('cell', { name: '撤销管理员权限' })).toBeVisible()
+  await page.getByRole('button', { name: '重置' }).click()
+  await expect(page.getByRole('cell', { name: '更新运行策略' })).toBeVisible()
+  await page.getByRole('link', { name: '角色管理' }).click()
+  await expect(page.getByRole('heading', { name: '权限范围' })).toHaveCount(2)
+  await expect(page.getByText('查看模型服务并调整文字模型运行策略')).toBeVisible()
+  await expect(page.getByText('管理营养目录和菜谱')).toHaveCount(0)
+  await capture('roles')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await capture('mobile-roles')
+  await page.getByRole('button', { name: '打开导航' }).click()
+  await page.getByRole('link', { name: '运行概览' }).click()
+  await expect(failed).toBeVisible()
+  await capture('mobile-overview')
+  await page.setViewportSize({ width: 320, height: 700 })
+  await failed.click()
+  await expect(page.getByRole('table')).toBeVisible()
+  await page.getByRole('button', { name: '更多筛选' }).click()
+  await capture('mobile-runs')
+  await page.getByRole('button', { name: '打开导航' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: '打开导航' })).toBeFocused()
   await page.getByRole('button', { name: '打开会话菜单' }).click()
   const revoked = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/logout') && response.ok())
   await page.getByRole('menuitem', { name: '退出登录' }).click()
@@ -315,144 +188,4 @@ test('verified first admin uses public RuntimeConfig and catalog lifecycle; ordi
   await page.reload()
   await expect(page.getByRole('heading', { name: '后台登录' })).toBeVisible()
   await expect(page.getByTestId('admin-shell')).toHaveCount(0)
-})
-
-async function publishMultiNameCatalogEntry(page: Page, suffix: string) {
-  const name = `E2E 索引验收 ${suffix}`
-  await page.getByRole('link', { name: '营养目录', exact: true }).click()
-  await page.getByRole('button', { name: '新增', exact: true }).click()
-  const editor = page.getByRole('dialog', { name: '新增营养目录' })
-  await editor.getByLabel('菜品名称').fill(name)
-  await editor.getByLabel('别名').fill(`index-${suffix}`)
-  await editor.getByLabel('每 100g 能量（kcal）').fill('100')
-  await editor.getByLabel('每 100g 蛋白质（g）').fill('3')
-  await editor.getByLabel('每 100g 脂肪（g）').fill('2')
-  await editor.getByLabel('每 100g 碳水（g）').fill('18')
-  await editor.getByLabel('来源名称').fill('E2E controlled source')
-  await editor.getByLabel('来源链接').fill('https://example.test/e2e-index')
-  await editor.getByLabel('授权状态').selectOption('authorized')
-  await editor.getByLabel('变更原因').fill('公开 UI 创建多名称索引验收条目')
-  const created = page.waitForResponse((response) => response.url().endsWith('/api/v1/admin/catalog-drafts') && response.request().method() === 'POST' && response.status() === 201)
-  await editor.getByRole('button', { name: '保存草稿' }).click()
-  const draft = await (await created).json() as { id: string }
-
-  for (const [action, confirm, path] of [['审核', '确认审核草稿', '/review'], ['发布', '确认发布版本', '/publish']] as const) {
-    await page.getByRole('row').filter({ hasText: name }).getByRole('button', { name: action, exact: true }).click()
-    const dialog = page.getByRole('dialog')
-    await dialog.getByLabel('操作原因').fill(`公开 UI ${action} 索引验收条目`)
-    const mutation = page.waitForResponse((response) => response.url().includes('/api/v1/admin/catalog-drafts') && response.url().endsWith(path) && response.request().method() === 'POST' && response.status() === 200)
-    await dialog.getByRole('button', { name: confirm }).click()
-    await mutation
-  }
-  // The catalog's SPA-level detail link retains the runtime-only access token.
-  // A row-local anchor performs a full navigation and would deliberately clear it.
-  await page.getByRole('link', { name: '详情', exact: true }).click()
-  await expect(page).toHaveURL(new RegExp(`/admin/catalog/${draft.id}`))
-  return draft.id
-}
-
-async function waitForVisibleEmbeddingStatus(page: Page, label: '部分失败' | '已就绪') {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    if (await page.getByRole('region', { name: '嵌入构建状态' }).getByText(label, { exact: false }).count()) return
-    await page.getByRole('button', { name: '刷新嵌入构建状态' }).click()
-    await page.waitForTimeout(1_000)
-  }
-  await expect(page.getByRole('region', { name: '嵌入构建状态' })).toContainText(label)
-}
-
-async function changeRole(page: Page, email: string, action: '设为管理员' | '撤销管理员') {
-  await page.getByRole('link', { name: '管理员管理' }).click()
-  await page.getByLabel('邮箱').fill(email)
-  await page.getByRole('button', { name: '查询', exact: true }).click()
-  const row = page.getByRole('row').filter({ hasText: email })
-  await row.getByRole('button', { name: action }).click()
-  await page.getByLabel('变更原因').fill(`E2E ${action} 验证实时目录索引 RBAC`)
-  await page.getByRole('button', { name: '确认变更角色' }).click()
-  await expect(page.getByRole('status')).toBeVisible()
-}
-
-test('admin embedding status and batch retry', async ({ browser, page, request }) => {
-  test.setTimeout(180_000)
-  const suffix = `${Date.now()}-${Math.floor(Math.random() * 10_000)}`
-  const admin = { email: `e2e-index-admin-${suffix}@example.test`, password: 'E2E-index-admin-password-2026!' }
-  await registerAndVerify(page, request, admin)
-  await bootstrapFirstAdmin(admin)
-  await loginToAdmin(page, admin, '/admin/catalog')
-  const actorUserId = await adminUserId(page, admin.email)
-  await page.getByRole('link', { name: '营养目录', exact: true }).click()
-  // Stage 1: real product worker, then durable evidence-bound activation.
-  const build = await createVectorBuild(actorUserId, suffix)
-  const activationWorker = await startProductWorker(request, Array(128).fill('success').join(','))
-  try {
-    await activateAfterCompletion(actorUserId, build, suffix)
-  } finally {
-    await stopProductWorker(activationWorker)
-  }
-  // Stage 2: restart the same worker with the closed partial-failure script.
-  const publicationWorker = await startProductWorker(request, 'success,permanent_failure,success')
-  try {
-  const draftId = await publishMultiNameCatalogEntry(page, suffix)
-  await waitForVisibleEmbeddingStatus(page, '部分失败')
-
-  const status = page.getByRole('region', { name: '嵌入构建状态' })
-  await expect(status).toContainText('失败 1')
-  await expect(status.getByRole('row')).toHaveCount(3)
-
-  const ordinaryGet = { email: `e2e-index-get-${suffix}@example.test`, password: 'E2E-index-user-password-2026!' }
-  const ordinaryPost = { email: `e2e-index-post-${suffix}@example.test`, password: 'E2E-index-user-password-2026!' }
-  const getContext = await browser.newContext({ viewport: { width: 1280, height: 900 } })
-  const postContext = await browser.newContext({ viewport: { width: 1280, height: 900 } })
-  const getPage = await getContext.newPage()
-  const postPage = await postContext.newPage()
-  await registerAndVerify(getPage, request, ordinaryGet)
-  await registerAndVerify(postPage, request, ordinaryPost)
-  await changeRole(page, ordinaryGet.email, '设为管理员')
-  await changeRole(page, ordinaryPost.email, '设为管理员')
-  await loginToAdmin(getPage, ordinaryGet, '/admin/catalog')
-  await loginToAdmin(postPage, ordinaryPost, '/admin/catalog')
-  await getPage.getByRole('link', { name: '详情', exact: true }).click()
-  await postPage.getByRole('link', { name: '详情', exact: true }).click()
-  await expect(getPage.getByRole('region', { name: '嵌入构建状态' })).toBeVisible()
-  await expect(postPage.getByRole('region', { name: '嵌入构建状态' })).toBeVisible()
-
-  await changeRole(page, ordinaryGet.email, '撤销管理员')
-  await changeRole(page, ordinaryPost.email, '撤销管理员')
-  const deniedGet = getPage.waitForResponse((response) => response.url().includes('/embedding-status') && response.status() === 403)
-  await getPage.getByRole('button', { name: '刷新嵌入构建状态' }).click()
-  await deniedGet
-  await expect(getPage.getByRole('heading', { name: '无后台访问权限' })).toBeVisible()
-  const deniedPost = postPage.waitForResponse((response) => response.url().includes('/embedding-retries') && response.request().method() === 'POST' && response.status() === 403)
-  await postPage.getByRole('button', { name: '重试 1 个可恢复任务' }).click()
-  const forbiddenDialog = postPage.getByRole('alertdialog', { name: '重新排队可恢复的嵌入任务？' })
-  await forbiddenDialog.getByLabel('变更原因').fill('普通用户不可重试')
-  await forbiddenDialog.getByRole('button', { name: '确认重新排队' }).click()
-  await deniedPost
-  await expect(postPage.getByRole('heading', { name: '无后台访问权限' })).toBeVisible()
-  await getContext.close()
-  await postContext.close()
-
-  // Role changes deliberately navigate the original administrator session to
-  // user management. Return through the SPA before exercising the visible
-  // retry control; otherwise this test is no longer operating the catalog UI.
-  await page.getByRole('link', { name: '营养目录', exact: true }).click()
-  await page.getByRole('link', { name: '详情', exact: true }).click()
-  await expect(page).toHaveURL(new RegExp(`/admin/catalog/${draftId}`))
-  await expect(status).toBeVisible()
-
-  const retry = page.waitForResponse((response) => response.url().includes('/embedding-retries') && response.request().method() === 'POST' && response.status() === 200)
-  await page.getByRole('button', { name: '重试 1 个可恢复任务' }).click()
-  const dialog = page.getByRole('alertdialog', { name: '重新排队可恢复的嵌入任务？' })
-  await dialog.getByLabel('变更原因').fill('公开页面确认失败任务重新排队')
-  await dialog.getByRole('button', { name: '确认重新排队' }).click()
-  expect((await (await retry).json()) as { reset_count: number }).toMatchObject({ reset_count: 1 })
-  await waitForVisibleEmbeddingStatus(page, '已就绪')
-  await expect(status).toContainText('完成 2')
-  await expect(status.getByRole('row')).toHaveCount(3)
-  // Repeating the visible status action proves the completed retry did not add jobs.
-  await page.getByRole('button', { name: '刷新嵌入构建状态' }).click()
-  await expect(status).toContainText('完成 2')
-  await expect(status.getByRole('row')).toHaveCount(3)
-  } finally {
-    await stopProductWorker(publicationWorker)
-  }
 })

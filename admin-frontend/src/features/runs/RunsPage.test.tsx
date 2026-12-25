@@ -33,6 +33,8 @@ const runsPage = {
     elapsed_ms: 400,
     estimated_cost_usd: '0.004',
     failure_code: 'MODEL_TIMEOUT',
+    failure_stage: 'model_call',
+    failure_class: 'timeout',
     finished_at: '2026-09-03T08:20:00Z',
     invocations: [],
   }],
@@ -98,9 +100,12 @@ describe('RunsPage', () => {
     renderRunsPage()
 
     const table = await screen.findByRole('table', { name: '终态运行列表' })
-    expect(within(table).getByRole('columnheader', { name: '状态' })).toHaveAttribute('aria-sort', 'descending')
+    expect(within(table).getByRole('columnheader', { name: '状态' })).not.toHaveAttribute('aria-sort')
+    expect(within(table).getByRole('columnheader', { name: '完成时间（UTC）' })).toHaveAttribute('aria-sort', 'descending')
     await user.click(within(table).getByRole('button', { name: '查看运行详情' }))
     const drawer = await screen.findByRole('dialog', { name: '运行详情' })
+    expect(within(drawer).getByText('model_call')).toBeVisible()
+    expect(within(drawer).getByText('timeout')).toBeVisible()
     expect(within(drawer).getByText('nutrition_lookup')).toBeVisible()
     expect(screen.queryByText(/never@example|provider_body|graph_state|reasoning|api_key|runtime-only-token/i)).not.toBeInTheDocument()
     await user.keyboard('{Escape}')

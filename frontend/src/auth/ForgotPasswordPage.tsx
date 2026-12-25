@@ -31,14 +31,14 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthEntryPage progress="步骤 1/2" title="忘记密码" description="输入邮箱以申请重置验证码。">
-      <form className="mt-6 flex flex-col gap-4" noValidate onSubmit={form.handleSubmit(onSubmit)}>
+      <form className="mt-7 flex flex-col gap-5" noValidate onSubmit={form.handleSubmit(onSubmit)}>
         {formError ? <Alert variant="destructive"><AlertDescription>{formError}</AlertDescription></Alert> : null}
         <div className="grid gap-2">
-          <Label htmlFor="forgot-email" className="text-base">邮箱</Label>
-          <Input id="forgot-email" type="email" inputMode="email" autoComplete="email" disabled={form.formState.isSubmitting} aria-describedby={form.formState.errors.email ? 'forgot-email-error' : undefined} aria-invalid={Boolean(form.formState.errors.email)} className="h-11 text-base" {...form.register('email')} />
+          <Label htmlFor="forgot-email" className="text-sm font-semibold">邮箱</Label>
+          <Input id="forgot-email" type="email" placeholder="name@example.com" inputMode="email" autoComplete="email" disabled={form.formState.isSubmitting} aria-describedby={form.formState.errors.email ? 'forgot-email-error' : undefined} aria-invalid={Boolean(form.formState.errors.email)} className="h-12 text-base" {...form.register('email')} />
           {form.formState.errors.email ? <p id="forgot-email-error" className="text-sm text-destructive">{form.formState.errors.email.message}</p> : null}
         </div>
-        <Button disabled={form.formState.isSubmitting} className="h-11 w-full cursor-pointer text-base font-semibold" type="submit">发送重置验证码</Button>
+        <Button disabled={form.formState.isSubmitting} className="mt-1 h-12 w-full text-base font-semibold" type="submit">发送重置验证码</Button>
         <Link className="w-fit text-sm text-foreground underline underline-offset-4 hover:text-primary" to="/login">返回登录</Link>
       </form>
     </AuthEntryPage>

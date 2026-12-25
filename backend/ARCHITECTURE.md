@@ -26,7 +26,7 @@ Agent 请求和后台执行通过 `agent/api.py` 的 `_service_scope` 各自拥�
 
 后台保留 Worker 在自身任务上下文抑制细粒度追踪，结束后仅导出有工作或失败的批次摘要；正常请求保持原追踪层级。清理完成版本属于 AgentThread ledger，Service 在检查点删除成功后提交；Repository 的保留候选和唤醒时间排除已完成版本，并仅通过跨域业务外键的存在性投影保留仍被引用的审计记录。
 
-`admin/service.py` 保留稳定的 `AdminService` 装配入口。能力实现分属 access（账号与角色）、catalog（目录与生命周期）、recipes（候选菜谱）、runtime（配置与准入）、reporting（运行与审计读取）、vectors（向量构建与重试）；公共 RBAC、审计和事务约定位于 `service_base.py`，异常在 `errors.py`。这些能力共用一个 repository/事务边界；拆文件不新增跨服务提交，也不改变 API 合同。
+`admin/service.py` 组合权限、运行策略与审计查询，事务和鉴权由 service_base.py 共享。
 
 ## 当前模块与责任
 
@@ -38,7 +38,7 @@ Agent 请求和后台执行通过 `agent/api.py` 的 `_service_scope` 各自拥�
 | `app/accounts/` | 密码恢复 | 账户恢复用例；邮件经 `notifications` Port，不复制 auth 登录代码。 |
 | `app/admin/` | 后端 RBAC、审计、CLI 提升 | 管理员授权与审计；不放管理前端。 |
 | `app/agent/` | 餐食分析 ledger、Graph State、工具、SSE、保留 worker | Graph、线程/运行账本和 Agent HTTP 合同；不把营养计算或 Provider SDK 写入这里。 |
-| `app/nutrition/` | 受控目录、确定性查询/计算/校验 | 所有营养数值真相、目录版本与离线导入。 |
+| `app/nutrition/` | 整份估算校验与修改克数 | 只校验和换算快照，不请求模型。 |
 | `app/images/` | 图片安全解码和私有临时引用 | 唯一可接触原始图片 bytes 的模块。 |
 | `app/providers/` | DeepSeek/Qwen 等外部模型 Port、DTO、Factory、Fake | 新模型或供应商适配器；不得导入业务 Service、ORM 或 FastAPI 路由。 |
 | `app/records/` | 用户确认后的餐食快照 | 记录确认、读取、修改与删除；不是 Agent State。 |

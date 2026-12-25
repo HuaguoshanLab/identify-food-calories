@@ -118,7 +118,7 @@ class SqlAlchemyMemoryLedgerRepository:
                     user_id=user_id,
                     source_run_id=source_run_id,
                     category=category,
-                    source_kind="user_statement",
+                    source_kind="user_statement" if source_run_id is not None else "user_maintained",
                     canonical_text=canonical_text,
                     request_key_digest=request_key_digest,
                     provisioning_status="pending",

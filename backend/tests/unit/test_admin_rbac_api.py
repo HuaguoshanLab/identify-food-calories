@@ -80,10 +80,10 @@ def test_model_services_inventory_covers_all_capabilities_without_secrets_or_end
     assert response.status_code == 200
     body = response.json()
     assert [item["capability"] for item in body["services"]] == [
-        "text_reasoning", "image_understanding", "food_similarity",
+        "text_reasoning", "image_understanding",
     ]
     assert [item["model_label"] for item in body["services"]] == [
-        "deepseek-flash", "qwen3-vl-plus", "text-embedding-v4",
+        "deepseek-flash", "qwen3-vl-plus",
     ]
     serialized = str(body).lower()
     assert "api_key" not in serialized

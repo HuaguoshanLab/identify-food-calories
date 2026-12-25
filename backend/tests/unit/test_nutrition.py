@@ -1,6 +1,4 @@
-"""Fake-repository contracts for deterministic nutrition tools."""
-
-from __future__ import annotations
+"""Full-serving estimates are validated without lookup or multiplying by grams."""
 
 import asyncio
 import uuid
@@ -9,272 +7,74 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from app.nutrition.schemas import (
-    ControlledPortion,
-    FoodSearchInput,
-    NutritionAction,
-    NutritionCalculationInput,
-    NutritionValidationInput,
-    NutritionValues,
-    QualifiedFood,
-)
-from app.nutrition.service import NutritionService
+from app.nutrition.estimates import resize, validate_serving
+from app.providers.reasoning.dto import ParsedMealDTO, ServingDTO, MealSuggestionsDTO
+from app.providers.reasoning.fake import FakeReasoningModelProvider
+from app.agent.graph import MealAnalysisGraph, GRAPH_VERSION
+from app.agent.state import MealAgentState
+from app.agent.tools import build_plan
+from app.planning.schemas import PreferenceReview
+
+TOTAL = {"energy_kcal": "357.8", "protein_g": "24", "fat_g": "10", "carbohydrate_g": "43"}
 
 
-class FakeNutritionRepository:
-    """No SQLAlchemy or network dependency; records are already qualified fixtures."""
-
-    def __init__(self, foods: list[QualifiedFood]) -> None:
-        self.foods = foods
-        self.search_calls: list[tuple[str, int]] = []
-
-    def search_qualified_foods(self, *, normalized_query: str, limit: int) -> list[QualifiedFood]:
-        self.search_calls.append((normalized_query, limit))
-        return self.foods
-
-    def get_qualified_food(
-        self, *, food_id: uuid.UUID, catalog_version: str
-    ) -> QualifiedFood | None:
-        return next(
-            (
-                food
-                for food in self.foods
-                if food.id == food_id and food.catalog_version == catalog_version
-            ),
-            None,
-        )
+def state():
+    return MealAgentState(user_id=uuid.uuid4(), thread_id=uuid.uuid4(), run_id=uuid.uuid4(),
+                          graph_version=GRAPH_VERSION, prompt_version="test", tool_version="test",
+                          messages=("秘制家常菜 250 克",))
 
 
-def food(
-    *,
-    name: str = "熟米饭",
-    aliases: tuple[str, ...] = ("米饭",),
-    nutrients: NutritionValues | None = None,
-    portions: tuple[ControlledPortion, ...] = (),
-) -> QualifiedFood:
-    return QualifiedFood(
-        id=uuid.uuid4(),
-        canonical_name=name,
-        catalog_version="fdc-foundation-2026-04",
-        prepared_state="cooked",
-        source_name="USDA FoodData Central",
-        source_url="https://fdc.nal.usda.gov/",
-        license_name="CC0 1.0",
-        aliases=aliases,
-        portions=portions,
-        nutrients_per_100g=nutrients
-        or NutritionValues(
-            energy_kcal=Decimal("130"),
-            protein_g=Decimal("2.7"),
-            fat_g=Decimal("0.3"),
-            carbohydrate_g=Decimal("28"),
-        ),
-    )
+def test_full_serving_is_used_verbatim_without_catalog_or_second_call():
+    provider = FakeReasoningModelProvider()
+    provider.queue_parse_result(ParsedMealDTO.model_validate({"items": [
+        {"item_id": "one", "food_name": "秘制家常菜", "grams": 250, "nutrition": TOTAL},
+    ]}))
+    async def unexpected(*args):
+        pytest.fail("complete totals require no extra inference")
+    provider.estimate_foods = unexpected
+    result = asyncio.run(MealAnalysisGraph(provider=provider, tools=object()).ainvoke(state()))
+    assert result.status.value == "completed"
+    assert result.report["items"][0]["source_name"] == "AI 估算"
+    assert result.report["totals"]["energy_kcal"] == "357.8"
+    assert result.budget.model_calls == 1
 
 
-def calculate(service: NutritionService, selected_food: QualifiedFood, grams: Decimal | None):
-    return service.calculate_nutrition(
-        NutritionCalculationInput(
-            food_id=selected_food.id,
-            catalog_version=selected_food.catalog_version,
-            grams=grams,
-        )
-    )
-
-
-def test_unique_controlled_alias_is_selected_after_safe_normalization() -> None:
-    selected_food = food()
-    repository = FakeNutritionRepository([selected_food])
-
-    result = asyncio.run(
-        NutritionService(repository=repository).search_food_catalog(
-            FoodSearchInput(query="  米饭 ")
-        )
-    )
-
-    assert result.action is NutritionAction.PASS
-    assert result.selected_food == selected_food
-    assert result.candidates == ()
-    assert repository.search_calls == [("米饭", 3)]
-
-
-def test_ambiguous_search_exposes_at_most_three_qualified_candidates() -> None:
-    # Preserve the candidate-limit assertion with actual category evidence;
-    # generic display names alone no longer prove that a candidate is rice.
-    candidates = [
-        food(name=f"候选{i}", aliases=(f"候选{i}", f"米饭候选{i}"))
-        for i in range(4)
-    ]
-
-    result = asyncio.run(
-        NutritionService(repository=FakeNutritionRepository(candidates)).search_food_catalog(
-            FoodSearchInput(query="米饭")
-        )
-    )
-
-    assert result.action is NutritionAction.ASK
-    assert result.selected_food is None
-    assert tuple(item.canonical_name for item in result.candidates) == ("候选0", "候选1", "候选2")
-
-
-def test_missing_or_unaudited_portion_never_becomes_an_invented_gram_amount() -> None:
-    selected_food = food(
-        portions=(
-            ControlledPortion(
-                description="一碗",
-                grams=Decimal("200"),
-                source_reference="unreviewed local note",
-                version="draft-1",
-                audited=False,
-            ),
-        )
-    )
-    service = NutritionService(repository=FakeNutritionRepository([selected_food]))
-
-    missing = calculate(service, selected_food, None)
-    unaudited = service.calculate_nutrition(
-        NutritionCalculationInput(
-            food_id=selected_food.id,
-            catalog_version=selected_food.catalog_version,
-            portion_description="一碗",
-        )
-    )
-
-    assert missing.action is NutritionAction.ASK
-    assert unaudited.action is NutritionAction.ASK
-    assert missing.nutrients is None
-    assert unaudited.grams is None
-
-
-def test_null_source_nutrient_is_rejected_not_replaced_with_zero() -> None:
+@pytest.mark.parametrize("field", list(TOTAL))
+@pytest.mark.parametrize("invalid", ["-1", None, "NaN", "Infinity", "30000"])
+def test_invalid_model_numbers_are_rejected(field, invalid):
     with pytest.raises(ValidationError):
-        NutritionValues.model_validate(
-            {
-                "energy_kcal": None,
-                "protein_g": Decimal("2"),
-                "fat_g": Decimal("1"),
-                "carbohydrate_g": Decimal("3"),
-            }
-        )
+        ServingDTO.model_validate({**TOTAL, field: invalid})
 
 
-def test_decimal_calculation_preserves_internal_precision() -> None:
-    selected_food = food()
-    result = calculate(
-        NutritionService(repository=FakeNutritionRepository([selected_food])),
-        selected_food,
-        Decimal("125.5"),
-    )
-
-    assert result.action is NutritionAction.PASS
-    assert result.grams == Decimal("125.5")
-    assert result.nutrients == NutritionValues(
-        energy_kcal=Decimal("163.15"),
-        protein_g=Decimal("3.3885"),
-        fat_g=Decimal("0.3765"),
-        carbohydrate_g=Decimal("35.14"),
-    )
+@pytest.mark.parametrize("grams", ["0", "-1", "2001", "NaN", "Infinity", "12"])
+def test_impossible_portions_cannot_reach_a_report(grams):
+    with pytest.raises(ValueError):
+        validate_serving(ServingDTO.model_validate(TOTAL).model_dump(), Decimal(grams))
 
 
-@pytest.mark.parametrize(
-    ("grams", "expected_action"),
-    [
-        (Decimal("0"), NutritionAction.ASK),
-        (Decimal("2000.01"), NutritionAction.BLOCK),
-    ],
-)
-def test_invalid_gram_bounds_have_deterministic_actions(
-    grams: Decimal, expected_action: NutritionAction
-) -> None:
-    selected_food = food()
-    result = calculate(
-        NutritionService(repository=FakeNutritionRepository([selected_food])), selected_food, grams
-    )
-
-    assert result.action is expected_action
-    assert result.nutrients is None
+def test_weight_edits_preserve_the_original_report_even_after_rounding():
+    original = {**TOTAL, "grams": "250"}
+    assert resize(original, Decimal("125"))["energy_kcal"] == Decimal("178.9")
+    assert resize(original, Decimal("3"))["energy_kcal"] == Decimal("4.3")
+    assert resize(original, Decimal("250"))["energy_kcal"] == Decimal("357.8")
+    assert original == {**TOTAL, "grams": "250"}
 
 
-def test_validation_returns_recalculate_for_tampered_item_or_total() -> None:
-    selected_food = food()
-    service = NutritionService(repository=FakeNutritionRepository([selected_food]))
-    complete = calculate(service, selected_food, Decimal("100"))
-    tampered = complete.model_copy(
-        update={
-            "nutrients": NutritionValues(
-                energy_kcal=Decimal("1"),
-                protein_g=Decimal("1"),
-                fat_g=Decimal("1"),
-                carbohydrate_g=Decimal("1"),
-            )
-        }
-    )
-
-    item_result = service.validate_nutrition_result(NutritionValidationInput(calculation=tampered))
-    total_result = service.validate_nutrition_result(
-        NutritionValidationInput(
-            calculation=complete,
-            reported_total=NutritionValues(
-                energy_kcal=Decimal("1"),
-                protein_g=Decimal("1"),
-                fat_g=Decimal("1"),
-                carbohydrate_g=Decimal("1"),
-            ),
-        )
-    )
-
-    assert item_result.action is NutritionAction.RECALCULATE
-    assert total_result.action is NutritionAction.RECALCULATE
-
-
-def test_validation_returns_block_warn_and_pass_without_model_input() -> None:
-    normal_food = food()
-    warning_food = food(
-        name="高能来源记录",
-        aliases=("高能",),
-        nutrients=NutritionValues(
-            energy_kcal=Decimal("300"),
-            protein_g=Decimal("1"),
-            fat_g=Decimal("1"),
-            carbohydrate_g=Decimal("1"),
-        ),
-    )
-    blocked_food = food(
-        name="异常密度记录",
-        aliases=("异常",),
-        nutrients=NutritionValues(
-            energy_kcal=Decimal("901"),
-            protein_g=Decimal("1"),
-            fat_g=Decimal("1"),
-            carbohydrate_g=Decimal("1"),
-        ),
-    )
-    service = NutritionService(
-        repository=FakeNutritionRepository([normal_food, warning_food, blocked_food])
-    )
-
-    pass_result = service.validate_nutrition_result(
-        NutritionValidationInput(calculation=calculate(service, normal_food, Decimal("100")))
-    )
-    warning_result = service.validate_nutrition_result(
-        NutritionValidationInput(calculation=calculate(service, warning_food, Decimal("100")))
-    )
-    block_result = service.validate_nutrition_result(
-        NutritionValidationInput(calculation=calculate(service, blocked_food, Decimal("100")))
-    )
-
-    assert pass_result.action is NutritionAction.PASS
-    assert warning_result.action is NutritionAction.WARN
-    assert block_result.action is NutritionAction.BLOCK
-
-
-def test_validation_propagates_ask_without_permitting_a_report() -> None:
-    selected_food = food()
-    service = NutritionService(repository=FakeNutritionRepository([selected_food]))
-
-    result = service.validate_nutrition_result(
-        NutritionValidationInput(calculation=calculate(service, selected_food, None))
-    )
-
-    assert result.action is NutritionAction.ASK
-    assert result.rule_id == "calculation-action-propagation"
+@pytest.mark.parametrize("defect", ["missing", "duplicate", "extra", "forbidden", "incoherent"])
+def test_plan_rejects_invalid_proposals(defect):
+    meals = [{"slot": slot, "name": slot, "ingredients": ["米"], "grams": 250,
+              "method": "蒸", "flavour": "清淡", "nutrition": TOTAL}
+             for slot in ["breakfast", "lunch", "dinner"]]
+    if defect == "missing":
+        meals.pop()
+    if defect == "duplicate":
+        meals[1]["slot"] = "breakfast"
+    if defect == "extra":
+        meals.append(dict(meals[0], slot="snack"))
+    if defect == "forbidden":
+        meals[1]["ingredients"].append("花生油")
+    if defect == "incoherent":
+        meals[2]["nutrition"] = dict(TOTAL, energy_kcal="2100")
+    with pytest.raises(ValueError):
+        build_plan(MealSuggestionsDTO.model_validate({"meals": meals}), existing=(), slot=None,
+                   preferences=PreferenceReview(confirmed=True, exclusions=("不吃花生",)), food=None, intent=None)

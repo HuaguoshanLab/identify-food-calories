@@ -26,7 +26,7 @@ test.describe('H5 visual and interaction contract', () => {
     await clearMailbox(request)
 
     await page.goto('/')
-    await expect(page.getByRole('heading', { name: '拍下或描述一餐，获得可追问的饮食分析' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '好好吃饭，轻松记录' })).toBeVisible()
     await expect(page).toHaveScreenshot('landing-430.png', screenshotOptions)
 
     await page.getByRole('link', { name: '登录' }).click()
@@ -125,6 +125,103 @@ test.describe('H5 visual and interaction contract', () => {
     await secondDevice.context.close()
   })
 
+  test('floating tabs follow the route and leave the final action accessible', async ({ page, request }, testInfo) => {
+    const account = { email: 'tabs@example.test', password: 'tabs-visual-password' }
+    await page.goto('/register')
+    await registerAndActivate(page, request, account)
+    await login(page, account, '/app/analyze')
+    const nav = page.getByRole('navigation', { name: '主要导航' })
+    const indicator = nav.locator('.tab-indicator')
+    const aligned = () => nav.evaluate((dock) => {
+      const pill = dock.querySelector('.tab-indicator')!.getBoundingClientRect()
+      const active = dock.querySelector('[aria-current="page"]')!.getBoundingClientRect()
+      return Math.abs(pill.x - active.x) < 1 && Math.abs(pill.width - active.width) < 1
+        && pill.y === active.y && pill.height === active.height
+    })
+    const main = page.getByRole('main')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(indicator).toHaveCSS('transition-property', 'none')
+    for (const [name, path] of [['分析', 'analyze'], ['记录', 'records'], ['计划', 'plans'], ['我的', 'me']]) {
+      const link = nav.getByRole('link', { name })
+      await link.click()
+      await expect(page).toHaveURL(new RegExp(`/app/${path}$`))
+      await expect(link).toHaveAttribute('aria-current', 'page')
+      await expect(nav.locator('[aria-current]')).toHaveCount(1)
+      await expect(indicator).toHaveCSS('background-color', 'rgb(235, 235, 235)')
+      await expect(link).toHaveCSS('color', 'rgb(22, 98, 75)')
+      await expect(link.locator('svg')).toHaveCSS('color', 'rgb(22, 98, 75)')
+      expect(await aligned()).toBe(true)
+      expect(await indicator.evaluate((el) => el.getAnimations().length)).toBe(0)
+      await expect(main).toHaveJSProperty('scrollTop', 0)
+      await page.screenshot({ path: testInfo.outputPath(`tabs-${path}.png`) })
+    }
+    await page.reload()
+    await expect(nav.getByRole('link', { name: '我的' })).toHaveAttribute('aria-current', 'page')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect(indicator).toHaveCSS('transition-property', 'transform')
+    await expect(indicator).toHaveCSS('transition-duration', '0.26s')
+    const motion = await indicator.evaluateHandle((el) => {
+      const sample = { start: el.getBoundingClientRect().x, during: -1 }
+      el.addEventListener('transitionstart', () => {
+        requestAnimationFrame(() => { sample.during = el.getBoundingClientRect().x })
+      }, { once: true })
+      return sample
+    })
+    await nav.getByRole('link', { name: '分析' }).click()
+    await expect(nav.getByRole('link', { name: '分析' })).toHaveAttribute('aria-current', 'page')
+    await expect.poll(aligned).toBe(true)
+    const { start, during } = await motion.jsonValue()
+    expect(during).toBeLessThan(start)
+    expect(during).toBeGreaterThan(await indicator.evaluate((el) => el.getBoundingClientRect().x))
+    await motion.dispose()
+    await nav.getByRole('link', { name: '计划' }).click()
+    await nav.getByRole('link', { name: '记录' }).click()
+    await expect(nav.getByRole('link', { name: '记录' })).toHaveAttribute('aria-current', 'page')
+    await expect.poll(aligned).toBe(true)
+    await page.goBack()
+    await expect(nav.getByRole('link', { name: '计划' })).toHaveAttribute('aria-current', 'page')
+    await expect.poll(aligned).toBe(true)
+    await nav.getByRole('link', { name: '我的' }).click()
+    await expect(nav.getByRole('link', { name: '我的' })).toHaveAttribute('aria-current', 'page')
+    await expect.poll(aligned).toBe(true)
+    const last = main.getByRole('link', { name: /登录会话/ })
+    for (const [width, height] of [[320, 568], [390, 480], [430, 932], [1024, 800]]) {
+      await page.setViewportSize({ width, height })
+      await expect(last).toBeVisible()
+      const before = await nav.boundingBox()
+      await main.evaluate((el) => { el.scrollTop = el.scrollHeight })
+      const dock = await nav.boundingBox()
+      const frame = await page.getByTestId('mobile-frame').boundingBox()
+      const action = await last.boundingBox()
+      if (!dock || !frame || !action) throw new Error('Missing tab layout')
+      expect(dock).toEqual(before)
+      expect(dock.x).toBeGreaterThan(frame.x + 12)
+      expect(Math.abs(dock.x + dock.width / 2 - frame.x - frame.width / 2)).toBeLessThan(1)
+      expect(dock.y + dock.height).toBeLessThan(frame.y + frame.height)
+      expect(action.y + action.height).toBeLessThan(dock.y)
+      expect(await main.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      for (const target of await nav.getByRole('link').all()) {
+        const box = await target.boundingBox()
+        expect(box?.width).toBeGreaterThanOrEqual(44)
+        expect(box?.height).toBeGreaterThanOrEqual(44)
+      }
+      await page.screenshot({ path: testInfo.outputPath(`tabs-${width}x${height}.png`) })
+    }
+    await page.setViewportSize({ width: 390, height: 640 })
+    const session = await page.context().newCDPSession(page)
+    await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 34 } })
+    await expect(nav).toHaveCSS('margin-bottom', '34px')
+    await main.evaluate((el) => { el.scrollTop = el.scrollHeight })
+    expect(await last.evaluate((el) => el.getBoundingClientRect().bottom))
+      .toBeLessThan(await nav.evaluate((el) => el.getBoundingClientRect().top))
+    await page.screenshot({ path: testInfo.outputPath('tabs-safe-area.png') })
+    await session.detach()
+    await last.click()
+    await expect(page).toHaveURL(/\/app\/me\/sessions$/)
+    await expect(nav).toHaveCount(0)
+  })
+
   test('meal analysis visual candidate captures the real completed analysis without changing official baseline', async ({ page, request }) => {
     const candidateAccount: E2eAccount = {
       email: 'h5-agent-candidate@example.test',
@@ -170,7 +267,7 @@ test('requires a saved profile from My before planning', async ({ page, request 
   await login(page, account, '/app/plans')
   await page.getByRole('button', { name: '确认时区', exact: true }).click()
   await expect(page.getByRole('heading', { name: '尚未设置身体资料' })).toBeVisible()
-  await expect(page.getByRole('button', { name: '生成今日餐单' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: '生成今日餐单' })).toHaveCount(0)
   await page.getByRole('link', { name: '去填写', exact: true }).click()
   await page.getByRole('button', { name: '填写身体资料与目标' }).click()
   await page.getByLabel('身高', { exact: true }).fill('170')
@@ -181,9 +278,10 @@ test('requires a saved profile from My before planning', async ({ page, request 
   await page.getByLabel('目标', { exact: true }).selectOption('maintain')
   await page.getByLabel('目标速度').selectOption('maintain')
   await page.getByRole('button', { name: '保存个人资料' }).click()
-  await expect(page.getByText('个人资料已保存。')).toBeVisible()
+  await expect(page.getByRole('button', { name: '编辑个人资料' })).toBeVisible()
   await page.getByRole('button', { name: '返回上一页' }).click()
   await expect(page.getByText('170 cm', { exact: true })).toBeVisible()
+  await expect(page.getByText('65 kg', { exact: true })).toBeVisible()
   await expect(page.getByRole('spinbutton')).toHaveCount(0)
   await expect(page.getByRole('button', { name: '生成今日餐单' })).toBeEnabled()
   await page.setViewportSize({ width: 320, height: 740 })

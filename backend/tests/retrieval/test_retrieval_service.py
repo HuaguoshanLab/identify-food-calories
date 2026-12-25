@@ -39,7 +39,7 @@ def test_current_avoidance_precedes_history_and_retrieval_never_edits_memory() -
     memory = PreferenceMemoryLedger(id=uuid.uuid4(), user_id=user_id, category="avoidance", source_kind="user_statement", canonical_text="不吃花生", external_memory_id="fake", is_active=True, created_at=NOW, updated_at=NOW, deleted_at=None)
     memories = FakeMemoryService([memory])
     result = PersonalContextService(memory_service=memories, repository=FakeRetrievalRepository()).retrieve(user_id=user_id, query="花生")
-    assert [item.source for item in result] == ["preference", "meal_history", "nutrition_knowledge"]
+    assert [item.source for item in result] == ["preference", "meal_history"]
     assert result[0].summary == "已参考你的忌口：不吃花生"
     assert memories.update_called is False
     assert all(not hasattr(item, "score") and not hasattr(item, "external_id") for item in result)

@@ -12,8 +12,6 @@ from sqlalchemy.orm import Session
 from app.auth.api import AuthenticatedPrincipal
 from app.core.database import get_session
 from app.records.repository import SqlAlchemyMealRecordRepository
-from app.nutrition.repository import SqlAlchemyNutritionRepository
-from app.nutrition.service import NutritionService
 from app.records.schemas import (
     DashboardTimezoneConfirmationRequest,
     DashboardTimezoneConfirmationResponse,
@@ -39,7 +37,6 @@ SessionDependency = Annotated[Session, Depends(get_session)]
 def get_meal_record_service(session: SessionDependency) -> Generator[MealRecordService, None, None]:
     yield MealRecordService(
         repository=SqlAlchemyMealRecordRepository(session),
-        nutrition_calculator=NutritionService(repository=SqlAlchemyNutritionRepository(session)),
         commit=session.commit,
         rollback=session.rollback,
     )

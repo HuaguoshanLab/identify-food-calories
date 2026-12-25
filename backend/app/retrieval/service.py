@@ -25,7 +25,7 @@ class PersonalContextService:
         ]
         # Preferences intentionally precede behaviour history: a new avoidance remains binding
         # even if old records show the user previously ate that food.
-        return preferences + self._repository.list_personal_history(user_id=user_id, query=query, limit=3) + self._repository.list_nutrition_knowledge(query=query, catalog_version=catalog_version, limit=3)
+        return preferences + self._repository.list_personal_history(user_id=user_id, query=query, limit=3)
 
 
 def _category_label(category: str) -> str:

@@ -28,9 +28,8 @@ const runtimeConfig = {
 }
 
 const modelServices = { services: [
-  { capability: 'text_reasoning', provider_label: 'DeepSeek', model_label: 'deepseek-flash', enabled: true, configuration_source: 'admin_policy', timeout_seconds: '20.00', output_token_cap: 800, pixel_cap: null, batch_cap: null, vector_dimension: null },
-  { capability: 'image_understanding', provider_label: '阿里云百炼（通义千问）', model_label: 'qwen3-vl-plus', enabled: true, configuration_source: 'server_environment', timeout_seconds: '20.00', output_token_cap: 800, pixel_cap: 20000000, batch_cap: null, vector_dimension: null },
-  { capability: 'food_similarity', provider_label: '阿里云百炼（DashScope）', model_label: 'text-embedding-v4', enabled: true, configuration_source: 'server_environment', timeout_seconds: '1.50', output_token_cap: null, pixel_cap: null, batch_cap: 10, vector_dimension: 1024 },
+  { capability: 'text_reasoning', provider_label: 'DeepSeek', model_label: 'deepseek-flash', enabled: true, configuration_source: 'admin_policy', timeout_seconds: '20.00', output_token_cap: 800, pixel_cap: null },
+  { capability: 'image_understanding', provider_label: '阿里云百炼（通义千问）', model_label: 'qwen3-vl-plus', enabled: true, configuration_source: 'server_environment', timeout_seconds: '20.00', output_token_cap: 800, pixel_cap: 20000000 },
 ] }
 
 beforeEach(() => {
@@ -76,6 +75,18 @@ function ReadySignal({ onReady }: Readonly<{ onReady: () => void }>) {
 }
 
 describe('AdminRouteGuard 与 RuntimeConfigSummaryPage', () => {
+  it('读取失败时不允许误建策略，重试成功后恢复当前版本', async () => {
+    const user = userEvent.setup()
+    mswServer.use(http.get(`${apiBase}/runtime-config`, () => new HttpResponse(null, { status: 500 })))
+    renderConfigPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent('暂时无法读取模型服务配置')
+    expect(screen.queryByRole('button', { name: '修改文字模型设置' })).not.toBeInTheDocument()
+    mswServer.use(http.get(`${apiBase}/runtime-config`, () => HttpResponse.json(runtimeConfig)))
+    await user.click(screen.getByRole('button', { name: '重试' }))
+    expect(await screen.findByText('当前运行策略：第 2 版')).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('历史旧型号可读，编辑时预填正式型号和当前峰时价格', async () => {
     const user = userEvent.setup()
     mswServer.use(http.get(`${apiBase}/runtime-config`, () => HttpResponse.json({ ...runtimeConfig, model_alias: 'deepseek-v4-flash' })))
@@ -134,7 +145,7 @@ describe('AdminRouteGuard 与 RuntimeConfigSummaryPage', () => {
     expect(await screen.findByRole('heading', { name: '模型服务配置' })).toBeVisible()
     expect(screen.getByRole('article', { name: '文字饮食理解' })).toHaveTextContent('当前运行策略：第 2 版')
     expect(screen.getByRole('article', { name: '食物图片识别' })).toHaveTextContent('qwen3-vl-plus')
-    expect(screen.getByRole('article', { name: '相似菜品检索' })).toHaveTextContent('text-embedding-v4')
+    expect(screen.queryByRole('article', { name: '相似菜品检索' })).not.toBeInTheDocument()
     expect(screen.queryByText(/api_key|endpoint|runtime-only-token/i)).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: '跳到主要内容' }))

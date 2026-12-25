@@ -21,6 +21,13 @@ describe('MealCard components', () => {
     expect(screen.getAllByText('180 kcal')).toHaveLength(3)
     expect(screen.getByText('合计 540 kcal')).toBeVisible()
   })
+  it('份量说明仅重复克数时只展示一次重量', () => {
+    const data = planReportSchema.parse(report())
+    render(<MealCard meal={{ ...data.meals[1], portion_description: '450 克' }} />)
+    expect(screen.getByText('450g')).toBeVisible()
+    expect(screen.queryByText(/450 克/)).not.toBeInTheDocument()
+  })
+
   it('兼容没有明细的旧报告，拒绝残缺组合和泄露内部身份的报告', () => {
     const data = planReportSchema.parse(report())
     render(<MealCard meal={data.meals[1]} />)

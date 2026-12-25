@@ -1,3 +1,4 @@
+import { ArrowRight, Eye, EyeOff, Leaf } from 'lucide-react'
 import { z } from 'zod'
 import { useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
@@ -32,6 +33,7 @@ export function AdminLoginPage() {
   const { establishSession, isRestoring, isAuthenticated } = useAdminAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<Partial<Record<'email' | 'password', string>>>({})
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -70,15 +72,34 @@ export function AdminLoginPage() {
   if (isRestoring) return <main aria-busy="true" className="admin-runtime-root">正在恢复登录…</main>
   if (isAuthenticated) return <Navigate replace to={safeReturnTo(searchParams.get('returnTo'))} />
 
-  return <main className="admin-runtime-root mx-auto grid max-w-md content-center gap-6" aria-labelledby="admin-login-title">
-    <header><p className="text-sm text-muted-foreground">饮食健康智能 Agent</p><h1 className="mt-2 text-[28px] font-semibold leading-9" id="admin-login-title">后台登录</h1><p className="mt-2 text-sm text-muted-foreground">请使用已获授权的管理员账号。后台授权始终由服务器确认。</p></header>
-    <form className="grid gap-4 rounded-lg border bg-card p-6" noValidate onSubmit={(event) => { event.preventDefault(); void submit(new FormData(event.currentTarget)) }}>
-      {error ? <p className="rounded-md border p-3 text-sm" role="alert">{error}</p> : null}
-      <label className="grid gap-2 text-sm" htmlFor="admin-login-email">邮箱<input aria-describedby={errors.email ? 'admin-login-email-error' : undefined} aria-invalid={Boolean(errors.email)} autoComplete="email" className="h-10 rounded-md border bg-background px-3" id="admin-login-email" name="email" type="email" /></label>
-      {errors.email ? <p id="admin-login-email-error" role="alert" className="text-sm">{errors.email}</p> : null}
-      <label className="grid gap-2 text-sm" htmlFor="admin-login-password">密码<input aria-describedby={errors.password ? 'admin-login-password-error' : undefined} aria-invalid={Boolean(errors.password)} autoComplete="current-password" className="h-10 rounded-md border bg-background px-3" id="admin-login-password" name="password" type="password" /></label>
-      {errors.password ? <p id="admin-login-password-error" role="alert" className="text-sm">{errors.password}</p> : null}
-      <button className="h-10 rounded-md bg-primary px-4 text-primary-foreground disabled:opacity-50" disabled={submitting} type="submit">{submitting ? '正在登录…' : '登录后台'}</button>
-    </form>
+  return <main className="auth-stage" aria-labelledby="admin-login-title">
+    <section className="auth-panel">
+      <header>
+        <p className="mb-8 flex items-center gap-3 text-lg font-semibold tracking-tight text-primary">
+          <span className="icon-box bg-primary text-white"><Leaf aria-hidden="true" /></span>MealNote Admin
+        </p>
+        <h1 className="text-2xl font-bold" id="admin-login-title">后台登录</h1>
+        <p className="mt-2 text-sm text-muted-foreground">请使用已获授权的管理员账号。</p>
+      </header>
+      <form className="mt-6 grid gap-5" noValidate onSubmit={event => { event.preventDefault(); if (!submitting) void submit(new FormData(event.currentTarget)) }}>
+        {error && <p className="admin-error" role="alert">{error}</p>}
+        <div className="admin-field">
+          <label htmlFor="admin-login-email">邮箱</label>
+          <input aria-describedby={errors.email ? 'admin-login-email-error' : undefined} aria-invalid={!!errors.email} autoComplete="email" placeholder="请输入邮箱" className="field-input h-12" id="admin-login-email" name="email" type="email" />
+          {errors.email && <p id="admin-login-email-error" className="text-red-700" role="alert">{errors.email}</p>}
+        </div>
+        <div className="admin-field">
+          <label htmlFor="admin-login-password">密码</label>
+          <div className="relative">
+            <input aria-describedby={errors.password ? 'admin-login-password-error' : undefined} aria-invalid={!!errors.password} autoComplete="current-password" placeholder="请输入密码" className="field-input h-12 pr-12" id="admin-login-password" name="password" type={showPassword ? 'text' : 'password'} />
+            <button aria-label={showPassword ? '隐藏密码' : '显示密码'} className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-lg text-muted-foreground hover:text-primary" type="button" onClick={() => setShowPassword(value => !value)}>
+              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+          {errors.password && <p id="admin-login-password-error" className="text-red-700" role="alert">{errors.password}</p>}
+        </div>
+        <button className="btn btn-primary mt-1 h-12" disabled={submitting} type="submit">{submitting ? '正在登录…' : '登录后台'}<ArrowRight aria-hidden="true" /></button>
+      </form>
+    </section>
   </main>
 }

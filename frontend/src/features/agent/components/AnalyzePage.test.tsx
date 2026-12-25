@@ -16,6 +16,41 @@ async function useTextInput(user: ReturnType<typeof userEvent.setup>) {
 
 describe('AnalyzePage', () => {
   afterEach(() => window.history.replaceState({}, '', '/'))
+  it('waits for the worker to resume before replaying events after a portion answer', async () => {
+    const user = userEvent.setup()
+    const threadId = '11111111-1111-4111-8111-111111111111'
+    const waiting = { thread_id: threadId, status: 'waiting', revision: 1, report: {
+      questions: [{ item_id: 'rice', field: 'grams', message: '吃了多少米饭？', candidates: [] }],
+    } }
+    let submissions = 0
+    let reads = 0
+    let resumedStream = false
+    const request = vi.fn(async (path: string) => {
+      if (path.endsWith('/input')) {
+        submissions += 1
+        return Response.json({ thread_id: threadId, status: 'waiting' }, { status: 202 })
+      }
+      if (path.endsWith('/events')) {
+        if (submissions && reads >= 3) resumedStream = true
+        return new Response('')
+      }
+      if (!submissions || ++reads < 3) return Response.json(waiting)
+      if (!resumedStream) return Response.json({ thread_id: threadId, revision: 1, status: 'partial' })
+      return Response.json({ thread_id: threadId, revision: 1, status: 'completed', report: {
+        items: [{ item_id: 'rice', name: '米饭', grams: '80', energy_kcal: '104.0', is_estimated: true }],
+        totals: { energy_kcal: '104.0' },
+      } })
+    })
+    renderPage(request)
+    await useTextInput(user)
+    await user.type(screen.getByLabelText('餐食描述'), '米饭')
+    await user.click(screen.getByRole('button', { name: '开始分析' }))
+    await user.type(await screen.findByLabelText('份量或克数'), '半碗')
+    await user.click(screen.getByRole('button', { name: '提交补充信息' }))
+    expect(await screen.findByLabelText('估算总热量')).toHaveTextContent('104.0')
+    expect(submissions).toBe(1)
+  })
+
   it('keeps a rejected weight editable and sends complete units for clarification and correction', async () => {
     const user = userEvent.setup()
     const threadId = '11111111-1111-4111-8111-111111111111'
@@ -54,22 +89,25 @@ describe('AnalyzePage', () => {
     await useTextInput(user)
     await user.type(screen.getByLabelText('餐食描述'), '米饭')
     await user.click(screen.getByRole('button', { name: '开始分析' }))
-    await user.type(await screen.findByLabelText('克数'), '100kg')
+    await user.type(await screen.findByLabelText('份量或克数'), '100kg')
     await user.click(screen.getByRole('button', { name: '提交补充信息' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('不超过 2000 克')
-    expect(screen.getByLabelText('克数')).toHaveValue('100kg')
+    expect(screen.getByLabelText('份量或克数')).toHaveValue('100kg')
     expect(screen.queryByText('图片未能识别')).not.toBeInTheDocument()
-    await user.clear(screen.getByLabelText('克数'))
-    await user.type(screen.getByLabelText('克数'), '0.1kg')
+    await user.clear(screen.getByLabelText('份量或克数'))
+    await user.type(screen.getByLabelText('份量或克数'), '0.1kg')
     await user.click(screen.getByRole('button', { name: '提交补充信息' }))
     expect(await screen.findByText('估算总热量')).toBeInTheDocument()
     expect(screen.getByText('130.0', { exact: true })).toBeInTheDocument()
     expect(payloads[1].answers['rice-1'].grams).toBe('0.1kg')
+    await user.click(screen.getByRole('button', { name: '调整食物' }))
+    await user.click(screen.getByRole('button', { name: '文字修正' }))
     await user.type(screen.getByLabelText('修正或排除项目'), '米饭改为1斤')
     await user.click(screen.getByRole('button', { name: '应用修正' }))
     await waitFor(() => expect(payloads[2].corrections['rice-1'].grams).toBe('1斤'))
     await waitFor(() => expect(eventStreamRequests).toBeGreaterThanOrEqual(2))
-    expect(screen.getByLabelText('修正或排除项目')).toHaveValue('')
+    expect(screen.queryByLabelText('修正或排除项目')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '确认并保存' })).toBeDisabled()
     expect(screen.getByText('130.0', { exact: true })).toBeInTheDocument()
   })
 
@@ -98,6 +136,13 @@ describe('AnalyzePage', () => {
     await useTextInput(user)
     expect(screen.getByLabelText('餐食描述')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '改为上传图片' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('餐食描述'), '米饭 100 克')
+    await user.click(screen.getByRole('button', { name: '改为上传图片' }))
+    await useTextInput(user)
+    expect(screen.getByLabelText('餐食描述')).toHaveValue('米饭 100 克')
+    await user.click(screen.getByRole('button', { name: '清空' }))
+    expect(screen.getByLabelText('餐食描述')).toHaveValue('')
+    expect(screen.getByLabelText('餐食描述')).toHaveFocus()
     expect(screen.queryByRole('region', { name: '营养分析报告' })).not.toBeInTheDocument()
   })
 
@@ -307,17 +352,18 @@ describe('AnalyzePage', () => {
     await useTextInput(user)
     await user.type(screen.getByLabelText('餐食描述'), '米饭 100 克')
     await user.click(screen.getByRole('button', { name: '开始分析' }))
-    await screen.findByRole('radiogroup', { name: '餐次' })
-    const initial = screen.getByRole('radio', { checked: true }).textContent!
+    await user.click(await screen.findByRole('button', { name: /调整$/ }))
+    const initial = screen.getByRole('radio', { checked: true }).parentElement!.textContent!
     const alternative = initial === '早餐' ? '午餐' : '早餐'
     await user.click(screen.getByRole('radio', { name: alternative }))
-    expect(screen.getByRole('radio', { name: alternative })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('radio', { name: initial })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByRole('radio', { name: alternative })).toBeChecked()
+    expect(screen.getByRole('radio', { name: initial })).not.toBeChecked()
     await user.click(screen.getByRole('button', { name: '重新分析' }))
     await user.click(screen.getByRole('button', { name: '开始分析' }))
     await waitFor(() => expect(run).toBe(2))
-    await waitFor(() => expect(screen.getByRole('radio', { name: initial })).toHaveAttribute('aria-checked', 'true'))
-    expect(screen.getByRole('radio', { name: alternative })).toHaveAttribute('aria-checked', 'false')
+    await user.click(await screen.findByRole('button', { name: /调整$/ }))
+    await waitFor(() => expect(screen.getByRole('radio', { name: initial })).toBeChecked())
+    expect(screen.getByRole('radio', { name: alternative })).not.toBeChecked()
   })
 
   it('renders authoritative nutrition values with Chinese controlled-food display names', async () => {
@@ -343,6 +389,48 @@ describe('AnalyzePage', () => {
     expect(screen.getByText('328.0', { exact: true })).toBeInTheDocument()
   })
 
+  it('keeps edits separate from saving, submits only changed items and allows cancel after rejection', async () => {
+    const user = userEvent.setup()
+    window.history.replaceState({}, '', '/app/analyze?thread=11111111-1111-4111-8111-111111111111')
+    const changes: unknown[] = []
+    const request = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.endsWith('/events')) return new Response('')
+      if (path.endsWith('/input')) {
+        changes.push(JSON.parse(JSON.parse(String(init?.body)).text))
+        return Response.json({ error: {
+          code: 'INVALID_WEIGHT', message: '重量超出范围', request_id: '22222222-2222-4222-8222-222222222222',
+        } }, { status: 422 })
+      }
+      return Response.json({
+        thread_id: '11111111-1111-4111-8111-111111111111', status: 'completed', revision: 1,
+        report: { items: [
+          { item_id: 'egg', name: '水煮蛋', grams: '50', energy_kcal: '72' },
+          { item_id: 'bread', name: '面包', grams: '30', energy_kcal: '80' },
+          { item_id: 'milk', name: '牛奶', grams: '250', energy_kcal: '150' },
+        ], totals: { energy_kcal: '302' } },
+      })
+    })
+    renderPage(request)
+    await user.click(await screen.findByRole('button', { name: '调整食物' }))
+    expect(screen.queryByRole('button', { name: '确认并保存' })).not.toBeInTheDocument()
+    const weight = screen.getByLabelText('水煮蛋重量（克）')
+    await user.clear(weight)
+    await user.click(screen.getByRole('button', { name: '应用修正' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('请填写水煮蛋的重量')
+    await user.type(weight, '3000')
+    await user.click(screen.getByRole('button', { name: '排除面包' }))
+    await user.click(screen.getByRole('button', { name: '排除牛奶' }))
+    await user.click(screen.getByRole('button', { name: '恢复牛奶' }))
+    await user.click(screen.getByRole('button', { name: '应用修正' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('重量超出范围')
+    expect(changes).toEqual([{ corrections: { egg: { grams: '3000' }, bread: { exclude: true } } }])
+    expect(weight).toHaveValue('3000')
+    await user.click(screen.getByRole('button', { name: '取消' }))
+    expect(screen.getByText('50g · 72 kcal')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '确认并保存' })).toBeEnabled()
+    expect(request.mock.calls.some(([path]) => path === '/meal-records')).toBe(false)
+  })
+
   it('does not present an all-unmatched meal as a complete zero-calorie report', async () => {
     const user = userEvent.setup()
     const request = vi.fn(async () => new Response(JSON.stringify({
@@ -362,7 +450,7 @@ describe('AnalyzePage', () => {
     await user.click(screen.getByRole('button', { name: '开始分析' }))
 
     expect(await screen.findByText('无法生成营养报告')).toBeInTheDocument()
-    expect(screen.getByText(/未匹配菜品：目录外菜品。/)).toBeInTheDocument()
+    expect(screen.getByText(/未计入食物：目录外菜品。/)).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '营养分析报告' })).not.toBeInTheDocument()
     expect(screen.queryByText('合计 0.0 kcal')).not.toBeInTheDocument()
   })
@@ -385,7 +473,7 @@ describe('AnalyzePage', () => {
     await user.type(screen.getByLabelText('餐食描述'), '米饭 100 克')
     await user.click(screen.getByRole('button', { name: '开始分析' }))
 
-    expect(await screen.findByText(/未匹配菜品：米饭。/)).toBeInTheDocument()
+    expect(await screen.findByText(/未计入食物：米饭。/)).toBeInTheDocument()
     expect(screen.queryByText('item_1', { exact: false })).not.toBeInTheDocument()
   })
 
@@ -404,7 +492,7 @@ describe('AnalyzePage', () => {
     await user.type(screen.getByLabelText('餐食描述'), '米饭 100 克')
     await user.click(screen.getByRole('button', { name: '开始分析' }))
 
-    expect(await screen.findByText(/未匹配菜品：未能匹配的餐品。/)).toBeInTheDocument()
+    expect(await screen.findByText(/未计入食物：未能匹配的餐品。/)).toBeInTheDocument()
     expect(screen.queryByText('item_1', { exact: false })).not.toBeInTheDocument()
   })
 
@@ -536,9 +624,14 @@ it('确认保存提交明确早餐与补录时间，重复点击不会重复提�
   await useTextInput(user)
   await user.type(screen.getByLabelText('餐食描述'), '米饭 100 克')
   await user.click(screen.getByRole('button', { name: '开始分析' }))
-  await screen.findByRole('radiogroup', { name: '餐次' })
+  await user.click(await screen.findByRole('button', { name: /调整$/ }))
   await user.click(screen.getByRole('radio', { name: '早餐' }))
   await user.clear(screen.getByLabelText('用餐时间'))
+  await user.click(screen.getByRole('button', { name: /收起$/ }))
+  await user.click(screen.getByRole('button', { name: '确认并保存' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('请选择用餐时间')
+  expect(screen.getByLabelText('用餐时间')).toBeVisible()
+  expect(request.mock.calls.some(([path]) => path === '/meal-records')).toBe(false)
   await user.type(screen.getByLabelText('用餐时间'), '2026-01-01T20:00')
   await user.dblClick(screen.getByRole('button', { name: '确认并保存' }))
   const calls = request.mock.calls.filter(([path]) => path === '/meal-records')
@@ -546,7 +639,7 @@ it('确认保存提交明确早餐与补录时间，重复点击不会重复提�
   expect(JSON.parse(String(calls[0][1]?.body))).toMatchObject({ meal_slot: 'breakfast', consumed_at: new Date('2026-01-01T20:00').toISOString() })
   finish?.()
   expect(await screen.findByText('保存失败，请稍后重试。')).toBeInTheDocument()
-  expect(screen.getByRole('radio', { name: '早餐' })).toHaveAttribute('aria-checked', 'true')
+  expect(screen.getByRole('radio', { name: '早餐' })).toBeChecked()
 })
 
 

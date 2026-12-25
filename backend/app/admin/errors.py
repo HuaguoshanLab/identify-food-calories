@@ -37,25 +37,6 @@ class AdminAuditCursorInvalid(ValueError):
     """A client-supplied cursor failed its integrity or shape validation."""
 
 
-class CatalogDraftConflict(ValueError):
-    """A stale revision or incompatible idempotency replay cannot overwrite a draft."""
-
-
-CatalogEmbeddingRetryConflict = CatalogDraftConflict
-
-
-CatalogVectorSpaceBuildConflict = CatalogDraftConflict
-
-
-CatalogVectorSpaceActivationConflict = CatalogDraftConflict
-
-
-CatalogRelationEvidenceConflict = CatalogDraftConflict
-
-
-RecipeCandidateConflict = CatalogDraftConflict
-
-
 class RuntimeConfigConflict(ValueError):
     """A configuration idempotency key was reused for a different command."""
 

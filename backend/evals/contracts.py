@@ -11,7 +11,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_DATASET = ROOT / "evals/cases.json"
+ARCHIVED_DATASET = ROOT / "evals/cases.json"
+DEFAULT_DATASET = ROOT / "evals/serving-cases.json"
 MODEL_DATASET = ROOT / "evals/model-cases.json"
 
 

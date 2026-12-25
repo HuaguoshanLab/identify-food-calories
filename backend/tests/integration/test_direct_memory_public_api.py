@@ -64,10 +64,10 @@ def _mailpit_code(*, email: str) -> str:
             if code is not None:
                 return code.group(1)
         time.sleep(0.05)
-    raise AssertionError("Mailpit did not deliver a registration code")
+    raise AssertionError("Mailpit did not deliver a recovery code")
 
 
-def _register_verify_and_login(client: TestClient, *, label: str, bootstrap_admin: bool = False) -> str:
+def _register_and_login(client: TestClient, *, label: str, bootstrap_admin: bool = False) -> str:
     email = f"direct-memory-public-{label}-{uuid.uuid4().hex}@example.test"
     password = "correct-horse-battery-staple"
     registered = client.post(
@@ -75,14 +75,17 @@ def _register_verify_and_login(client: TestClient, *, label: str, bootstrap_admi
         headers={"Origin": FRONTEND_ORIGIN},
         json={"email": email, "password": password},
     )
-    assert registered.status_code == 202, registered.text
-    verified = client.post(
-        "/api/v1/auth/register/verify",
-        headers={"Origin": FRONTEND_ORIGIN},
-        json={"code": _mailpit_code(email=email)},
-    )
-    assert verified.status_code == 200, verified.text
+    assert registered.status_code == 201, registered.text
+    assert registered.json() == {"status": "REGISTERED", "next_action": "login"}
     if bootstrap_admin:
+        headers = {"Origin": FRONTEND_ORIGIN}
+        path = "/api/v1/auth/password-recovery/"
+        assert client.post(path + "forgot", headers=headers, json={"email": email}).status_code == 202
+        code = _mailpit_code(email=email)
+        password += "-reset"
+        assert client.post(path + "verify", headers=headers, json={"code": code}).status_code == 200
+        reset = client.post(path + "reset", headers=headers, json={"code": code, "new_password": password})
+        assert reset.status_code == 200, reset.text
         subprocess.run(
             [sys.executable, "-m", "app.admin.cli", "bootstrap", "--email", email, "--reason", "isolated public API runtime setup"],
             cwd=BACKEND_ROOT, env=os.environ.copy(), check=True,
@@ -104,7 +107,7 @@ def test_public_registration_mailpit_login_and_memory_tenant_boundary() -> None:
     _prepare_database()
     httpx.delete("http://127.0.0.1:8025/api/v1/messages", timeout=2).raise_for_status()
     with TestClient(create_app(_settings()), base_url=FRONTEND_ORIGIN) as administrator:
-        token = _register_verify_and_login(administrator, label="runtime-admin", bootstrap_admin=True)
+        token = _register_and_login(administrator, label="runtime-admin", bootstrap_admin=True)
         configured = administrator.post(
             "/api/v1/admin/runtime-config",
             headers={"Authorization": f"Bearer {token}", "Origin": FRONTEND_ORIGIN, "Idempotency-Key": "memory-public-runtime-0001", "If-Match": "0"},
@@ -121,8 +124,8 @@ def test_public_registration_mailpit_login_and_memory_tenant_boundary() -> None:
             headers={"Origin": FRONTEND_ORIGIN, "Access-Control-Request-Method": "GET"},
         )
         assert preflight.headers["access-control-allow-origin"] == FRONTEND_ORIGIN
-        token_a = _register_verify_and_login(client_a, label="a")
-        token_b = _register_verify_and_login(client_b, label="b")
+        token_a = _register_and_login(client_a, label="a")
+        token_b = _register_and_login(client_b, label="b")
         headers_a = {"Authorization": f"Bearer {token_a}", "Origin": FRONTEND_ORIGIN}
         headers_b = {"Authorization": f"Bearer {token_b}", "Origin": FRONTEND_ORIGIN}
 

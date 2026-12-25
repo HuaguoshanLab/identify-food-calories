@@ -49,21 +49,6 @@ export class AuthApiError extends Error {
   }
 }
 
-export type PendingVerificationContext = {
-  expires_at: string
-  masked_email: string
-  resend_available_at: string
-}
-
-type CodeDispatchResponse = PendingVerificationContext & {
-  status: 'CODE_DISPATCH_ACCEPTED'
-}
-
-type VerificationSuccessResponse = {
-  next_action: 'login'
-  status: 'EMAIL_VERIFIED'
-}
-
 type RecoveryCodeVerifiedResponse = {
   status: 'RECOVERY_CODE_VERIFIED'
 }
@@ -141,25 +126,10 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export function registerAccount(payload: { email: string; password: string }) {
-  return requestJson<CodeDispatchResponse>('/auth/register', {
+  return requestJson<{ status: 'REGISTERED'; next_action: 'login' }>('/auth/register', {
     body: JSON.stringify(payload),
     method: 'POST',
   })
-}
-
-export function getRegistrationContext() {
-  return requestJson<PendingVerificationContext>('/auth/register/context', { method: 'GET' })
-}
-
-export function verifyRegistration(code: string) {
-  return requestJson<VerificationSuccessResponse>('/auth/register/verify', {
-    body: JSON.stringify({ code }),
-    method: 'POST',
-  })
-}
-
-export function resendRegistrationCode() {
-  return requestJson<CodeDispatchResponse>('/auth/register/resend', { method: 'POST' })
 }
 
 export function requestPasswordRecovery(email: string) {

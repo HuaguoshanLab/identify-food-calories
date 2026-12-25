@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Generator
 from typing import Annotated, cast
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.auth.api import AuthenticatedPrincipal
@@ -36,11 +36,22 @@ ServiceDependency = Annotated[MemoryService, Depends(get_memory_service)]
 
 
 @router.post("", operation_id="createDirectMemory", response_model=MemoryResponse, status_code=status.HTTP_201_CREATED)
-def create_direct_memory(payload: MemoryCreateRequest, request: Request, principal: AuthenticatedPrincipal, service: ServiceDependency) -> MemoryResponse:
+def create_direct_memory(
+    payload: MemoryCreateRequest,
+    request: Request,
+    principal: AuthenticatedPrincipal,
+    service: ServiceDependency,
+    idempotency_key: Annotated[uuid.UUID | None, Header()] = None,
+) -> MemoryResponse:
     try:
-        memory = service.create_direct(user_id=principal, category=payload.category, canonical_text=payload.canonical_text)
+        memory = service.create_direct(
+            user_id=principal, category=payload.category, canonical_text=payload.canonical_text,
+            manual_request_id=idempotency_key,
+        )
     except MemoryValidationError:
         raise _validation() from None
+    except MemoryUnavailable:
+        raise _unavailable() from None
     _wake_memory_worker(request)
     return MemoryResponse.model_validate(memory)
 

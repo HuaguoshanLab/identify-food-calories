@@ -141,6 +141,7 @@ class DashboardService:
                 DashboardHistoryItem(
                     id=record.id,
                     meal_slot=record.meal_slot,
+                    food_names=tuple(record.food_names or ()),
                     consumed_at=record.consumed_at,
                     totals=DashboardNutritionTotals(
                         energy_kcal=record.energy_kcal, protein_g=record.protein_g,

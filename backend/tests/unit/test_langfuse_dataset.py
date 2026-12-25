@@ -10,6 +10,7 @@ import pytest
 
 from evals.contracts import (
     ContractError,
+    ARCHIVED_DATASET,
     DEFAULT_DATASET,
     MODEL_DATASET,
     Dataset,
@@ -25,7 +26,7 @@ from evals.langfuse_dataset import (
 
 
 def test_no_targets_or_empty_foods_do_not_inflate_metrics():
-    data = load_dataset(DEFAULT_DATASET)
+    data = load_dataset(ARCHIVED_DATASET)
     unknown = next(
         c
         for c in data.cases
@@ -43,7 +44,7 @@ def test_no_targets_or_empty_foods_do_not_inflate_metrics():
 
 
 def test_numeric_metrics_preserve_rank_and_incorrect_nutrition():
-    data = load_dataset(DEFAULT_DATASET)
+    data = load_dataset(ARCHIVED_DATASET)
     positive = next(
         c for c in data.cases if c.suite == "search" and c.expected["target_food_ids"]
     )
@@ -68,7 +69,7 @@ def test_numeric_metrics_preserve_rank_and_incorrect_nutrition():
 
 
 def test_nested_provider_data_is_not_exported():
-    case = next(c for c in load_dataset(DEFAULT_DATASET).cases if c.suite == "search")
+    case = next(c for c in load_dataset(ARCHIVED_DATASET).cases if c.suite == "search")
     output = safe_output(
         case,
         {
@@ -328,7 +329,7 @@ def test_failure_details_explain_actual_mismatches_without_changing_verdict():
     assert "forbidden" not in str(details)
     assert details["passed"] is False
     assert all(c["passed"] is False for c in details["checks"])
-    search = next(c for c in cases if c.id == "food_search-020")
+    search = next(c for c in load_dataset(ARCHIVED_DATASET).cases if c.id == "food_search-020")
     excluded = search.expected["excluded_food_ids"][0]
     failure = evaluation_details(
         search,
@@ -354,7 +355,7 @@ def test_dataset_input_preserves_resume_context_without_provider_fixture():
     assert value["resume_payload"] == {"answers": {"rice-1": {"grams": "100"}}}
     assert "provider_fixture" not in str(value)
     assert len({trace_name(c) for c in data.cases}) == len(data.cases)
-    search = next(c for c in data.cases if c.id == "food_search-021")
+    search = next(c for c in load_dataset(ARCHIVED_DATASET).cases if c.id == "food_search-021")
     assert trace_name(search) == "评测 · 食物检索 · 向量服务超时降级 [food_search-021]"
 
 

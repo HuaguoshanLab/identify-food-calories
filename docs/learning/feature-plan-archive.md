@@ -8,6 +8,8 @@
 
 小林生成今天的餐单，随后调整晚餐，历史里应有两个版本。如果完成回调重复执行，不能凭空再多一个版本。
 
+[SavedPlanPage](../../frontend/src/features/plans/components/SavedPlanPage.tsx) 打开第 2 版及后续版本时，会读取同一天的上一版。[MealCard](../../frontend/src/features/plans/components/MealCard.tsx) 逐餐对比菜名、份量、做法、口味和营养，显示换了哪一餐、上一版吃什么。首版不显示对比，上一版读取失败时仍可看本版。
+
 这个例子贯穿下面的执行过程。示例数据用于理解代码，不是线上测量或真实模型效果证明。
 
 ## 2. 为什么需要这样实现

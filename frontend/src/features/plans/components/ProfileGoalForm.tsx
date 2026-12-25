@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -6,7 +6,8 @@ import { useForm } from 'react-hook-form'
 import { useAuth } from '@/auth/useAuth'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { AlertTriangle, ChevronRight, Sparkles } from 'lucide-react'
+import { ChevronRight, Pencil, Sparkles, Utensils } from 'lucide-react'
+import { MealIllustration } from '@/components/MealIllustration'
 
 import { getMemoryPreferenceSummary } from '@/features/memory/api/client'
 import { getPlanningProfile, PlanningApiError, startDietPlanning } from '../api/client'
@@ -25,6 +26,7 @@ export type PreferenceSummaries = { exclusions: string[]; tastePreferences: stri
 
 type ProfileGoalFormProps = {
   submitLabel?: string
+  generating?: boolean
   initialValues?: PlanningProfile | null
   preferenceSummaries?: PreferenceSummaries
   isLoading?: boolean
@@ -33,9 +35,8 @@ type ProfileGoalFormProps = {
   onStarted?: (snapshot: DietPlanningStartResponse) => void
 }
 
-export function ProfileGoalForm({ submitLabel = '生成今日餐单', initialValues, preferenceSummaries, isLoading = false, preferenceLoadError = false, profileLoadError = false, onStarted }: ProfileGoalFormProps) {
+export function ProfileGoalForm({ generating = false, submitLabel = '生成今日餐单', initialValues, preferenceSummaries, isLoading = false, preferenceLoadError = false, profileLoadError = false, onStarted }: ProfileGoalFormProps) {
   const { request } = useAuth()
-  const submitButtonRef = useRef<HTMLButtonElement>(null)
   const [pageError, setPageError] = useState('')
   const [statusMessage, setStatusMessage] = useState('')
   const profileQuery = useQuery({ queryKey: ['planning-profile'], queryFn: () => getPlanningProfile(request), enabled: initialValues === undefined })
@@ -60,7 +61,7 @@ export function ProfileGoalForm({ submitLabel = '生成今日餐单', initialVal
   }, [form, profile])
 
   const submit = form.handleSubmit(async (values) => {
-    if (!profile || profileLoadError || profileQuery.isError || preferenceLoadError || memoriesQuery.isError) return
+    if (generating || !profile || profileLoadError || profileQuery.isError || preferenceLoadError || memoriesQuery.isError) return
     setPageError('')
     setStatusMessage('')
     try {
@@ -90,23 +91,87 @@ export function ProfileGoalForm({ submitLabel = '生成今日餐单', initialVal
         return
       }
       setPageError('暂时无法生成计划。请检查资料和网络后重试；若问题持续，请稍后再试。')
-    } finally { window.requestAnimationFrame(() => submitButtonRef.current?.focus()) }
+    }
   })
 
   const loading = isLoading || profileQuery.isLoading || memoriesQuery.isLoading
   const showPreferenceLoadError = preferenceLoadError || memoriesQuery.isError
 
-  return <form className="space-y-4" noValidate onSubmit={submit}>
-    {loading ? <p role="status">正在读取身体资料…</p> : profileLoadError || profileQuery.isError ? <Alert variant="destructive"><AlertDescription>无法读取身体资料，请返回“我的”检查后重试。<a className="flex min-h-11 items-center text-primary underline" href="/app/me/profile">查看个人资料</a></AlertDescription></Alert> : profile ? <section className="space-y-4 rounded-xl border border-border bg-card p-4 shadow-sm" aria-labelledby="body-data-title">
-      <div className="flex items-center justify-between gap-3"><h2 className="text-base font-semibold" id="body-data-title"><span aria-hidden="true" className="mr-2 text-sm text-primary">01</span>身体资料与目标</h2><a className="inline-flex min-h-11 items-center text-sm font-medium text-primary" href="/app/me/profile">修改</a></div>
-      <dl className="grid grid-cols-2 gap-3">
-        {([['身高', `${Number(profile.height_cm)} cm`], ['体重', `${Number(profile.weight_kg)} kg`], ['年龄', `${profile.age_years} 岁`], ['估算参数', profile.formula_variant === 'mifflin_st_jeor_male' ? '男性参数' : '女性参数'], ['活动水平', activityLabels[profile.activity_level]], ['饮食目标', `${goalLabels[profile.goal]} · ${speedLabels[profile.goal_speed]}`]]).map(([label, value], index) => <div className={`min-w-0 rounded-md bg-muted p-2 text-center ${index >= 4 ? 'col-span-2 text-left' : ''}`} key={label}><dt className="text-[13px] text-muted-foreground">{label}</dt><dd className="mt-1 break-words text-sm font-semibold tabular-nums">{value}</dd></div>)}
-      </dl>
-    </section> : <section className="flex gap-3 rounded-xl border border-border bg-card p-4 shadow-sm"><span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-warning/10 text-warning"><AlertTriangle aria-hidden="true" className="size-5" /></span><div><h2 className="text-base font-semibold">尚未设置身体资料</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">填写资料与目标后即可生成餐单。</p><a className="mt-3 inline-flex min-h-11 w-40 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground" href="/app/me/profile">去填写<ChevronRight aria-hidden="true" className="size-4" /></a></div></section>}
-    <section aria-labelledby="preference-title" className="space-y-3 rounded-xl border border-border bg-card p-4 text-sm leading-6 shadow-sm"><h2 className="text-base font-semibold leading-6" id="preference-title"><span aria-hidden="true" className="mr-2 text-sm text-primary">02</span>本次饮食偏好</h2>{showPreferenceLoadError ? <Alert variant="destructive"><AlertDescription>暂时无法读取饮食偏好，请稍后重试。</AlertDescription></Alert> : <><p>忌口：{preferences.exclusions.length ? `已确认 ${preferences.exclusions.join('、')}` : '本次确认无'}</p><p>口味：{preferences.tastePreferences.length ? `已确认 ${preferences.tastePreferences.join('、')}` : '本次确认无'}</p><a className="flex min-h-11 items-center justify-between text-sm font-medium text-primary" href="/app/me/memories">管理饮食偏好<ChevronRight aria-hidden="true" className="size-4" /></a>{form.formState.errors.preference_reviewed?.message ? <p className="text-sm text-destructive" role="alert">{form.formState.errors.preference_reviewed.message}</p> : null}</>}</section>
-    <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-sm transition-colors has-[:checked]:border-primary/40 has-[:checked]:bg-accent/60"><input className="size-4" type="checkbox" {...form.register('preference_reviewed')} />我已复核以上饮食偏好</label>
-    {pageError ? <Alert variant="destructive"><AlertDescription>{pageError}</AlertDescription></Alert> : null}
-    {statusMessage ? <p aria-live="polite" className="text-sm text-muted-foreground">{statusMessage}</p> : null}
-    <Button className="h-11 w-full" disabled={!profile || profileLoadError || profileQuery.isError || loading || form.formState.isSubmitting || showPreferenceLoadError} ref={submitButtonRef} type="submit"><Sparkles aria-hidden="true" className="size-5" />{form.formState.isSubmitting ? '正在生成餐单…' : submitLabel}</Button>
-  </form>
+  const profileReady = Boolean(profile && !loading && !profileLoadError && !profileQuery.isError)
+
+  const busy = generating || form.formState.isSubmitting
+  return (
+    <form className="space-y-4" noValidate onSubmit={event => { if (busy) event.preventDefault(); else void submit(event) }}>
+      {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">正在读取身体资料…</p>
+        : profileLoadError || profileQuery.isError ? (
+          <Alert variant="destructive"><AlertDescription>无法读取身体资料，请返回“我的”检查后重试。
+            <a className="flex min-h-11 items-center text-primary underline" href="/app/me/profile">查看个人资料</a>
+          </AlertDescription></Alert>
+        ) : profile ? (
+          <section aria-labelledby="body-data-title" className="rounded-2xl bg-accent px-4 pt-2 pb-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="body-data-title" className="text-sm font-medium text-primary">身体资料与目标</h2>
+              <a className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary" href="/app/me/profile">
+                <Pencil aria-hidden="true" className="size-3.5" />修改
+              </a>
+            </div>
+            <p className="text-2xl font-bold tracking-tight">{goalLabels[profile.goal]}</p>
+            <p className="mt-1 text-sm text-accent-foreground">
+              {profile.goal_speed !== 'maintain' && `${speedLabels[profile.goal_speed]} · `}
+              {activityLabels[profile.activity_level]}活动 · {profile.formula_variant === 'mifflin_st_jeor_male' ? '男性参数' : '女性参数'}
+            </p>
+            <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-primary/15 pt-3">
+              {[
+                ['身高', `${Number(profile.height_cm)} cm`],
+                ['体重', `${Number(profile.weight_kg)} kg`],
+                ['年龄', `${profile.age_years} 岁`],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-xs text-accent-foreground">{label}</dt>
+                  <dd className="mt-1 text-[15px] font-semibold tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ) : (
+          <section className="rounded-2xl bg-accent/70 px-5 pt-3 pb-5 text-center">
+            <MealIllustration className="mx-auto w-40" />
+            <h2 className="mt-2 text-xl font-semibold">尚未设置身体资料</h2>
+            <p className="mt-2 text-sm leading-6 text-accent-foreground">填写身高、体重和目标，生成适合你的每日餐单。</p>
+            <a className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90" href="/app/me/profile">
+              去填写<ChevronRight aria-hidden="true" className="size-4" />
+            </a>
+          </section>
+        )}
+      {!loading && (
+        <section aria-labelledby="preference-title" className="rounded-2xl border border-border/60 bg-card px-4 pt-2 pb-3 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-base font-semibold" id="preference-title">
+              <Utensils aria-hidden="true" className="size-4 text-primary" />本次饮食偏好
+            </h2>
+            <a className="inline-flex min-h-11 shrink-0 items-center text-primary" aria-label="管理饮食偏好" href="/app/me/memories">
+              管理<ChevronRight aria-hidden="true" className="size-4" />
+            </a>
+          </div>
+          {showPreferenceLoadError ? <Alert variant="destructive"><AlertDescription>暂时无法读取饮食偏好，请稍后重试。</AlertDescription></Alert> : (
+            <div className="space-y-2 py-2 leading-6 text-muted-foreground [overflow-wrap:anywhere]">
+              <p>忌口：{preferences.exclusions.length ? `已确认 ${preferences.exclusions.join('、')}` : '无'}</p>
+              <p>口味：{preferences.tastePreferences.length ? `已确认 ${preferences.tastePreferences.join('、')}` : '不限'}</p>
+            </div>
+          )}
+          {profileReady && !showPreferenceLoadError && (
+            <label className="mt-2 flex min-h-12 cursor-pointer items-center gap-2.5 border-t pt-2">
+              <input className="size-5 shrink-0" type="checkbox" disabled={busy} {...form.register('preference_reviewed')} />我已复核以上饮食偏好
+            </label>
+          )}
+          {form.formState.errors.preference_reviewed?.message && <p className="text-sm text-destructive" role="alert">{form.formState.errors.preference_reviewed.message}</p>}
+        </section>
+      )}
+      {pageError && <Alert variant="destructive"><AlertDescription>{pageError}</AlertDescription></Alert>}
+      {statusMessage && !generating && <p aria-live="polite" className="text-sm text-muted-foreground">{statusMessage}</p>}
+      {profileReady && <Button className="h-12 w-full text-base font-semibold" aria-disabled={busy} disabled={showPreferenceLoadError} aria-label={submitLabel} type="submit">
+        <Sparkles aria-hidden="true" className="size-5" />{busy ? '正在生成餐单…' : submitLabel}
+      </Button>}
+    </form>
+  )
 }

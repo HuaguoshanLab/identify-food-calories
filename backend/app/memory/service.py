@@ -60,26 +60,34 @@ class MemoryService:
         category: str,
         canonical_text: str,
         source_run_id: uuid.UUID | None = None,
+        manual_request_id: uuid.UUID | None = None,
     ) -> PreferenceMemoryLedger:
         return self._persist(lambda: self._create_direct_candidate(
             user_id=user_id, category=category, canonical_text=canonical_text,
-            source_run_id=source_run_id,
+            source_run_id=source_run_id, manual_request_id=manual_request_id,
         ))
 
     def _create_direct_candidate(
         self, *, user_id: uuid.UUID, category: str, canonical_text: str,
         source_run_id: uuid.UUID | None,
+        manual_request_id: uuid.UUID | None = None,
     ) -> PreferenceMemoryLedger:
         category, canonical_text = self._validated(category=category, canonical_text=canonical_text)
         request_key = self._direct_request_key(
             user_id=user_id, source_run_id=source_run_id,
             category=category, canonical_text=canonical_text,
+            manual_request_id=manual_request_id,
         )
-        return self._repository.get_or_create_direct_candidate(
+        memory = self._repository.get_or_create_direct_candidate(
             user_id=user_id, source_run_id=source_run_id,
             category=category, canonical_text=canonical_text, request_key=request_key,
             request_key_digest=sha256(request_key.encode()).hexdigest(), now=self._now(),
         )
+        if source_run_id is None and (
+            not memory.is_active or memory.deleted_at is not None or memory.canonical_text != canonical_text
+        ):
+            raise MemoryUnavailable("manual preference has changed")
+        return memory
 
     def create_inference_proposal(self, *, user_id: uuid.UUID, category: str, canonical_text: str) -> PreferenceMemoryLedger:
         """Model inference is locally visible only after explicit confirmation, and never calls a Provider."""
@@ -295,10 +303,15 @@ class MemoryService:
         source_run_id: uuid.UUID | None,
         category: str,
         canonical_text: str,
+        manual_request_id: uuid.UUID | None = None,
     ) -> str:
         """Opaque stable key: persistence never stores the user sentence as provenance."""
         canonical_digest = sha256(canonical_text.encode()).hexdigest()
         source = str(source_run_id) if source_run_id is not None else "manual"
+        # Replays of a single form share a key. A new form may deliberately
+        # re-add deleted text without reusing an old external replica.
+        if source_run_id is None and manual_request_id is not None:
+            source = f"manual:{manual_request_id}"
         return sha256(
             f"direct-memory.v1|{user_id}|{source}|{category}|{canonical_digest}".encode()
         ).hexdigest()

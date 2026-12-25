@@ -51,6 +51,30 @@ describe('saved plans', () => {
     expect(screen.queryByRole('button', { name: '生成今日餐单' })).not.toBeInTheDocument()
   })
 
+  it('compares saved portions and dishes by slot and hides changes on the first version', async () => {
+    const prior = structuredClone(saved)
+    prior.version = 1
+    prior.report.meals[0].portion_grams = '125'
+    prior.report.meals[1].display_name = '虾仁饭'
+    const request = vi.fn(async (path: string) => response(path.endsWith('version=1') ? prior : saved))
+    renderPage(request, `/app/plans/detail?id=${id}`)
+    expect(await screen.findByText('份量调整')).toBeVisible()
+    expect(screen.getByText(/上一版 · 125g/)).toBeVisible()
+    expect(screen.getByText('上一版 · 虾仁饭')).toBeVisible()
+    expect(screen.getByText('沿用上版')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: '上一版' }))
+    expect(await screen.findByText(/第 1 \/ 2 版/)).toBeVisible()
+    expect(screen.queryByText('已更换')).not.toBeInTheDocument()
+    expect(request.mock.calls.every(([path]) => !path.endsWith('version=0'))).toBe(true)
+  })
+
+  it('keeps the current version readable if comparison fails', async () => {
+    renderPage(async path => path.endsWith('version=1') ? new Response('', { status: 503 }) : response(saved), `/app/plans/detail?id=${id}`)
+    expect(await screen.findByText(/暂时无法对比上一版/)).toBeVisible()
+    expect(screen.getByText('存档breakfast')).toBeVisible()
+    expect(screen.queryByText('沿用上版')).not.toBeInTheDocument()
+  })
+
   it('reads older versions and requires confirmation before deleting all versions', async () => {
     const user = userEvent.setup()
     let deleted = false

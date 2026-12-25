@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any, Protocol
+from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy.exc import IntegrityError
@@ -21,11 +21,7 @@ from app.records.models import (
 )
 from app.records.ports import MealRecordRepository
 from app.records.schemas import DashboardTimezoneConfirmationResponse
-from app.nutrition.schemas import NutritionAction, NutritionCalculationInput, NutritionCalculationResult
-
-
-class RecordNutritionCalculator(Protocol):
-    def calculate_nutrition(self, request: NutritionCalculationInput) -> NutritionCalculationResult: ...
+from app.nutrition.estimates import METRICS, SOURCE, resize, validate_serving
 
 
 class MealRecordUnavailable(LookupError):
@@ -64,13 +60,11 @@ class MealRecordService:
         now: Callable[[], datetime] | None = None,
         commit: Callable[[], None] | None = None,
         rollback: Callable[[], None] | None = None,
-        nutrition_calculator: RecordNutritionCalculator | None = None,
     ) -> None:
         self._repository = repository
         self._now = now or (lambda: datetime.now(UTC))
         self._commit = commit or (lambda: None)
         self._rollback = rollback or (lambda: None)
-        self._nutrition_calculator = nutrition_calculator
 
     @traced("records.save")
     def confirm_from_completed_run(
@@ -138,6 +132,7 @@ class MealRecordService:
                     position=index,
                     display_name=item["name"],
                     food_reference=item["food_reference"],
+                    original_serving=item.get("original_serving"),
                     nutrition_catalog_version=item["catalog_version"],
                     grams=item["grams"],
                     energy_kcal=item["energy_kcal"],
@@ -215,8 +210,6 @@ class MealRecordService:
         corrections: tuple[tuple[uuid.UUID, Decimal], ...],
         now: datetime,
     ) -> None:
-        if self._nutrition_calculator is None:
-            raise MealRecordConfirmationUnavailable("nutrition calculator is unavailable")
         if len({item_id for item_id, _grams in corrections}) != len(corrections):
             raise MealRecordConfirmationUnavailable("duplicate corrected item")
         by_id = {item.id: item for item in record.items if item.deleted_at is None}
@@ -224,25 +217,18 @@ class MealRecordService:
             raise MealRecordConfirmationUnavailable("correction must include every active item")
         for item_id, grams in corrections:
             item = by_id[item_id]
+            # Freeze the original ratio on the first edit of a pre-AI record.
+            if item.original_serving is None:
+                if item.grams <= 0 or item.nutrition_catalog_version == SOURCE:
+                    raise MealRecordConfirmationUnavailable("missing snapshot basis")
+                item.original_serving = {key: str(getattr(item, key)) for key in (*METRICS, "grams")}
             try:
-                food_id = uuid.UUID(item.food_reference)
-            except ValueError:
-                raise MealRecordConfirmationUnavailable("record item cannot be recalculated") from None
-            result = self._nutrition_calculator.calculate_nutrition(
-                NutritionCalculationInput(
-                    food_id=food_id,
-                    catalog_version=item.nutrition_catalog_version,
-                    grams=grams,
-                )
-            )
-            if result.action is not NutritionAction.PASS or result.food is None or result.nutrients is None:
-                raise MealRecordConfirmationUnavailable("record item is no longer calculable")
-            item.display_name = result.food.canonical_name
+                values = resize(item.original_serving, grams)
+            except (ValueError, InvalidOperation, KeyError, TypeError) as error:
+                raise MealRecordConfirmationUnavailable("invalid snapshot basis") from error
             item.grams = grams
-            item.energy_kcal = result.nutrients.energy_kcal
-            item.protein_g = result.nutrients.protein_g
-            item.fat_g = result.nutrients.fat_g
-            item.carbohydrate_g = result.nutrients.carbohydrate_g
+            for key, value in values.items():
+                setattr(item, key, value)
             item.is_estimated = False
             item.updated_at = now
         for metric in ("energy_kcal", "protein_g", "fat_g", "carbohydrate_g"):
@@ -440,6 +426,12 @@ class MealRecordService:
                 nutrient = cls._decimal(raw.get(field), field=field)
                 item[field] = nutrient
                 summed[field] += nutrient
+            if catalog_version == SOURCE:
+                try:
+                    validate_serving({key: item[key] for key in METRICS}, grams)
+                except ValueError as error:
+                    raise MealRecordConfirmationUnavailable("invalid serving") from error
+                item["original_serving"] = {key: str(item[key]) for key in (*METRICS, "grams")}
             catalog_versions.add(str(catalog_version))
             calculation_versions.add(str(calculation_version))
             items.append(item)

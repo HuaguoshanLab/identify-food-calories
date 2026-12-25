@@ -29,7 +29,16 @@ describe('TodaySummaryCard', () => {
     expect(screen.getByText('612').closest('p')).toHaveClass('tabular-nums')
     expect(screen.getByText('2 餐')).toHaveClass('tabular-nums')
     expect(screen.getByText('蛋白质')).toBeInTheDocument()
+    expect(screen.getByText('每日目标 500–700 kcal')).toBeVisible()
+    expect(screen.getByLabelText('蛋白质目标状态：适中')).toBeVisible()
     expect(screen.queryByText('612.0 kcal')).not.toBeInTheDocument()
+  })
+
+  it('未记录餐食时不把空数据当作营养摄入偏低', () => {
+    const today = { ...eligibleOverview.today, meal_count: 0, totals: { energy_kcal: '0', protein_g: '0', fat_g: '0', carbohydrate_g: '0' } }
+    render(<TodaySummaryCard overview={{ ...eligibleOverview, today }} />)
+    expect(screen.getByText('0 餐')).toBeVisible()
+    expect(screen.queryByText('偏低')).not.toBeInTheDocument()
   })
 
   it.each([

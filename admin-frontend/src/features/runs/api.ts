@@ -25,6 +25,8 @@ const runSchema = z.object({
   elapsed_ms: z.number().int().nonnegative(),
   estimated_cost_usd: decimalTextSchema,
   failure_code: z.string().min(1).max(80).nullable(),
+  failure_stage: z.string().max(80).nullable(),
+  failure_class: z.string().max(80).nullable(),
   finished_at: isoDateTimeSchema,
   invocations: z.array(invocationSchema),
 }).strict()

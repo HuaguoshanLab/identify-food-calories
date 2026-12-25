@@ -22,7 +22,7 @@ from app.auth.models import User, UserRole
 from app.core.config import Settings, validate_test_database_configuration
 from app.memory.providers import FakeMemoryProvider
 from app.memory.repository import SqlAlchemyMemoryLedgerRepository
-from app.memory.service import MemoryService
+from app.memory.service import MemoryService, MemoryUnavailable
 
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -252,5 +252,42 @@ def test_pg_compound_capture_rolls_back_all_preferences_and_never_queues_tempora
             assert [(item.canonical_text, item.scope) for item in temporary] == [("不吃虾", "current_plan")]
             assert service.process_due_provisioning() == (2, 0)
             assert {record[2] for record in provider.direct_records.values()} == {"不吃辣", "清淡"}
+    finally:
+        engine.dispose()
+
+
+def test_manual_request_replay_cannot_restore_deleted_or_edited_text() -> None:
+    engine, provider = _prepare()
+    try:
+        with Session(engine) as session:
+            user, _ = _user_and_run(session)
+            service = _service(session, provider)
+            owner = user.id
+
+            def add(request_id: uuid.UUID):
+                return service.create_direct(
+                    user_id=owner, category="avoidance", canonical_text="不吃香菜",
+                    manual_request_id=request_id,
+                )
+
+            first, second = uuid.uuid4(), uuid.uuid4()
+            original = add(first)
+            assert original.source_kind == "user_maintained"
+            assert add(first).id == original.id == add(uuid.uuid4()).id
+            service.update_memory(memory_id=original.id, user_id=owner, canonical_text="不吃花生")
+            with pytest.raises(MemoryUnavailable):
+                add(first)
+            assert original.canonical_text == "不吃花生"
+
+            replacement = add(second)
+            assert replacement.id != original.id
+            service.delete_memory(memory_id=replacement.id, user_id=owner)
+            with pytest.raises(MemoryUnavailable):
+                add(second)
+            assert [m.id for m in service.list_memories(user_id=owner)] == [original.id]
+            new = add(uuid.uuid4())
+            assert new.id != replacement.id
+            assert new.request_key_digest != replacement.request_key_digest
+            assert service.process_due_provisioning() == (2, 0)
     finally:
         engine.dispose()

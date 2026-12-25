@@ -10,62 +10,30 @@ from langgraph.checkpoint.memory import InMemorySaver
 from app.agent.graph import GRAPH_VERSION, MealAnalysisGraph
 from app.agent.service import AgentService
 from app.agent.state import AgentNextAction, AgentRuntimeStatus, MealAgentState
-from app.agent.tools import NutritionServiceToolAdapter
-from app.nutrition.schemas import (
-    NutritionAction,
-    NutritionValidationResult,
-    NutritionValues,
-    QualifiedFood,
-)
-from app.nutrition.service import NutritionService
 from app.providers.reasoning.dto import ParsedMealDTO
 from app.providers.reasoning.fake import FakeReasoningModelProvider
 
 
-class Repository:
-    def __init__(self):
-        self.food = QualifiedFood(
-            id=uuid.uuid4(),
-            canonical_name="熟鸡胸肉",
-            catalog_version="regression.v1",
-            prepared_state="cooked",
-            source_name="test-source",
-            source_url="https://example.test/chicken",
-            license_name="CC0",
-            aliases=("鸡胸肉", "熟鸡胸肉"),
-            nutrients_per_100g=NutritionValues(
-                energy_kcal="165", protein_g="31.02", fat_g="3.57", carbohydrate_g="0"
-            ),
-        )
-        self.searches = []
-
-    def search_qualified_foods(self, *, normalized_query, limit):
-        self.searches.append(normalized_query)
-        return [self.food] if normalized_query in self.food.aliases else []
-
-    def get_qualified_food(self, *, food_id, catalog_version):
-        return (
-            self.food
-            if (food_id, catalog_version) == (self.food.id, self.food.catalog_version)
-            else None
-        )
-
-
 def make_graph(*, fields=(), grams="180", blocked=False):
-    repo = Repository()
-    service = NutritionService(repository=repo)
+    class Provider(FakeReasoningModelProvider):
+        def __init__(self):
+            super().__init__()
+            self.blocked = blocked
+            self.searches = []
 
-    class Tools(NutritionServiceToolAdapter):
-        def validate_nutrition_result(self, request):
-            if blocked:
-                return NutritionValidationResult(
-                    action=NutritionAction.BLOCK,
-                    rule_id="test.block.v1",
-                    safe_message="目录校验拒绝",
-                )
-            return super().validate_nutrition_result(request)
+        async def estimate_foods(self, items):
+            self.searches.append(items)
+            response, metadata = await super().estimate_foods(items)
+            grams = Decimal(items["chicken"]["grams"])
+            nutrition = response.items[0].nutrition
+            nutrition.energy_kcal = Decimal("17000") if self.blocked else grams * Decimal("1.65")
+            nutrition.protein_g = grams * Decimal("0.31")
+            nutrition.fat_g = grams * Decimal("0.04")
+            nutrition.carbohydrate_g = Decimal("0")
+            return response, metadata
 
-    provider = FakeReasoningModelProvider()
+    provider = Provider()
+    repo = provider
     provider.queue_parse_result(
         ParsedMealDTO.model_validate(
             {
@@ -80,7 +48,7 @@ def make_graph(*, fields=(), grams="180", blocked=False):
         )
     )
     graph = MealAnalysisGraph(
-        provider=provider, tools=Tools(service=service), checkpointer=InMemorySaver()
+        provider=provider, tools=object(), checkpointer=InMemorySaver()
     )
     state = MealAgentState(
         user_id=uuid.uuid4(),
@@ -228,13 +196,7 @@ def test_block_on_correction_discards_previous_success_report():
     async def run():
         done = await graph.ainvoke(state)
         assert done.report["totals"]["energy_kcal"] == "297.0"
-        graph._tools.validate_nutrition_result = (
-            lambda request: NutritionValidationResult(
-                action=NutritionAction.BLOCK,
-                rule_id="changed-source-block",
-                safe_message="当前目录拒绝计算",
-            )
-        )
+        graph._provider.blocked = True
         failed = await graph.ainvoke(
             done, resume={"corrections": {"chicken": {"grams": "120"}}}
         )

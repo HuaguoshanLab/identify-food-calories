@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { PasswordInput } from './PasswordInput'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
@@ -114,7 +115,7 @@ export function ResetPasswordPage() {
 
   return (
     <AuthEntryPage progress="步骤 2/2" title="重置密码" description="输入邮箱收到的验证码并设置新密码。">
-      <form className="mt-6 flex flex-col gap-4" noValidate onSubmit={form.handleSubmit(onSubmit)}>
+      <form className="mt-7 flex flex-col gap-5" noValidate onSubmit={form.handleSubmit(onSubmit)}>
         {formError ? (
           <Alert variant="destructive">
             <AlertDescription>{formError}</AlertDescription>
@@ -122,21 +123,21 @@ export function ResetPasswordPage() {
           </Alert>
         ) : null}
         <div className="grid gap-2">
-          <Label htmlFor="recovery-code" className="text-base">6 位邮箱验证码</Label>
-          <Input id="recovery-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} disabled={form.formState.isSubmitting} aria-describedby={form.formState.errors.code ? 'recovery-code-error' : undefined} aria-invalid={Boolean(form.formState.errors.code)} className="h-11 text-base" {...form.register('code')} />
+          <Label htmlFor="recovery-code" className="text-sm font-semibold">6 位邮箱验证码</Label>
+          <Input id="recovery-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} disabled={form.formState.isSubmitting} aria-describedby={form.formState.errors.code ? 'recovery-code-error' : undefined} aria-invalid={Boolean(form.formState.errors.code)} className="h-12 text-base" {...form.register('code')} />
           {form.formState.errors.code ? <p id="recovery-code-error" className="text-sm text-destructive">{form.formState.errors.code.message}</p> : null}
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="recovery-password" className="text-base">新密码</Label>
-          <Input id="recovery-password" type="password" autoComplete="new-password" disabled={form.formState.isSubmitting} aria-describedby={form.formState.errors.password ? 'recovery-password-error' : undefined} aria-invalid={Boolean(form.formState.errors.password)} className="h-11 text-base" {...form.register('password')} />
+          <Label htmlFor="recovery-password" className="text-sm font-semibold">新密码</Label>
+          <PasswordInput id="recovery-password" autoComplete="new-password" disabled={form.formState.isSubmitting} aria-describedby={form.formState.errors.password ? 'recovery-password-error' : undefined} aria-invalid={Boolean(form.formState.errors.password)} className="h-12 text-base" {...form.register('password')} />
           {form.formState.errors.password ? <p id="recovery-password-error" className="text-sm text-destructive">{form.formState.errors.password.message}</p> : null}
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="recovery-confirm-password" className="text-base">确认新密码</Label>
-          <Input id="recovery-confirm-password" type="password" autoComplete="new-password" disabled={form.formState.isSubmitting} aria-describedby={form.formState.errors.confirmPassword ? 'recovery-confirm-password-error' : undefined} aria-invalid={Boolean(form.formState.errors.confirmPassword)} className="h-11 text-base" {...form.register('confirmPassword')} />
+          <Label htmlFor="recovery-confirm-password" className="text-sm font-semibold">确认新密码</Label>
+          <PasswordInput id="recovery-confirm-password" autoComplete="new-password" disabled={form.formState.isSubmitting} aria-describedby={form.formState.errors.confirmPassword ? 'recovery-confirm-password-error' : undefined} aria-invalid={Boolean(form.formState.errors.confirmPassword)} className="h-12 text-base" {...form.register('confirmPassword')} />
           {form.formState.errors.confirmPassword ? <p id="recovery-confirm-password-error" className="text-sm text-destructive">{form.formState.errors.confirmPassword.message}</p> : null}
         </div>
-        <Button disabled={form.formState.isSubmitting} className="h-11 w-full cursor-pointer text-base font-semibold" type="submit">更新密码</Button>
+        <Button disabled={form.formState.isSubmitting} className="mt-1 h-12 w-full text-base font-semibold" type="submit">更新密码</Button>
         <Link className="w-fit text-sm text-foreground underline underline-offset-4 hover:text-primary" to="/forgot-password">重新申请重置</Link>
       </form>
     </AuthEntryPage>

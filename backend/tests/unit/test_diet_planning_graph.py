@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import uuid
 from decimal import Decimal
 
@@ -11,14 +10,10 @@ import pytest
 from pydantic import ValidationError
 
 from app.agent.graph import DietPlanningGraph
-from app.agent.service import AgentService
-from app.agent.state import AgentGraphKind, DietPlanningAction, DietPlanningState, MealAgentState
+from app.agent.state import DietPlanningAction, DietPlanningState, MealAgentState
 from app.agent.tools import PlanningToolAdapter
-from app.nutrition.schemas import FoodRelation, FoodSearchCandidate, FoodSearchResult, NutritionAction
 from app.planning.schemas import (
     DailyTarget,
-    MealCompositionResult,
-    ManagedRecipeCandidate,
     MealSlot,
     PlanValidationAction,
     PlanValidationResult,
@@ -85,6 +80,10 @@ def _meal(slot: MealSlot, name: str) -> PlannedMeal:
 class FakePlanningTools(PlanningToolAdapter):
     """A narrow graph-port fake; graph tests must not reach services or repositories."""
 
+    def menu_history(self, *, user_id, thread_id):
+        from app.planning.variety import MenuHistory
+        return MenuHistory()
+
     def __init__(
         self,
         *,
@@ -98,41 +97,8 @@ class FakePlanningTools(PlanningToolAdapter):
         self.upsert_calls: list[tuple[uuid.UUID, PlanningProfileInput, str]] = []
         self.capture_calls: list[tuple[uuid.UUID, uuid.UUID, str]] = []
         self.replacement_calls: list[tuple[MealSlot, str]] = []
-        self.selected_food_calls: list[tuple[uuid.UUID | None, str | None]] = []
-        self.replaceable_food_identities: set[tuple[uuid.UUID, str]] | None = None
-        self.recipe_options: tuple[ManagedRecipeCandidate, ...] | None = None
-        self.selected_recipe_calls = []
-        self.search_result: FoodSearchResult | None = None
         self._composition_action = composition_action
         self._validation_action = validation_action
-
-    async def search_food_catalog(self, request: object) -> FoodSearchResult:
-        if self.search_result is None:
-            raise AssertionError(f"unexpected planning food search: {request!r}")
-        return self.search_result
-
-    def keep_replaceable_food_identities(
-        self,
-        *,
-        identities: tuple[tuple[uuid.UUID, str], ...],
-        affected_slot: MealSlot,
-        current_recipe_id: uuid.UUID,
-        preferences: PreferenceReview,
-    ) -> tuple[tuple[uuid.UUID, str], ...]:
-        del affected_slot, current_recipe_id, preferences
-        if self.replaceable_food_identities is None:
-            return identities
-        return tuple(identity for identity in identities if identity in self.replaceable_food_identities)
-
-    def list_replacement_recipes(self, *, food_id, catalog_version, affected_slot, **_kwargs):
-        if self.recipe_options is not None:
-            return self.recipe_options
-        return (ManagedRecipeCandidate(
-            id=uuid.uuid5(food_id, "recipe"), nutrition_item_id=food_id,
-            catalog_version=catalog_version, display_name="测试烤鱼", meal_slot=affected_slot,
-            portion_grams=Decimal("180"), portion_description="一份", method_tags=("烤",),
-            flavour_tags=("清淡",), status="enabled", revision=1,
-        ),)
 
     def calculate_daily_target(
         self, *, profile: PlanningProfileInput, preferences: PreferenceReview
@@ -149,24 +115,21 @@ class FakePlanningTools(PlanningToolAdapter):
             safe_message="目标已计算。",
         )
 
-    def compose_daily_plan(
-        self, *, user_id: uuid.UUID, target: DailyTarget, preferences: PreferenceReview, replan_count: int
-    ) -> MealCompositionResult:
-        self.compose_calls += 1
-        if self._composition_action is not PlanValidationAction.PASS:
-            return MealCompositionResult(
-                action=self._composition_action,
-                safe_message="没有可用候选。",
-            )
-        return MealCompositionResult(
-            action=PlanValidationAction.PASS,
-            meals=(
-                _meal(MealSlot.BREAKFAST, "燕麦早餐"),
-                _meal(MealSlot.LUNCH, "鸡胸肉午餐"),
-                _meal(MealSlot.DINNER, "豆腐晚餐"),
-            ),
-            safe_message="三餐已组合。",
-        )
+    async def suggest_meals(self, constraints):
+        from app.providers.reasoning.fake import FakeReasoningModelProvider
+        if constraints["replace"]:
+            self.replacement_calls.append((MealSlot(constraints["slots"][0]), constraints["intent"]))
+        else:
+            self.compose_calls += 1
+        if self._composition_action != PlanValidationAction.PASS:
+            raise ValueError("invalid model response")
+        result, metadata = await FakeReasoningModelProvider().suggest_meals(constraints)
+        names = {"breakfast": "燕麦早餐", "lunch": "鸡胸肉午餐", "dinner": "豆腐晚餐"}
+        for dish in result.meals:
+            dish.name = names[dish.slot]
+            if constraints["replace"] and constraints["replace"] != "清淡鸡丝午餐":
+                dish.name = constraints["food"] or "清淡鸡丝午餐"
+        return result, metadata
 
     def validate_daily_plan(
         self, *, target: DailyTarget, meals: tuple[PlannedMeal, ...], allow_target_relaxation: bool
@@ -191,34 +154,6 @@ class FakePlanningTools(PlanningToolAdapter):
         self.capture_calls.append((user_id, run_id, statement))
         return ()
 
-    def replace_planning_slot(
-        self,
-        *,
-        user_id: uuid.UUID,
-        target: DailyTarget,
-        preferences: PreferenceReview,
-        existing_meals: tuple[PlannedMeal, ...],
-        affected_slot: MealSlot,
-        feedback_intent: str,
-        selected_food_id: uuid.UUID | None = None,
-        selected_catalog_version: str | None = None,
-        selected_recipe_id: uuid.UUID | None = None,
-        selected_recipe_revision: int | None = None,
-        replan_count: int,
-    ) -> MealCompositionResult:
-        self.replacement_calls.append((affected_slot, feedback_intent))
-        self.selected_food_calls.append((selected_food_id, selected_catalog_version))
-        self.selected_recipe_calls.append((selected_recipe_id, selected_recipe_revision))
-        replacement = _meal(MealSlot.LUNCH, "清淡鸡丝午餐")
-        return MealCompositionResult(
-            action=PlanValidationAction.PASS,
-            meals=tuple(
-                replacement if meal.slot is affected_slot else meal for meal in existing_meals
-            ),
-            safe_message="午餐已按明确反馈替换。",
-        )
-
-
 def _state(*, preferences: PreferenceReview | None = None, save_profile: bool = False) -> DietPlanningState:
     return DietPlanningState(
         user_id=uuid.uuid4(),
@@ -239,7 +174,7 @@ def test_confirmed_profile_runs_only_through_tools_and_returns_exactly_three_saf
     tools = FakePlanningTools()
     state = _state(save_profile=True)
 
-    completed = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(state))
+    completed = asyncio.run(DietPlanningGraph(provider=tools, tools=tools).ainvoke(state))
 
     assert completed.status.value == "completed"
     assert completed.report is not None
@@ -263,7 +198,7 @@ def test_confirmed_profile_runs_only_through_tools_and_returns_exactly_three_saf
 def test_unconfirmed_preferences_stop_before_target_or_recipe_calls_and_never_persist_profile() -> None:
     tools = FakePlanningTools()
 
-    waiting = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(
+    waiting = asyncio.run(DietPlanningGraph(provider=tools, tools=tools).ainvoke(
         _state(preferences=_preferences(confirmed=False), save_profile=True)
     ))
 
@@ -276,18 +211,18 @@ def test_unconfirmed_preferences_stop_before_target_or_recipe_calls_and_never_pe
 def test_deterministic_composition_failure_stops_without_identical_retries() -> None:
     tools = FakePlanningTools(composition_action=PlanValidationAction.REPLAN)
 
-    stopped = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(_state()))
+    stopped = asyncio.run(DietPlanningGraph(provider=tools, tools=tools).ainvoke(_state()))
 
     assert stopped.status.value == "limit_reached"
     assert stopped.replan_count == 0
     assert tools.compose_calls == 1
     assert tools.validate_calls == 0
-    assert stopped.report == {"stage": "needs_input", "message": "没有可用候选。"}
+    assert stopped.report == {"stage": "needs_input", "message": "未生成符合要求的餐单，请调整偏好或稍后重试。"}
 
 
 def test_hard_validation_failure_is_not_recomputed_or_relaxed() -> None:
     tools = FakePlanningTools(validation_action=PlanValidationAction.REPLAN)
-    stopped = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(_state()))
+    stopped = asyncio.run(DietPlanningGraph(provider=tools, tools=tools).ainvoke(_state()))
     assert stopped.status.value == "limit_reached"
     assert tools.compose_calls == tools.validate_calls == 1
     assert stopped.report == {"stage": "needs_input", "message": "餐单已校验。"}
@@ -296,7 +231,7 @@ def test_hard_validation_failure_is_not_recomputed_or_relaxed() -> None:
 def test_initial_target_relaxation_completes_with_a_public_deviation() -> None:
     tools = FakePlanningTools(validation_action=PlanValidationAction.RELAX)
 
-    completed = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(_state()))
+    completed = asyncio.run(DietPlanningGraph(provider=tools, tools=tools).ainvoke(_state()))
 
     assert completed.status.value == "completed"
     assert completed.report is not None
@@ -327,10 +262,10 @@ def test_planning_and_meal_checkpoints_use_incompatible_versioned_codecs() -> No
 
 def test_explicit_lunch_feedback_replaces_only_lunch_and_captures_once() -> None:
     tools = FakePlanningTools()
-    original = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(_state()))
+    original = asyncio.run(DietPlanningGraph(provider=tools, tools=tools).ainvoke(_state()))
 
     adjusted = asyncio.run(
-        DietPlanningGraph(tools=tools).ainvoke(
+        DietPlanningGraph(provider=tools, tools=tools).ainvoke(
             original, resume={"feedback": "午餐换清淡一些"}
         )
     )
@@ -351,85 +286,29 @@ def test_explicit_lunch_feedback_replaces_only_lunch_and_captures_once() -> None
         "range_status": adjusted.report["adjustment"]["range_status"],
     }
 
-    replay = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(adjusted))
+    replay = asyncio.run(DietPlanningGraph(provider=tools, tools=tools).ainvoke(adjusted))
     assert replay == adjusted
     assert len(tools.capture_calls) == 1
 
 
-def test_nonexact_planning_substitution_waits_then_passes_only_offered_identity() -> None:
+def test_named_food_is_generated_without_catalog_and_exclusion_is_checked():
     tools = FakePlanningTools()
-    food_id = uuid.uuid4()
-    food = FoodSearchCandidate(
-        food_id=food_id, canonical_name="番茄炒蛋", catalog_version="catalog-v1", prepared_state="熟制",
-        source_name="测试目录", relation=FoodRelation.NAME_VARIANT,
-    )
-    tools.search_result = FoodSearchResult.model_construct(action=NutritionAction.ASK, query="西红柿炒鸡蛋", selected_food=None, candidates=(food,), safe_message="选择")
-    original = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(_state()))
-    waiting = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(original, resume={"feedback": "午餐换成西红柿炒鸡蛋"}))
-
-    assert waiting.status.value == "waiting_input"
-    assert waiting.pending_adjustment_slot is MealSlot.LUNCH
-    assert waiting.pending_food_query == "西红柿炒鸡蛋"
-    assert waiting.pending_food_candidates[0].food_id == food_id
-    assert "score" not in str(waiting.report)
-    completed = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(waiting, resume={"candidate_id": str(food_id), "catalog_version": "catalog-v1"}))
-
-    assert completed.status.value == "completed"
-    assert tools.selected_food_calls[-1] == (food_id, "catalog-v1")
-
-
-def test_planning_text_adapter_accepts_only_an_offered_candidate_identity() -> None:
-    tools = FakePlanningTools()
-    food_id = uuid.uuid4()
-    food = FoodSearchCandidate(
-        food_id=food_id, canonical_name="番茄炒蛋", catalog_version="catalog-v1", prepared_state="熟制",
-        source_name="测试目录", relation=FoodRelation.NAME_VARIANT,
-    )
-    tools.search_result = FoodSearchResult.model_construct(action=NutritionAction.ASK, query="西红柿炒鸡蛋", selected_food=None, candidates=(food,), safe_message="选择")
-    original = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(_state()))
-    waiting = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(original, resume={"feedback": "午餐换成西红柿炒鸡蛋"}))
-
-    class StateReader:
-        async def aget_state(self, _thread_id):
-            return waiting
-
-    graph = StateReader()
-    service = AgentService(repository=object())
-    text = json.dumps({"candidate_id": str(food_id), "catalog_version": "catalog-v1"})
-    payload = asyncio.run(service.resume_payload_for_text(graph=graph, thread_id=waiting.thread_id, text=text, graph_kind=AgentGraphKind.DIET_PLANNING))
-    invalid = asyncio.run(service.resume_payload_for_text(graph=graph, thread_id=waiting.thread_id, text=json.dumps({"candidate_id": str(food_id), "catalog_version": "catalog-v1", "score": 1}), graph_kind=AgentGraphKind.DIET_PLANNING))
-
-    assert payload == {"candidate_id": str(food_id), "catalog_version": "catalog-v1"}
-    assert invalid is None
-
-
-def test_planning_substitution_hides_catalog_hits_without_an_enabled_recipe_for_the_slot() -> None:
-    tools = FakePlanningTools()
-    food_id = uuid.uuid4()
-    food = FoodSearchCandidate(
-        food_id=food_id, canonical_name="辣椒炒肉", catalog_version="catalog-v1", prepared_state="熟制",
-        source_name="测试目录", relation=FoodRelation.SAME_CLASS,
-    )
-    tools.search_result = FoodSearchResult.model_construct(action=NutritionAction.ASK, query="西红柿炒鸡蛋", selected_food=None, candidates=(food,), safe_message="选择")
-    tools.replaceable_food_identities = set()
-    original = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(_state()))
-
-    waiting = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(original, resume={"feedback": "午餐换成西红柿炒鸡蛋"}))
-
-    assert waiting.status.value == "waiting_input"
-    assert waiting.pending_food_candidates == ()
-    assert waiting.report == {
-        "stage": "needs_input",
-        "message": "没有找到支持午餐的已启用菜谱，请更换菜名或先在菜谱管理中新增。",
-    }
+    graph = DietPlanningGraph(provider=tools, tools=tools)
+    initial = asyncio.run(graph.ainvoke(_state()))
+    replaced = asyncio.run(graph.ainvoke(initial, resume={"feedback": "午餐换成新创蔬菜汤"}))
+    assert replaced.meals[1].display_name == "新创蔬菜汤"
+    assert replaced.meals[0] == initial.meals[0]
+    blocked = asyncio.run(graph.ainvoke(initial, resume={"feedback": "午餐换成花生汤"}))
+    assert blocked.status.value == "limit_reached"
+    assert "meals" not in blocked.report
 
 
 def test_ambiguous_feedback_requires_a_closed_three_slot_choice_and_invalid_resume_is_noop() -> None:
     tools = FakePlanningTools()
-    original = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(_state()))
+    original = asyncio.run(DietPlanningGraph(provider=tools, tools=tools).ainvoke(_state()))
 
     waiting = asyncio.run(
-        DietPlanningGraph(tools=tools).ainvoke(original, resume={"feedback": "换清淡"})
+        DietPlanningGraph(provider=tools, tools=tools).ainvoke(original, resume={"feedback": "换清淡"})
     )
 
     assert waiting.status.value == "waiting_input"
@@ -439,7 +318,7 @@ def test_ambiguous_feedback_requires_a_closed_three_slot_choice_and_invalid_resu
         "input_choices": ["breakfast", "lunch", "dinner"],
     }
     invalid = asyncio.run(
-        DietPlanningGraph(tools=tools).ainvoke(waiting, resume={"slot": "snack"})
+        DietPlanningGraph(provider=tools, tools=tools).ainvoke(waiting, resume={"slot": "snack"})
     )
     assert invalid is waiting
     assert tools.replacement_calls == []
@@ -447,12 +326,12 @@ def test_ambiguous_feedback_requires_a_closed_three_slot_choice_and_invalid_resu
 
 def test_adjustment_relaxes_only_energy_or_macro_and_fourth_command_skips_composition() -> None:
     tools = FakePlanningTools()
-    original = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(_state()))
+    original = asyncio.run(DietPlanningGraph(provider=tools, tools=tools).ainvoke(_state()))
     current = original
 
     for _ in range(3):
         current = asyncio.run(
-            DietPlanningGraph(tools=tools).ainvoke(
+            DietPlanningGraph(provider=tools, tools=tools).ainvoke(
                 current, resume={"feedback": "午餐换清淡一些"}
             )
         )
@@ -463,7 +342,7 @@ def test_adjustment_relaxes_only_energy_or_macro_and_fourth_command_skips_compos
     assert current.report["adjustment"]["changed_slots"] == ["lunch"]
     calls_before_fourth = len(tools.replacement_calls)
     fourth = asyncio.run(
-        DietPlanningGraph(tools=tools).ainvoke(
+        DietPlanningGraph(provider=tools, tools=tools).ainvoke(
             current, resume={"feedback": "午餐换清淡一些"}
         )
     )
@@ -478,11 +357,11 @@ def test_adjustment_relaxes_only_energy_or_macro_and_fourth_command_skips_compos
 
 def test_relaxation_projection_contains_only_energy_or_macro_range_details() -> None:
     initial_tools = FakePlanningTools()
-    original = asyncio.run(DietPlanningGraph(tools=initial_tools).ainvoke(_state()))
+    original = asyncio.run(DietPlanningGraph(provider=initial_tools, tools=initial_tools).ainvoke(_state()))
     adjusting_tools = FakePlanningTools(validation_action=PlanValidationAction.RELAX)
 
     adjusted = asyncio.run(
-        DietPlanningGraph(tools=adjusting_tools).ainvoke(
+        DietPlanningGraph(provider=adjusting_tools, tools=adjusting_tools).ainvoke(
             original, resume={"feedback": "午餐换清淡一些"}
         )
     )
@@ -491,81 +370,6 @@ def test_relaxation_projection_contains_only_energy_or_macro_range_details() -> 
     relaxation = adjusted.report["adjustment"]["relaxation"]
     assert relaxation["metric"] in {"energy_kcal", "carbohydrate_g", "protein_g", "fat_g"}
     assert set(relaxation) == {"metric", "original_range", "plan_value", "deviation", "reason"}
-
-
-def _recipe_waiting_state():
-    tools = FakePlanningTools()
-    food_id = uuid.uuid4()
-    candidate = FoodSearchCandidate(food_id=food_id, canonical_name="烤鱼", catalog_version="catalog-v1", source_name="测试目录", relation=FoodRelation.NAME_VARIANT)
-    tools.search_result = FoodSearchResult.model_construct(action=NutritionAction.ASK, query="烤鱼", selected_food=None, candidates=(candidate,), safe_message="选择")
-    first = tools.list_replacement_recipes(food_id=food_id, catalog_version="catalog-v1", affected_slot=MealSlot.LUNCH)[0]
-    second = first.model_copy(update={"id": uuid.uuid4(), "portion_grams": Decimal("200"), "method_tags": ("蒸",)})
-    tools.recipe_options = (first, second)
-    graph = DietPlanningGraph(tools=tools)
-    original = asyncio.run(graph.ainvoke(_state()))
-    food_wait = asyncio.run(graph.ainvoke(original, resume={"feedback": "午餐换成烤鱼"}))
-    recipe_wait = asyncio.run(graph.ainvoke(food_wait, resume={"candidate_id": str(food_id), "catalog_version": "catalog-v1"}))
-    return tools, original, recipe_wait
-
-
-def test_multiple_recipes_wait_without_composition_then_restore_and_replace_selected_recipe():
-    tools, original, waiting = _recipe_waiting_state()
-    assert waiting.report["stage"] == "recipe_clarification"
-    assert len(waiting.pending_recipe_candidates) == 2
-    assert waiting.meals == original.meals
-    assert waiting.preferences == original.preferences
-    assert waiting.replan_count == original.replan_count
-    assert tools.replacement_calls == []
-    restored = DietPlanningState.model_validate_json(waiting.model_dump_json())
-    chosen = restored.pending_recipe_candidates[1]
-    completed = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(restored, resume={"recipe_id": str(chosen.recipe_id), "recipe_revision": chosen.revision}))
-    assert tools.selected_recipe_calls == [(chosen.recipe_id, chosen.revision)]
-    assert completed.meals[0] == original.meals[0]
-    assert completed.meals[2] == original.meals[2]
-    assert completed.preferences == original.preferences
-    assert completed.replan_count == original.replan_count + 1
-    assert completed.pending_recipe_candidates == ()
-
-
-@pytest.mark.parametrize("change", ["unknown", "revision", "disabled", "updated"])
-def test_recipe_selection_rejects_unoffered_or_changed_recipe(change):
-    tools, original, waiting = _recipe_waiting_state()
-    chosen = waiting.pending_recipe_candidates[0]
-    payload = {"recipe_id": str(chosen.recipe_id), "recipe_revision": chosen.revision}
-    if change == "unknown":
-        payload["recipe_id"] = str(uuid.uuid4())
-    elif change == "revision":
-        payload["recipe_revision"] = 99
-    elif change == "disabled":
-        tools.recipe_options = ()
-    else:
-        tools.recipe_options = (tools.recipe_options[0].model_copy(update={"revision": 2}),)
-    result = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(waiting, resume=payload))
-    assert tools.replacement_calls == []
-    assert result.meals == original.meals
-    assert result.replan_count == original.replan_count
-    if change == "updated":
-        assert result.pending_recipe_candidates[0].revision == 2
-    if change == "disabled":
-        assert result.pending_recipe_candidates == ()
-        assert result.report["stage"] == "needs_input"
-
-
-def test_recipe_selection_text_contract_rejects_internal_fields_and_boolean_revision():
-    _, _, waiting = _recipe_waiting_state()
-    class StateReader:
-        async def aget_state(self, _thread_id):
-            return waiting
-
-    graph = StateReader()
-    service = AgentService(repository=object())
-    chosen = waiting.pending_recipe_candidates[0]
-    payload = {"recipe_id": str(chosen.recipe_id), "recipe_revision": chosen.revision}
-    def parse(value):
-        return asyncio.run(service.resume_payload_for_text(graph=graph, thread_id=waiting.thread_id, text=json.dumps(value), graph_kind=AgentGraphKind.DIET_PLANNING))
-    assert parse(payload) == payload
-    assert parse({**payload, "food_id": str(chosen.food_id)}) is None
-    assert parse({**payload, "recipe_revision": True}) is None
 
 
 def test_temporary_adjustment_preferences_are_applied_to_the_current_plan_once() -> None:
@@ -579,13 +383,14 @@ def test_temporary_adjustment_preferences_are_applied_to_the_current_plan_once()
                 CapturedPreferenceSummary(category="stable_preference", canonical_text="清淡", scope="current_plan"),
             )
 
-        def replace_planning_slot(self, **kwargs):
-            assert kwargs["preferences"].exclusions == ("花生", "辣")
-            assert kwargs["preferences"].taste_preferences == ("清淡",)
-            return super().replace_planning_slot(**kwargs)
+        async def suggest_meals(self, constraints):
+            if constraints["replace"]:
+                assert constraints["exclusions"] == ("花生", "辣")
+                assert constraints["tastes"] == ("清淡",)
+            return await super().suggest_meals(constraints)
 
     tools = TemporaryTools()
-    graph = DietPlanningGraph(tools=tools)
+    graph = DietPlanningGraph(provider=tools, tools=tools)
     original = asyncio.run(graph.ainvoke(_state()))
     adjusted = asyncio.run(graph.ainvoke(original, resume={"feedback": "今天午餐换清淡一些，不吃辣"}))
     assert adjusted.status.value == "completed"
@@ -608,7 +413,7 @@ def test_range_relaxation_reuses_meals_without_spending_adjustment_count():
                 safe_message="能量目标存在偏差。",
             )
     tools = RangeMissTools()
-    completed = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(_state()))
+    completed = asyncio.run(DietPlanningGraph(provider=tools, tools=tools).ainvoke(_state()))
     assert completed.status.value == "completed"
     assert completed.replan_count == 0
     assert tools.compose_calls == 1
@@ -621,7 +426,7 @@ def test_exhausted_tool_budget_stops_before_another_domain_call():
     tools = FakePlanningTools()
     state = _state()
     state = state.model_copy(update={"budget": state.budget.model_copy(update={"tool_calls": 12})})
-    stopped = asyncio.run(DietPlanningGraph(tools=tools).ainvoke(state))
+    stopped = asyncio.run(DietPlanningGraph(provider=tools, tools=tools).ainvoke(state))
     assert stopped.status.value == "limit_reached"
     assert tools.target_calls == tools.compose_calls == tools.validate_calls == 0
 
@@ -630,3 +435,67 @@ def test_exhausted_tool_budget_stops_before_another_domain_call():
 def test_hard_constraint_cannot_offer_relaxation(rule):
     with pytest.raises(ValidationError, match="only target range"):
         PlanValidationResult(action=PlanValidationAction.REPLAN, rule_id=rule, relaxation_available=True, safe_message="不可放宽。")
+
+
+@pytest.mark.parametrize("recover", [True, False])
+def test_repeated_menu_only_retries_once_before_validation(recover):
+    from app.planning.variety import MealHint, MenuHistory
+
+    calls = []
+    state = _state()
+
+    class RepeatingTools(FakePlanningTools):
+        def menu_history(self, *, user_id, thread_id):
+            assert (user_id, thread_id) == (state.user_id, state.thread_id)
+            return MenuHistory(
+                previous=(MealHint("breakfast", "牛奶燕麦粥", "煮"),),
+                recent=(MealHint("lunch", "虾仁面", "煮"),),
+            )
+
+        async def suggest_meals(self, constraints):
+            calls.append(constraints)
+            result, metadata = await super().suggest_meals(constraints)
+            if recover and len(calls) == 2:
+                result.meals[0].name = "小米粥"
+            return result, metadata
+
+    tools = RepeatingTools()
+    result = asyncio.run(DietPlanningGraph(provider=tools, tools=tools).ainvoke(state))
+    assert len(calls) == result.budget.model_calls == 2
+    assert calls[0]["previous"] == [{"slot": "breakfast", "name": "牛奶燕麦粥", "method": "煮", "staple": "porridge"}]
+    assert calls[0]["recent"][0]["name"] == "虾仁面"
+    assert sum(m["energy_kcal"] for m in calls[0]["portion_guide"].values()) == 1800
+    assert "rejected" not in calls[0]
+    assert calls[1]["rejected"] == [{"slot": "breakfast", "name": "燕麦早餐"}]
+    if recover:
+        assert result.status.value == "completed" and tools.validate_calls == 1
+        assert result.report["meals"][0]["display_name"] == "小米粥"
+    else:
+        assert result.status.value == "limit_reached" and tools.validate_calls == 0
+        assert "过于相似" in result.report["message"]
+        assert "meals" not in result.report
+
+
+def test_menu_variety_blocks_cosmetic_changes_and_same_day_copies():
+    from app.planning.variety import MealHint, MenuHistory, repeated_slots
+
+    history = MenuHistory(
+        previous=(
+            MealHint("breakfast", "小米粥配茶叶蛋和凉拌黄瓜", "煮"),
+            MealHint("lunch", "番茄牛腩配米饭和清炒油菜", "炖"),
+            MealHint("dinner", "清蒸鲈鱼配杂粮饭和蒜蓉西兰花", "蒸"),
+        ),
+        earlier_today=(MealHint("dinner", "虾仁炒面", "炒"), MealHint("lunch", "土豆炖牛肉", "炖")),
+        recent=(MealHint("lunch", "香菇豆腐面", "煮"),),
+    )
+    proposed = (
+        MealHint("breakfast", "小米粥配蒸南瓜和鸡蛋", "煮"),
+        MealHint("lunch", "番茄鸡胸肉配糙米饭和清炒西兰花", "炒"),
+        MealHint("dinner", "清蒸鲈鱼配冬瓜汤和杂粮饭", "蒸"),
+    )
+    assert repeated_slots(proposed, history) == ["breakfast", "lunch", "dinner"]
+    assert repeated_slots(proposed, history, rotate_staples=False) == ["breakfast", "dinner"]
+    assert repeated_slots((MealHint("lunch", "虾仁·炒面", "炒"),), history) == ["lunch"]
+    assert repeated_slots((MealHint("dinner", "番茄滑虾配馒头", "炒"),), history) == ["dinner"]
+    assert repeated_slots((MealHint("lunch", "香菇豆腐面", "煮"),), history) == []
+    assert repeated_slots((history.previous[1],), history, specific_request=True) == ["lunch"]

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import uuid
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -109,6 +110,20 @@ def test_completed_report_can_be_confirmed_updated_and_deleted_without_deleting_
                 updated = client.patch(f"/api/v1/meal-records/{record['id']}", json={"consumed_at": changed_time, "time_zone": "UTC"}, headers=headers)
                 assert updated.status_code == 200 and updated.json()["id"] == record["id"] and updated.json()["energy_kcal"] == record["energy_kcal"]
                 assert updated.json()["meal_slot"] == "breakfast"
+                assert report_catalog_version == "ai-estimate.v1"
+                # Round-trip through a small portion to catch cumulative rounding errors.
+                for grams, energy in [("150", "195"), ("1", "1.3"), ("100", "130")]:
+                    path = f"/api/v1/meal-records/{record['id']}"
+                    correction = client.patch(path, headers=headers, json={
+                        "consumed_at": changed_time, "time_zone": "UTC",
+                        "items": [{"item_id": record["items"][0]["id"], "grams": grams}],
+                    })
+                    assert correction.status_code == 200, correction.text
+                    current = client.get(path, headers=headers).json()
+                    assert Decimal(current["energy_kcal"]) == Decimal(energy)
+                    assert Decimal(current["items"][0]["grams"]) == Decimal(grams)
+                for field in ("protein_g", "fat_g", "carbohydrate_g"):
+                    assert Decimal(current[field]) == Decimal(record[field])
                 changed_slot = client.patch(f"/api/v1/meal-records/{record['id']}", json={"consumed_at": changed_time, "time_zone": "UTC", "meal_slot": "snack"}, headers=headers)
                 assert changed_slot.status_code == 200 and changed_slot.json()["meal_slot"] == "snack"
                 assert client.get(f"/api/v1/meal-records/{record['id']}", headers=headers).json()["meal_slot"] == "snack"

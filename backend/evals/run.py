@@ -30,7 +30,7 @@ def run(
 ) -> dict[str, Any]:
     from sqlalchemy import create_engine
     from sqlalchemy.engine import make_url
-    from sqlalchemy.orm import Session, sessionmaker
+    from sqlalchemy.orm import sessionmaker
     from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
     from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
     from app.core.config import Settings, validate_test_database_configuration
@@ -39,6 +39,8 @@ def run(
     dataset_hash = file_hash(dataset_path)
     responses_hash = file_hash(responses) if responses else None
     dataset = load_dataset(dataset_path)
+    if any(c.suite == "search" for c in dataset.cases):
+        raise ContractError("Catalog search was retired. Archived evidence is read-only.")
     if (dataset.evidence == "synthetic") != (responses is None):
         raise ContractError(
             "model evaluation requires captured real responses; fake regression requires synthetic cases"
@@ -59,27 +61,6 @@ def run(
     factory = sessionmaker(engine, expire_on_commit=False)
     observations = {}
     try:
-        if any(c.suite == "search" for c in dataset.cases):
-            from evals.food_search.evaluate import build_release
-
-            with engine.connect() as conn, conn.begin() as transaction:
-                with Session(
-                    bind=conn, join_transaction_mode="create_savepoint"
-                ) as session:
-                    search = build_release(session=session)
-                transaction.rollback()
-            for row in search["cases"]:
-                direct = row["graph_semantics"]["direct"]
-                ranking = (
-                    [direct["selected_id"]]
-                    if direct["selected_id"]
-                    else direct["candidate_ids"]
-                )
-                observations[row["case_id"]] = {
-                    "assertions": row["assertions"],
-                    "ranking": ranking,
-                    "graph_semantics": row["graph_semantics"],
-                }
         conninfo = (
             make_url(url)
             .set(drivername="postgresql")
@@ -94,8 +75,6 @@ def run(
                 conninfo, serde=serde
             ) as saver:
                 for case in dataset.cases:
-                    if case.suite == "search":
-                        continue
                     try:
                         if case.suite == "meal":
                             result = await execute_meal(

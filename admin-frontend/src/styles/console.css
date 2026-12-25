@@ -1,0 +1,88 @@
+/* Shared console surfaces and interactive states. */
+@layer components {
+  .admin-page {
+    width: min(100%, 1440px);
+    margin-inline: auto;
+    padding: clamp(16px, 2.35vw, 36px);
+    display: grid;
+    gap: 20px;
+    grid-template-columns: minmax(0,1fr);
+    align-content: start;
+  }
+  .page-title, .panel-title, .pager {
+    display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+  }
+  .page-title h1 { font-size: 1.625rem; line-height:1.4; font-weight:700; letter-spacing:-.025em }
+  .page-title p { color:var(--muted-foreground); font-size:.875rem; margin-top:4px }
+  .panel, .filter-panel {
+    min-width:0; border-radius:16px; border:1px solid var(--border);
+    background:var(--card); box-shadow:0 2px 4px rgb(26 57 49 / .025);
+  }
+  .panel-title { padding:18px 20px; }
+  .panel-title h2 {font-size:1rem; font-weight:650}
+  .filter-panel { padding:18px 20px; display:grid; gap:14px }
+  .field-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr)); gap:14px; align-items:end }
+  .filter-panel label, .admin-field { display:grid; gap:6px; font-size: .8125rem; font-weight:550; color:#3a514a; min-width:0 }
+  .field-input, .filter-panel :is(input,select), .admin-dialog :is(textarea,input:not([type="checkbox"])) {
+    min-width:0; width:100%; height:42px; padding:0 12px; border:1px solid #cddbd5;
+    border-radius:9px; color:var(--foreground); background:white; font-size:.875rem; font-weight:400;
+    transition: border-color .15s,box-shadow .15s;
+  }
+  .admin-dialog textarea {height:auto; min-height:84px; padding:10px 12px; resize:vertical}
+  .field-input:focus, .filter-panel :is(input,select):focus, .admin-dialog :is(textarea,input:not([type="checkbox"])):focus {
+    border-color:var(--primary); outline:none; box-shadow:0 0 0 3px #16624b1a;
+  }
+  .field-input[aria-invalid="true"], .admin-dialog [aria-invalid="true"] {border-color:#b52c27}
+  .btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px;
+    padding:8px 14px; background:white; border:1px solid #d7e1dc; border-radius:10px;
+    font-size:.875rem; font-weight:550; line-height:1.4; color:#27483d;
+    transition:background .16s,border-color .16s, color .16s;
+  }
+  .btn svg {width:16px;height:16px;flex-shrink:0}
+  .btn:hover:not(:disabled) { background:#eef7f2; border-color:#b8d4c8 }
+  .btn-primary { background:var(--primary); border-color:var(--primary); color:white }
+  .btn-primary:hover:not(:disabled) { background:#0c503b; border-color:#0c503b }
+  .btn-quiet { background:transparent; color:var(--primary); border-color:transparent; padding-inline:8px }
+  .btn-danger { color:#ad332c; border-color:#edcfca }
+  .btn-danger:hover:not(:disabled) { color:#8c231e; background:#fff1ef; border-color:#dfb4ae }
+  .btn:disabled {color:#81918b; border-color:var(--border); background:#f6f8f7}
+  .status-tag {
+    display:inline-flex; align-items:center; gap:6px; white-space:nowrap; font-size:12px;
+    font-weight:550; padding:4px 9px; border-radius:99px; color:#495e57; background:#eff3f2;
+  }
+  .status-tag::before {content:"";width:6px;height:6px;background:currentColor;border-radius:50%}
+  .status-tag[data-tone="success"] { color:#126248; background:#e1f5eb }
+  .status-tag[data-tone="warning"] { color:#8c4e10; background:#fff2d9 }
+  .status-tag[data-tone="danger"] { color:#a42f2d; background:#fff0ec }
+  .admin-error, .admin-notice {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;
+    padding:12px 16px; border-radius:10px; color:#a32e26; background:#fff0eb; font-size:.875rem}
+  .admin-notice { color:var(--primary); background:#e2f4eb }
+  .data-scroll { min-width:0; overflow:auto; max-height: min(66dvh,820px); border-radius:14px 14px 0 0 }
+  .data-table {width:100%; text-align:left; font-size:.875rem; font-variant-numeric:tabular-nums; line-height:1.55}
+  .data-table thead {position:sticky; top:0; z-index:1; background:#f4f8f6; color:#556c65; font-size:13px}
+  .data-table th {font-weight:600; padding:13px 16px;white-space:nowrap}
+  .data-table td {padding:15px 16px; border-top:1px solid #eaf0ed; overflow-wrap:anywhere}
+  .data-table tbody tr:hover, .data-table tbody tr:focus-within {background:#f6faf8}
+  .pager {padding:13px 18px; border-top:1px solid var(--border); font-size:13px; color:var(--muted-foreground)}
+  .pager button {min-height:36px;min-width:36px; padding:6px}
+  .icon-box {display:inline-grid;place-items:center;flex-shrink:0;width:40px;height:40px;border-radius:12px;background:#e1f3ea;color:var(--primary)}
+  .icon-box svg {width:20px;height:20px}
+  .admin-dialog {width:100%;max-height:calc(100dvh - 32px);overflow-y:auto;border-radius:18px;overscroll-behavior:contain}
+  .auth-stage {display:grid;min-height:100dvh;place-items:center;padding:20px;background:radial-gradient(ellipse at top,#dcefe5,transparent 68%),#f5f8f6}
+  .auth-panel {width:min(100%,432px);padding:clamp(22px,4vw,38px);border-radius:24px;border:1px solid #dce8e1;background:white;box-shadow:0 20px 70px #153c2f0c}
+  @media (max-width:700px) {
+    .admin-page { gap:16px }
+    .page-title h1 {font-size:1.375rem}
+    .filter-panel,.panel-title {padding:14px}
+    .data-table :is(th,td){padding:12px}
+    .pager {padding:12px}
+    .field-input,.filter-panel :is(input,select),.admin-dialog :is(textarea,input:not([type="checkbox"])) {font-size:1rem}
+    .btn {min-height:44px}
+  }
+}
+button:not(:disabled),select:not(:disabled),summary {cursor:pointer}
+button:disabled {cursor:not-allowed}
+input[type="checkbox"] {accent-color:var(--primary)}
+:focus-visible {outline-offset:-2px}
+::selection {background:#c7eddd;color:#10382d}

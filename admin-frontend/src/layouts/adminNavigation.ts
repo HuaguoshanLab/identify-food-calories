@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { BookOpen, ClipboardList, Gauge, History, Salad, Settings2, ShieldCheck, Users, Waypoints } from 'lucide-react'
+import { ClipboardList, Gauge, History, Settings2, ShieldCheck, Users } from 'lucide-react'
 
 export type AdminNavigationItem = Readonly<{
   icon: LucideIcon
@@ -15,25 +15,8 @@ export type AdminNavigationGroup = Readonly<{
 
 export const adminNavigation: readonly AdminNavigationGroup[] = [
   {
-    id: 'system-management',
-    label: '系统管理',
-    items: [
-      { icon: Users, label: '管理员管理', to: '/admin/users' },
-      { icon: ShieldCheck, label: '角色管理', to: '/admin/roles' },
-    ],
-  },
-  {
     id: 'workspace',
     items: [{ icon: Gauge, label: '运行概览', to: '/admin/overview' }],
-  },
-  {
-    id: 'content',
-    label: '内容管理',
-    items: [
-      { icon: Salad, label: '营养目录', to: '/admin/catalog' },
-      { icon: BookOpen, label: '菜谱管理', to: '/admin/recipes' },
-      { icon: Waypoints, label: '向量检索', to: '/admin/vector-retrieval' },
-    ],
   },
   {
     id: 'operations',
@@ -44,18 +27,19 @@ export const adminNavigation: readonly AdminNavigationGroup[] = [
       { icon: History, label: '操作审计', to: '/admin/audit' },
     ],
   },
+  {
+    id: 'system-management',
+    label: '系统管理',
+    items: [
+      { icon: Users, label: '管理员管理', to: '/admin/users' },
+      { icon: ShieldCheck, label: '角色管理', to: '/admin/roles' },
+    ],
+  },
 ] as const
 
 const allNavigationItems = adminNavigation.flatMap((group) => group.items)
 
 export function adminRouteMeta(pathname: string) {
-  if (pathname.startsWith('/admin/catalog/') && pathname.endsWith('/lifecycle')) {
-    return {
-      breadcrumbs: ['内容管理', '营养目录', '审核与发布'],
-      label: '目录审核与发布',
-    }
-  }
-
   const item = allNavigationItems.find(({ to }) => pathname === to)
   const group = adminNavigation.find(({ items }) => items.some(({ to }) => to === item?.to))
 

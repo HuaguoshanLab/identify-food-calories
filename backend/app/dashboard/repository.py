@@ -9,13 +9,14 @@ from decimal import Decimal
 from typing import cast
 
 from sqlalchemy import and_, func, or_, select, text
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import Session
 
 from app.dashboard.models import WeeklyReviewResult
 from app.dashboard.ports import DashboardTimezone
 from app.dashboard.schemas import DashboardHistoryCursor, DashboardHistoryRecord, DashboardNutritionTotals
 from app.dashboard.weekly_review_dto import WeeklyReviewCacheKey
-from app.records.models import DashboardTimezonePreference, MealRecord
+from app.records.models import DashboardTimezonePreference, MealRecord, MealRecordItem
 
 
 @dataclass(frozen=True)
@@ -91,13 +92,9 @@ class SqlAlchemyDashboardRepository:
                     ),
                 )
             )
-        rows = list(
-            self._session.scalars(
-                statement.order_by(
-                    MealRecord.consumed_local_date.desc(), MealRecord.consumed_at.desc(), MealRecord.id.desc()
-                ).limit(limit)
-            )
-        )
+        rows = self._session.execute(statement.order_by(
+            MealRecord.consumed_local_date.desc(), MealRecord.consumed_at.desc(), MealRecord.id.desc()
+        ).limit(limit))
         # The SQL predicate excludes NULL local dates, so this narrowed view is safe for cursor construction.
         return [cast(DashboardHistoryRecord, row) for row in rows]
 
@@ -158,7 +155,17 @@ class SqlAlchemyDashboardRepository:
 
     @staticmethod
     def _active_local_record_statement(*, user_id: uuid.UUID):
-        return select(MealRecord).where(
+        # Keep one row per meal for keyset pagination, even for an empty or multi-item meal.
+        names = select(func.array_agg(aggregate_order_by(MealRecordItem.display_name, MealRecordItem.position))).where(
+            MealRecordItem.record_id == MealRecord.id,
+            MealRecordItem.user_id == user_id,
+            MealRecordItem.deleted_at.is_(None),
+        ).scalar_subquery()
+        return select(
+            MealRecord.id, MealRecord.consumed_at, MealRecord.consumed_local_date, MealRecord.meal_slot,
+            MealRecord.energy_kcal, MealRecord.protein_g, MealRecord.fat_g, MealRecord.carbohydrate_g,
+            names.label("food_names"),
+        ).where(
             MealRecord.user_id == user_id,
             MealRecord.deleted_at.is_(None),
             MealRecord.consumed_local_date.is_not(None),

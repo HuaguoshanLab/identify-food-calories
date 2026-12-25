@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from app.providers.reasoning.dto import (
+    FoodEstimatesDTO, MealSuggestionsDTO,
     ApplyCorrectionRequest,
     ApplyCorrectionResult,
     CorrectionDTO,
@@ -181,6 +182,60 @@ class FakeReasoningModelProvider:
                 latency_ms=metadata.latency_ms,
             )
         )
+
+
+    async def estimate_foods(self, items: dict[str, dict[str, str]]) -> tuple[FoodEstimatesDTO, ProviderCallMetadataDTO]:
+        # Synthetic responses only. These values are never used by the live provider.
+        fixtures = {
+            "鸡胸肉": ("165", "31", "3.6", "0"),
+            "水煮蛋": ("155", "12.6", "10.6", "1.1"),
+            "米饭": ("130", "2.69", "0.28", "28.17"),
+        }
+        portions = {("米饭", "半碗"): "75", ("水煮蛋", "一个"): "50"}
+        estimates = []
+        for key, food in items.items():
+            estimated = portions.get((food["food"], food.get("portion", "")))
+            grams = food.get("grams", estimated)
+            nutrition = None if not grams or food["food"] == "火星菜" else {
+                metric: (Decimal(value) * Decimal(grams) / 100).quantize(Decimal("0.1"))
+                for metric, value in zip(("energy_kcal", "protein_g", "fat_g", "carbohydrate_g"),
+                                         fixtures.get(food["food"], ("130", "2.7", "0.3", "28.2")), strict=True)
+            }
+            estimates.append({"item_id": key, "nutrition": nutrition, "estimated_grams": estimated})
+        return FoodEstimatesDTO.model_validate({"items": estimates}), _metadata()
+
+    async def suggest_meals(self, constraints: dict[str, object]) -> tuple[MealSuggestionsDTO, ProviderCallMetadataDTO]:
+        # Fixed, intentionally bounded fixture exercises both target mismatch and acceptance.
+        names = {"breakfast": ("鸡蛋燕麦粥", 400), "lunch": ("鸡肉蔬菜饭", 550),
+                 "dinner": ("番茄牛肉面", 480), "snack": ("酸奶", 100)}
+        previous = constraints.get("previous")
+        if isinstance(previous, list) and any(meal["name"] == "鸡蛋燕麦粥" for meal in previous):
+            names.update(breakfast=("全麦吐司配牛奶", 400), lunch=("香煎虾仁荞麦面", 550),
+                         dinner=("菌菇豆腐配杂粮饭", 480))
+        elif isinstance(previous, list) and any(meal["name"] == "全麦吐司配牛奶" for meal in previous):
+            names.update(breakfast=("小米南瓜粥", 400), lunch=("牛肉土豆饭", 550),
+                         dinner=("彩椒鸡丝卷", 480))
+        elif isinstance(previous, list) and any(meal["name"] == "小米南瓜粥" for meal in previous):
+            names.update(breakfast=("玉米配酸奶", 400), lunch=("香菇豆腐面", 550),
+                         dinner=("西芹虾仁饭", 480))
+        meals = []
+        slots = constraints["slots"]
+        if not isinstance(slots, list):
+            raise ValueError("missing meal slots")
+        target = constraints["target"]
+        if not isinstance(target, dict):
+            raise ValueError("missing target")
+        for slot in slots:
+            name, grams = names[slot]
+            if Decimal(str(target["energy_kcal"]["upper"])) < 1700:
+                grams = round(grams * 0.82)
+            if constraints.get("replace"):
+                name = str(constraints.get("food") or "") or ("清蒸鱼配米饭" if constraints["replace"] != "清蒸鱼配米饭" else "豆腐蔬菜饭")
+            meals.append({"slot": slot, "name": name, "grams": grams,
+                          "method": "蒸", "flavour": "清淡", "ingredients": [name],
+                          "nutrition": {"energy_kcal": grams * Decimal("1.2"), "protein_g": grams * Decimal("0.06"),
+                                        "fat_g": grams * Decimal("0.04"), "carbohydrate_g": grams * Decimal("0.15")}})
+        return MealSuggestionsDTO.model_validate({"meals": meals}), _metadata()
 
 
 class RiceOnlyFakeReasoningModelProvider(FakeReasoningModelProvider):

@@ -60,7 +60,7 @@ describe('public user routes', () => {
   it('keeps landing, legal and account-entry pages public', () => {
     const { container } = renderRoute('/')
     const landingHeading = screen.getByRole('heading', {
-      name: '拍下或描述一餐，获得可追问的饮食分析',
+      name: '好好吃饭，轻松记录',
     })
 
     expect(landingHeading).toBeInTheDocument()
@@ -88,13 +88,13 @@ describe('public user routes', () => {
     renderRoute('/app?tab=sessions')
 
     expect(await screen.findByRole('heading', { name: '欢迎回来' })).toBeInTheDocument()
-    expect(screen.getByText('登录后继续管理你的饮食与登录会话。')).toBeInTheDocument()
+    expect(screen.getByText('登录后，继续记录你的饮食。')).toBeInTheDocument()
 
     renderRoute('/register')
     expect(screen.getByRole('heading', { name: '创建账号' })).toBeInTheDocument()
     renderRoute('/register/verify')
-    expect(screen.getByRole('heading', { name: '验证邮箱' })).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: '返回上一步' }).at(-1)).toHaveAttribute('href', '/register')
+    expect(screen.queryByRole('heading', { name: '验证邮箱' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('6 位邮箱验证码')).not.toBeInTheDocument()
     renderRoute('/forgot-password')
     expect(screen.getByRole('heading', { name: '忘记密码' })).toBeInTheDocument()
     renderRoute('/reset-password')
@@ -122,7 +122,7 @@ describe('public user routes', () => {
 
     await screen.findByRole('heading', { name: '欢迎回来' })
     expect(screen.getAllByRole('main')).toHaveLength(1)
-    expect(screen.getByRole('link', { name: '饮食健康 Agent' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'MealNote' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('heading', { name: '欢迎回来' })).toBeInTheDocument()
   })
 
@@ -130,7 +130,7 @@ describe('public user routes', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { code: 'AUTHENTICATION_REQUIRED' } }), { status: 401 })))
     renderRoute('/admin')
     expect(
-      screen.getByRole('heading', { name: '拍下或描述一餐，获得可追问的饮食分析' }),
+      screen.getByRole('heading', { name: '好好吃饭，轻松记录' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /后台|管理/i })).not.toBeInTheDocument()
   })

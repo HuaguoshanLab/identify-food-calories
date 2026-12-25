@@ -2,7 +2,7 @@
 
 本仓库承载一个前后端分离、可追问、可校验、可追溯的饮食健康 Agent。当前已交付认证、分析与确认保存、长期偏好、饮食规划、用户 records 看板及独立管理员后台。未经过冻结评测和安全测试的能力不会在这里宣称达到生产指标；用户看板与后台的历史浏览器证据、自动化门禁与仍待复验边界见 [`docs/verification/2026-09-04-dashboard-admin-browser.md`](docs/verification/2026-09-04-dashboard-admin-browser.md)。
 
-当前餐食分析、饮食规划与周总结均使用原生 LangGraph `StateGraph`；餐食分析和饮食规划通过 PostgreSQL Checkpointer 保存状态，并使用 `interrupt()` / `Command(resume=...)` 完成追问恢复。餐单由确定性规则生成：目标驱动候选组合、受控标签约束调整、目录重算与最终校验。流程测试仍不能替代真实模型效果评测。
+当前餐食分析、饮食规划与周总结均使用原生 LangGraph `StateGraph`；餐食分析和饮食规划通过 PostgreSQL Checkpointer 保存状态，并使用 `interrupt()` / `Command(resume=...)` 完成追问恢复。模型直接估算每份食物和每餐的营养。后端校验、汇总、计算目标并检查忌口。流程测试仍不能替代真实模型效果评测。
 
 日常变更门禁见 [Application quality](.github/workflows/quality.yml)：完整后端测试、两个前端的类型检查/单测/构建，以及餐单生成调整、后台运行配置和权限两组公开浏览器流程。其余历史 E2E 套件与 macOS 专用截图不在此门禁范围，真实模型评测独立于 CI。
 
@@ -101,27 +101,31 @@ uv python install 3.12
 uv sync --extra dev --locked
 ```
 
-继续前先编辑 `backend/.env`：模板当前开启 DeepSeek、Qwen 和 DashScope，必须分别配置对应密钥及可用的模型、端点与价格快照。若只需离线调试流程，将以下配置改为 `fake`；Fake 不提供真实模型识别或推理能力。
+继续前先编辑 `backend/.env`：模板当前开启 DeepSeek 和 Qwen，必须分别配置对应密钥及可用的模型、端点与价格快照。若只需离线调试流程，将以下配置改为 `fake`；Fake 不提供真实模型识别或推理能力。
 
 ```dotenv
 REASONING_PROVIDER_MODE=fake
 VISION_PROVIDER_MODE=fake
-EMBEDDING_PROVIDER_MODE=fake
 MEMORY_PROVIDER_MODE=fake
 ```
 
 保留 `APP_ENV=local` 和模板中的本地开发数据库地址，然后在终端 1 的 `backend/` 目录继续：
 
 ```bash
-uv run alembic upgrade head
-uv run python scripts/bootstrap_local_planning_data.py
-uv run python scripts/setup_local_checkpointer.py
-uv run uvicorn app.main:app --reload
+uv run python -m app.core.provision --expected-database food_agent_dev
+uv run python -m uvicorn app.main:app --reload
 ```
 
-两条初始化命令可重复执行：分别导入受控食材/菜谱和创建 LangGraph 短期状态表，不能用 Alembic 迁移代替。它们使用代码默认的本地开发库配置（不读取 `.env`），仅允许 loopback 上的 `food_agent_dev`；运行时数据库应与其保持一致。缺少初始化时，即使健康检查通过，分析或规划仍可能失败。
+迁移 0035 增加餐食原始份量快照，0036 删除 29 张食物目录、菜谱和向量表。已有库先备份，降级只恢复空表。个人记录、偏好和餐单存档继续保留。无需导入食品数据。
 
-需要本地管理员时，先在 `backend/.env` 设置 `LOCAL_BOOTSTRAP_ADMIN_PASSWORD`（12–128 个字符），再在 `backend/` 运行 `uv run python scripts/bootstrap_local_admin.py`，创建已验证的 `admin@admin.com`。此命令不会重置已有管理员密码；生产管理员流程见后端 README。
+首次启动时，在 backend/.env 配置 LOCAL_BOOTSTRAP_ADMIN_PASSWORD 后，在 backend 目录初始化本地管理员和模型调用策略。已有策略可跳过这一步。
+
+```bash
+uv run python scripts/bootstrap_local_admin.py
+uv run python -m app.admin.cli runtime-config --actor-email admin@admin.com --reason "Local model policy" --idempotency-key local-initial-meal-policy-v1
+```
+
+用户通过邮箱和密码直接注册登录，注册不发邮件，找回密码仍需验证码。
 
 **终端 2：用户端。** 从仓库根目录运行：
 
@@ -139,7 +143,7 @@ npm ci
 npm run dev
 ```
 
-访问用户端 `http://127.0.0.1:5178`、后台 `http://127.0.0.1:5179`、后端健康检查 `http://127.0.0.1:8000/api/v1/health`；注册验证邮件在 `http://127.0.0.1:8025` 查看。后续启动保留 `.env`，执行迁移并启动三个服务；首次初始化和数据库重建后需执行上述初始化命令。
+访问用户端 `http://127.0.0.1:5178`、后台 `http://127.0.0.1:5179`、后端健康检查 `http://127.0.0.1:8000/api/v1/health`；找回密码邮件在 `http://127.0.0.1:8025` 查看。后续启动保留 `.env`，执行迁移并启动三个服务；首次初始化和数据库重建后需执行上述初始化命令。
 
 测试迁移必须明确选择隔离库，随后再运行后端门禁；完整浏览器验收由 Playwright 管理 FastAPI、Vite、Mailpit 与测试数据库生命周期。
 
@@ -153,7 +157,7 @@ TEST_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:55432/food_ag
 uv run pytest -q
 
 cd ../frontend
-npm run lint && npm run typecheck && npm run test && npm run test:e2e
+npm run lint && npm run typecheck && npm run test && npm run test:e2e -- auth-skeleton.spec.ts
 
 cd ../admin-frontend
 npm run typecheck && npm test && VITE_ADMIN_API_BASE_URL=/api/v1/admin npm run build
@@ -173,16 +177,7 @@ E2E_ADMIN_BACKEND_PORT=8003 E2E_ADMIN_USER_FRONTEND_PORT=5183 E2E_ADMIN_FRONTEND
 
 `records-dashboard.spec.ts` 在 Shanghai 和 Los Angeles Chromium 时区上下文中观察 records-owned 统计时区确认先于看板读取；`records-weekly-review.spec.ts` 覆盖同一公开前置后的低覆盖安全投影；`admin-management.spec.ts` 覆盖管理员管理路径。浏览器验收范围见[项目规则](AGENTS.md)。UTC、DST 和周一起点的精确计算由确定性单元/API 测试验证，详见验收记录。
 
-混合菜品检索、受控索引构建和激活命令见 [检索评测与发布说明](backend/evals/food_search/README.md)。release 不依赖 Langfuse 或付费 Provider：必须在真实 PostgreSQL 上运行完整测试及 `evaluate.py --verify-release`。只有 hash-bound PASS 证据、数据库管理员身份和明确 immutable build 同时存在时，才可按 `activate.py --help` 请求原子激活；不要猜测或复制生产参数。
-
-混合检索的 GitHub CI 门禁定义在 [`.github/workflows/food-search-evaluation.yml`](.github/workflows/food-search-evaluation.yml)。它只启动 `postgres-test`，并固定执行：受保护初始化与 seed → 在 CI 临时目录生成 release → `--verify-release` → 相关真实 PostgreSQL 集成测试。需要本地复现时，在已启动 `postgres-test` 的前提下，从 `backend/` 依次运行：
-
-```bash
-uv run python tests/run_pg.py --env-file .env.test.example -- uv run python scripts/run_initialized_app.py --prepare-only
-uv run python tests/run_pg.py --env-file .env.test.example -- uv run python evals/food_search/evaluate.py --output /tmp/food-search-release.json
-uv run python tests/run_pg.py --env-file .env.test.example -- uv run python evals/food_search/evaluate.py --verify-release --output /tmp/food-search-release.json
-uv run python tests/run_pg.py --env-file .env.test.example -- uv run --extra dev pytest -q tests/integration/test_hybrid_food_search.py tests/integration/test_catalog_embedding_jobs.py tests/integration/test_embedding_budget_ledger.py
-```
+新版本的离线回归与历史检索评测分开，见[整份估算评测](backend/evals/README.md)。
 
 ## 架构摘要
 
@@ -205,7 +200,7 @@ flowchart LR
 
 - 后端读模型、cursor、facts-first cache：[`backend/app/dashboard/service.py`](backend/app/dashboard/service.py)、[`backend/tests/dashboard/test_dashboard_service.py`](backend/tests/dashboard/test_dashboard_service.py)。
 - SSE 安全阶段：[`backend/app/agent/api.py`](backend/app/agent/api.py)、[`backend/tests/agent/test_safe_stream_stage_mapping.py`](backend/tests/agent/test_safe_stream_stage_mapping.py)。
-- 管理员 DB RBAC、不可变目录和运行配置快照：[`backend/app/admin/service.py`](backend/app/admin/service.py)、[`backend/tests/admin/test_catalog_lifecycle_service.py`](backend/tests/admin/test_catalog_lifecycle_service.py)、[`backend/tests/admin/test_runtime_config_service.py`](backend/tests/admin/test_runtime_config_service.py)。
+- 管理员 DB RBAC、运行配置快照：[`backend/app/admin/service.py`](backend/app/admin/service.py)、[`backend/tests/integration/test_admin_audit.py`](backend/tests/integration/test_admin_audit.py)、[`backend/tests/admin/test_runtime_config_service.py`](backend/tests/admin/test_runtime_config_service.py)。
 - 真实浏览器成功路径、边界和未完成项：[`docs/verification/2026-09-04-dashboard-admin-browser.md`](docs/verification/2026-09-04-dashboard-admin-browser.md)。
 
 管理员创建、真实 Provider 评测和图片冻结评测都不是日常启动步骤。请分别查看 [`backend/README.md`](backend/README.md)、[`docs/learning/README.md`](docs/learning/README.md) 与 [`docs/verification/README.md`](docs/verification/README.md)；任何会调用付费 Provider 的评测都需要当次明确授权。

@@ -84,6 +84,7 @@ class StateMealItem(BaseModel):
     is_estimated: bool = False
     estimate_confidence: Decimal | None = Field(default=None, ge=Decimal("0"), le=Decimal("1"))
     nutrients: "StateNutritionResult | None" = None
+    serving: dict[str, Decimal] | None = None
 
 
 class StateImageReference(BaseModel):
@@ -151,7 +152,7 @@ class StateNutritionResult(BaseModel):
     fat_g: Decimal
     carbohydrate_g: Decimal
     source_name: str = Field(min_length=1, max_length=120)
-    source_url: str = Field(min_length=1, max_length=500)
+    source_url: str | None = Field(default=None, min_length=1, max_length=500)
     calculation_rule_version: str = Field(min_length=1, max_length=80)
 
 
