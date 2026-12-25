@@ -159,6 +159,7 @@ class PlanArchiveService:
             time_zone=zone,
             today=day,
             plan=self.detail(user_id, row.id) if row else None,
+            recorded_meals=self.repo.recorded_meals(user_id, row.id) if row else (),
         )
 
     def history(

@@ -22,6 +22,7 @@ import { getPlanningProfile, planningProfileQueryKey } from '../api/profile'
 import type { DietPlanningStartResponse } from '../api/schemas'
 import { parseSafePlanningStageEvent, type SafePlanningStage } from '../api/stream'
 import { formatPlanNumber, formatPlanRange, slotLabels } from '../format'
+import { PlanMealRecordAction } from './PlanMealRecordAction'
 import { MealCard } from './MealCard'
 import { RecipeCandidateChoice } from './RecipeCandidateChoice'
 import { PlanOverview } from './PlanOverview'
@@ -306,6 +307,11 @@ export function PlanPage() {
       {relaxation && <RelaxationAlert relaxation={relaxation} />}
       {report.meals.map((meal) => (
         <MealCard key={meal.slot} meal={meal} adjustment={mealAdjustment[meal.slot]} busy={adjusting || generating}
+          recordAction={savedPlan && report === savedPlan.report && !swapSlot && (
+            <PlanMealRecordAction key={`${savedPlan.id}-${savedPlan.version}`} planId={savedPlan.id}
+              version={savedPlan.version} meal={meal} disabled={adjusting || generating || todayQuery.isError}
+              recorded={todayQuery.data?.recorded_meals.find(item => item.slot === meal.slot)} />
+          )}
           onSwap={canSwap ? () => {
             setAdjustmentError('')
             setSwapSlot(current => current === meal.slot ? undefined : meal.slot)

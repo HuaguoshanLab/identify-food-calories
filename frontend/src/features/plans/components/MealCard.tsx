@@ -40,6 +40,7 @@ function mealChange(meal: PlanMeal, previous: PlanMeal) {
 }
 
 type MealCardProps = {
+  recordAction?: ReactNode
   previous?: PlanMeal
   meal: PlanMeal
   adjustment?: PlanMealAdjustment
@@ -48,7 +49,7 @@ type MealCardProps = {
   children?: ReactNode
 }
 
-export function MealCard({ meal, previous, adjustment, onSwap, busy, children }: MealCardProps) {
+export function MealCard({ meal, previous, recordAction, adjustment, onSwap, busy, children }: MealCardProps) {
   const SlotIcon = { breakfast: Sunrise, lunch: Sun, dinner: Moon, snack: Apple }[meal.slot]
   const entries = meal.items?.length ? meal.items : [meal]
   const change = previous && mealChange(meal, previous)
@@ -86,6 +87,7 @@ export function MealCard({ meal, previous, adjustment, onSwap, busy, children }:
                     {tags.map(tag => <span key={tag} className="max-w-full rounded-md bg-muted px-2 py-1 [overflow-wrap:anywhere]">{tag}</span>)}
                   </div>}
                   {meal.items?.length ? <span className="ml-auto tabular-nums">{formatPlanNumber(entry.nutrients.energy_kcal)} kcal</span> : null}
+                  {index === entries.length - 1 && recordAction}
                 </div>
               </div>
             )

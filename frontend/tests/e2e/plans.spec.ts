@@ -1,11 +1,34 @@
 import { execFile as execFileCallback } from 'node:child_process'
 import { promisify } from 'node:util'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
 import { clearMailbox, login, resetPasswordThroughUi, registerAndActivate, type E2eAccount } from './auth-helpers'
 
 function mealCard(page: Page, mealName: '早餐' | '午餐' | '晚餐') {
   return page.getByRole('heading', { name: mealName, exact: true }).locator('xpath=ancestor::*[@data-slot="card"][1]')
+}
+
+async function generatePlan(page: Page, request: APIRequestContext, account: E2eAccount) {
+  await page.goto('/register')
+  await registerAndActivate(page, request, account)
+  await login(page, account, '/app/plans')
+  await page.getByRole('button', { name: '确认时区' }).click()
+
+  await page.getByRole('link', { name: '去填写', exact: true }).click()
+  await page.getByRole('button', { name: '填写身体资料与目标' }).click()
+  await page.getByLabel('身高').fill('170')
+  await page.getByRole('spinbutton', { name: '体重' }).fill('65')
+  await page.getByLabel('年龄').fill('30')
+  await page.getByLabel('使用女性参数').check()
+  await page.getByLabel('日常活动水平').selectOption({ label: '轻度活动' })
+  await page.getByLabel('目标', { exact: true }).selectOption({ label: '维持体重' })
+  await page.getByLabel('目标速度').selectOption('maintain')
+  await page.getByRole('button', { name: '保存个人资料' }).click()
+  await expect(page.getByRole('button', { name: '编辑个人资料' })).toBeVisible()
+  await page.goto('/app/plans')
+  await page.getByLabel('我已复核以上饮食偏好').check()
+  await page.getByRole('button', { name: '生成今日餐单' }).click()
+  await expect(page.getByRole('heading', { name: '今日饮食计划' })).toBeVisible()
 }
 
 test.describe('daily planning archive H5', () => {
@@ -77,6 +100,7 @@ test.describe('daily planning archive H5', () => {
     await expect(page.getByRole('heading', { name: '午餐' })).toBeVisible()
     await expect(page.getByRole('heading', { name: '晚餐' })).toBeVisible()
     await expect(page.getByText(/已自动保存/)).toBeVisible()
+    await expect(page.getByRole('button', { name: '早餐，我吃了' })).toBeVisible()
     const savedBreakfast = await mealCard(page, '早餐').innerText()
     await page.reload()
     await expect(page.getByText(/已自动保存/)).toBeVisible()
@@ -84,9 +108,10 @@ test.describe('daily planning archive H5', () => {
     await page.getByRole('link', { name: '历史计划', exact: true }).click()
     await page.getByRole('link', { name: /三餐计划/ }).click()
     await expect(page.getByRole('heading', { name: '计划详情', exact: true })).toBeVisible()
-    // History preserves every meal detail but has no action for swapping today's meal.
-    await expect(mealCard(page, '早餐')).toHaveText(savedBreakfast.replace('换一换\n', ''), { useInnerText: true })
+    // History preserves the meal details but neither of today's action buttons.
+    await expect(mealCard(page, '早餐')).toHaveText(savedBreakfast.replace('换一换\n', '').replace('\n我吃了', ''), { useInnerText: true })
     await expect(page.getByRole('button', { name: '换一换早餐' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /我吃了/ })).toHaveCount(0)
     await page.goto('/app/plans')
     const firstMeal = mealCard(page, '早餐')
     await expect(firstMeal.getByText('400g', { exact: true })).toBeVisible()
@@ -134,26 +159,7 @@ test.describe('daily planning archive H5', () => {
   test('a real user can adjust one owned plan without changing the other meal cards or the reading position', async ({ page, request }) => {
     await clearMailbox(request)
     const account: E2eAccount = { email: 'daily-plan-adjustment@example.test', password: 'correct-horse-battery-staple' }
-    await page.goto('/register')
-    await registerAndActivate(page, request, account)
-    await login(page, account, '/app/plans')
-    await page.getByRole('button', { name: '确认时区' }).click()
-
-    await page.getByRole('link', { name: '去填写', exact: true }).click()
-    await page.getByRole('button', { name: '填写身体资料与目标' }).click()
-    await page.getByLabel('身高').fill('170')
-    await page.getByRole('spinbutton', { name: '体重' }).fill('65')
-    await page.getByLabel('年龄').fill('30')
-    await page.getByLabel('使用女性参数').check()
-    await page.getByLabel('日常活动水平').selectOption({ label: '轻度活动' })
-    await page.getByLabel('目标', { exact: true }).selectOption({ label: '维持体重' })
-    await page.getByLabel('目标速度').selectOption('maintain')
-    await page.getByRole('button', { name: '保存个人资料' }).click()
-    await expect(page.getByRole('button', { name: '编辑个人资料' })).toBeVisible()
-    await page.goto('/app/plans')
-    await page.getByLabel('我已复核以上饮食偏好').check()
-    await page.getByRole('button', { name: '生成今日餐单' }).click()
-    await expect(page.getByRole('heading', { name: '今日饮食计划' })).toBeVisible()
+    await generatePlan(page, request, account)
     await expect(page.getByRole('heading', { name: '早餐' })).toBeInViewport()
     await expect(page.getByRole('heading', { name: '饮食计划', exact: true })).toBeInViewport({ ratio: 1 })
 
@@ -209,5 +215,59 @@ test.describe('daily planning archive H5', () => {
     await expect(page.getByRole('button', { name: '生成今日餐单' })).toBeVisible()
     await expect(page.getByRole('heading', { name: '今日饮食计划' })).toHaveCount(0)
 
+  })
+  test('confirming plan meals updates the dashboard and undo works across versions', async ({ page, request }) => {
+    await clearMailbox(request)
+    await generatePlan(page, request, { email: 'plan-records@example.test', password: 'correct-horse-battery-staple' })
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const posts: string[] = []
+    page.on('request', req => {
+      if (req.method() === 'POST' && req.url().endsWith('/meal-records/from-plan')) posts.push(req.postDataJSON().meal_slot)
+    })
+    await page.setViewportSize({ width: 320, height: 690 })
+    await button('早餐，我吃了').click()
+    await expect(page.getByLabel('实际份量（克）')).toHaveValue('400')
+    await button('取消').click()
+    await button('早餐，我吃了').click()
+    await page.getByLabel('实际份量（克）').fill('0')
+    await button('确认记录').click()
+    await expect(page.getByRole('alert')).toContainText('份量需大于')
+    expect(posts).toEqual([])
+    await page.getByLabel('实际份量（克）').fill('200')
+    await expect.poll(() => page.getByRole('alertdialog').evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy()
+    await button('确认记录').click()
+    await expect(button('早餐，已记录')).toBeVisible()
+    await page.reload()
+    await button('早餐，已记录').click()
+    await expect(page.getByRole('alertdialog')).toContainText('200g · 240 kcal')
+    await page.getByRole('link', { name: '查看记录' }).click()
+    await expect(page.getByRole('heading', { name: '鸡蛋燕麦粥' })).toBeVisible()
+    await page.goto('/app/records')
+    await expect(page.getByRole('link', { name: /鸡蛋燕麦粥/ })).toContainText('240 kcal')
+    await page.goto('/app/plans')
+    await button('早餐，已记录').click()
+    await button('撤销记录').click()
+    await expect(button('早餐，我吃了')).toBeVisible()
+    await page.goto('/app/records')
+    await expect(page.getByText('0 餐', { exact: true }).first()).toBeVisible()
+    await page.goto('/app/plans')
+    for (const slot of ['早餐', '午餐']) {
+      await button(slot + '，我吃了').click()
+      await button('确认记录').click()
+      await expect(button(slot + '，已记录')).toBeVisible()
+    }
+    expect(posts).toEqual(['breakfast', 'breakfast', 'lunch'])
+    await button('重新生成今日计划').click()
+    await page.getByLabel('我已复核以上饮食偏好').check()
+    await button('确认重新生成').click()
+    await button('早餐，已记录其他餐食').click()
+    await expect(page.getByRole('alertdialog')).toContainText('鸡蛋燕麦粥')
+    await button('关闭').click()
+    await expect(button('午餐，已记录其他餐食')).toBeVisible()
+    await expect(button('晚餐，我吃了')).toBeVisible()
+    await page.goto('/app/records')
+    await expect(page.getByRole('link', { name: /鸡蛋燕麦粥/ })).toContainText('480 kcal')
+    await expect(page.getByRole('link', { name: /鸡肉蔬菜饭/ })).toContainText('660 kcal')
+    await expect(page.getByText('2 餐', { exact: true }).first()).toBeVisible()
   })
 })

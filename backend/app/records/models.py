@@ -11,6 +11,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
@@ -24,6 +25,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.auth.models import Base
+from app.planning.models import DietPlan
 
 
 class MealRecord(Base):
@@ -41,6 +43,22 @@ class MealRecord(Base):
         ),
         CheckConstraint(
             "consumed_at <= updated_at", name="ck_meal_records_consumed_before_update"
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "source_plan_id"], [DietPlan.__table__.c.user_id, DietPlan.__table__.c.id],
+            name="fk_meal_records_owned_plan",
+        ),
+        CheckConstraint(
+            "(source_plan_id IS NULL AND source_plan_version IS NULL AND source_plan_slot IS NULL "
+            "AND source_run_id IS NOT NULL AND agent_thread_id IS NOT NULL AND agent_run_id IS NOT NULL) "
+            "OR (source_plan_id IS NOT NULL AND source_plan_version IS NOT NULL AND source_plan_version > 0 "
+            "AND source_plan_slot IS NOT NULL AND source_plan_slot IN ('breakfast','lunch','dinner','snack') "
+            "AND source_run_id IS NULL AND agent_thread_id IS NULL AND agent_run_id IS NULL)",
+            name="ck_meal_records_snapshot_source",
+        ),
+        Index(
+            "uq_meal_records_active_plan_slot", "user_id", "source_plan_id", "source_plan_slot",
+            unique=True, postgresql_where=text("deleted_at IS NULL AND source_plan_id IS NOT NULL"),
         ),
         UniqueConstraint(
             "user_id", "source_run_id", name="uq_meal_records_user_source_run"
@@ -74,15 +92,18 @@ class MealRecord(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
-    source_run_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("agent_runs.id", ondelete="RESTRICT"), nullable=False
+    source_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("agent_runs.id", ondelete="RESTRICT"), nullable=True
     )
-    agent_thread_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("agent_threads.id", ondelete="RESTRICT"), nullable=False
+    agent_thread_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("agent_threads.id", ondelete="RESTRICT"), nullable=True
     )
-    agent_run_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("agent_runs.id", ondelete="RESTRICT"), nullable=False
+    agent_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("agent_runs.id", ondelete="RESTRICT"), nullable=True
     )
+    source_plan_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    source_plan_version: Mapped[int | None] = mapped_column(Integer)
+    source_plan_slot: Mapped[str | None] = mapped_column(String(16))
     command_key: Mapped[str] = mapped_column(String(128), nullable=False)
     meal_slot: Mapped[str | None] = mapped_column(String(16), nullable=True)
     consumed_at: Mapped[datetime] = mapped_column(

@@ -10,6 +10,8 @@
 - 可读取 `memory/api/client.ts` 的公开只读记忆摘要；不得导入 memory 组件、内部状态或写入接口。
 - 禁止后端源码、客户端目标计算、浏览器持久化健康资料、Provider/Graph 状态与第二个偏好编辑器。
 
+- [PlanMealRecordAction](components/PlanMealRecordAction.tsx) 通过 `records/api/client.ts` 的 `confirmPlanMeal`、`deleteMealRecord` 和公开时间表单处理逐餐确认与撤销。操作后刷新今日计划和记录统计。
+
 ## 文件索引
 
 | 路径 | 职责 |

@@ -20,8 +20,9 @@ from app.records.models import (
     MealRecordItem,
 )
 from app.records.ports import MealRecordRepository
-from app.records.schemas import DashboardTimezoneConfirmationResponse
-from app.nutrition.estimates import METRICS, SOURCE, resize, validate_serving
+from app.planning.archive_schemas import PlanReport
+from app.records.schemas import DashboardTimezoneConfirmationResponse, PlanMealConfirmRequest
+from app.nutrition.estimates import METRICS, RULE, SOURCE, resize, validate_serving
 
 
 class MealRecordUnavailable(LookupError):
@@ -104,12 +105,85 @@ class MealRecordService:
         )
         report = event.payload.get("report") if event is not None else None
         snapshot = self._validated_snapshot(report)
+        return self._save_snapshot(
+            user_id=user_id, command_key=command_key, meal_slot=meal_slot, when=when, now=now,
+            zone=zone, snapshot=snapshot, run_id=run.id, thread_id=thread_id,
+        )
+
+    @traced("records.confirm_plan_meal")
+    def confirm_plan_meal(self, *, user_id: uuid.UUID, command: PlanMealConfirmRequest) -> MealRecord:
+        now = self._now()
+        self._validate_consumed_at(command.consumed_at, now)
+        zone = self._validated_time_zone(command.time_zone)
+        # Serialize confirmations with concurrent saves, regeneration and plan deletion.
+        plan = self._repository.lock_plan_for_user(user_id=user_id, plan_id=command.plan_id)
+        if plan is None:
+            raise MealRecordUnavailable()
+        previous = self._repository.get_record_for_command_for_user(
+            command_key=command.command_key, user_id=user_id, include_deleted=True,
+        )
+        if previous is not None:
+            if (previous.deleted_at is None and previous.source_plan_id == plan.id
+                    and previous.source_plan_version == command.version
+                    and previous.source_plan_slot == command.meal_slot
+                    and previous.consumed_at == command.consumed_at
+                    and previous.consumed_time_zone == command.time_zone
+                    and previous.items[0].grams == command.grams):
+                return previous
+            raise MealRecordCommandConflict()
+        if command.version != plan.current_version or self._repository.get_active_plan_record(
+            user_id=user_id, plan_id=plan.id, slot=command.meal_slot,
+        ) is not None:
+            raise MealRecordCommandConflict()
+        saved = self._repository.get_plan_version_for_user(
+            user_id=user_id, plan_id=plan.id, version=command.version,
+        )
+        if saved is None:
+            raise MealRecordUnavailable()
+        try:
+            report = PlanReport.model_validate(saved.report)
+            meal = next(m for m in report.meals if m.slot.value == command.meal_slot)
+            name = "、".join(item.display_name for item in meal.items) or meal.display_name
+            original = Decimal(meal.portion_grams)
+            values = validate_serving(meal.nutrients.model_dump(), original)
+            basis = {k: str(v) for k, v in values.items()} | {"grams": str(original)}
+            totals = resize(basis, command.grams)
+            if len(name) > 200:
+                raise ValueError("meal name too long")
+        except (ValueError, InvalidOperation, StopIteration) as error:
+            raise MealRecordConfirmationUnavailable("invalid plan meal") from error
+        snapshot = {
+            "catalog_version": SOURCE, "calculation_version": RULE, **totals,
+            "items": [{
+                "name": name, "food_reference": f"plan:{saved.id}:{command.meal_slot}",
+                "original_serving": basis, "catalog_version": SOURCE,
+                "grams": command.grams, "is_estimated": command.grams == original, **totals,
+            }],
+        }
+        try:
+            return self._save_snapshot(
+                user_id=user_id, command_key=command.command_key, meal_slot=command.meal_slot,
+                when=command.consumed_at, now=now, zone=zone, snapshot=snapshot,
+                plan_id=plan.id, plan_version=command.version,
+            )
+        except IntegrityError as error:
+            raise MealRecordCommandConflict() from error
+
+    def _save_snapshot(
+        self, *, user_id: uuid.UUID, command_key: str, meal_slot: str | None,
+        when: datetime, now: datetime, zone: ZoneInfo, snapshot: dict[str, Any],
+        run_id: uuid.UUID | None = None, thread_id: uuid.UUID | None = None,
+        plan_id: uuid.UUID | None = None, plan_version: int | None = None,
+    ) -> MealRecord:
         record = MealRecord(
             id=uuid.uuid4(),
             user_id=user_id,
-            source_run_id=run.id,
+            source_run_id=run_id,
             agent_thread_id=thread_id,
-            agent_run_id=run.id,
+            agent_run_id=run_id,
+            source_plan_id=plan_id,
+            source_plan_version=plan_version,
+            source_plan_slot=meal_slot if plan_id is not None else None,
             command_key=command_key,
             meal_slot=meal_slot,
             consumed_at=when,

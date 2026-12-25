@@ -574,3 +574,84 @@ def test_saved_profile_plan_without_resaving_authorizes_dashboard_target() -> No
                 assert client.get(overview, headers=headers).json()["target_eligibility"]["eligible"] is False
     finally:
         engine.dispose()
+
+
+def test_plan_confirmations_are_tenant_scoped_and_survive_regeneration_and_deletion() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    settings = _settings()
+    url = validate_test_database_configuration(settings)
+    subprocess.run([sys.executable, "scripts/run_initialized_app.py", "--prepare-only"],
+                   cwd=BACKEND_ROOT, env=_test_env(settings), check=True)
+    engine = create_engine(url)
+    try:
+        with Session(engine) as session:
+            _, token = _create_user(session, label="meal-owner")
+            _, foreign = _create_user(session, label="meal-other")
+        headers = {"Authorization": f"Bearer {token}"}
+        other = {"Authorization": f"Bearer {foreign}"}
+        records = "/api/v1/meal-records"
+        plans = "/api/v1/planning/plans"
+        with TestClient(create_app(settings)) as client:
+            def generate():
+                response = client.post(PLANNING_PATH, json=_command(save_profile=False),
+                                       headers=headers | {"Idempotency-Key": uuid.uuid4().hex})
+                assert response.status_code == 201 and response.json()["status"] == "completed", response.text
+                return client.get(plans + "/today", headers=headers).json()
+
+            first = generate()
+            plan = first["plan"]
+            assert first["recorded_meals"] == []
+            assert client.get(records, headers=headers).json() == []
+            command = {
+                "plan_id": plan["id"], "version": 1, "meal_slot": "breakfast", "grams": "200",
+                "consumed_at": (datetime.now(UTC) - timedelta(minutes=10)).isoformat(),
+                "command_key": uuid.uuid4().hex, "time_zone": "Asia/Shanghai",
+            }
+
+            def save(body, auth=headers):
+                return client.post(records + "/from-plan", json=body, headers=auth)
+
+            assert save(command, other).status_code == 404
+            assert save(command | {"energy_kcal": "100"}).status_code == 422
+            assert save(command | {"grams": "0"}).status_code == 422
+            assert save(command | {"consumed_at": (datetime.now(UTC) + timedelta(days=1)).isoformat()}).status_code == 422
+            assert save(command | {"meal_slot": "snack"}).status_code == 422
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                replies = list(pool.map(save, (command, command)))
+            assert [r.status_code for r in replies] == [201, 201], replies[0].text
+            meal = replies[0].json()
+            assert meal["id"] == replies[1].json()["id"]
+            assert meal["items"][0]["display_name"] == plan["report"]["meals"][0]["display_name"]
+            assert Decimal(meal["energy_kcal"]) == Decimal("240")
+            assert save(command | {"command_key": uuid.uuid4().hex}).status_code == 409
+            assert save(command | {"grams": "380"}).status_code == 409
+            assert client.delete(records + "/" + meal["id"], headers=other).status_code == 404
+            assert client.get(records, headers=other).json() == []
+
+            lunch = command | {"meal_slot": "lunch", "command_key": uuid.uuid4().hex, "grams": "550"}
+            assert save(lunch).status_code == 201
+            assert len(client.get(records, headers=headers).json()) == 2
+            assert client.delete(records + "/" + meal["id"], headers=headers).status_code == 204
+            assert save(command).status_code == 409  # delayed replay cannot undo deletion
+            restored = save(command | {"command_key": uuid.uuid4().hex})
+            assert restored.status_code == 201 and restored.json()["id"] != meal["id"]
+            detail_path = records + "/" + restored.json()["id"]
+            edited = client.patch(detail_path, headers=headers, json={
+                "consumed_at": command["consumed_at"], "time_zone": command["time_zone"],
+                "items": [{"item_id": restored.json()["items"][0]["id"], "grams": "300"}],
+            })
+            assert edited.status_code == 200 and Decimal(edited.json()["energy_kcal"]) == Decimal("360")
+            before_regeneration = client.get(detail_path, headers=headers).json()
+            latest = generate()
+            assert latest["plan"]["version"] == 2
+            assert {m["slot"] for m in latest["recorded_meals"]} == {"breakfast", "lunch"}
+            assert {m["version"] for m in latest["recorded_meals"]} == {1}
+            assert save(command | {"meal_slot": "dinner", "command_key": uuid.uuid4().hex}).status_code == 409
+            assert save(command | {"version": 2, "command_key": uuid.uuid4().hex}).status_code == 409
+            assert client.delete(plans + "/" + plan["id"], headers=headers).status_code == 204
+            assert save(command | {"version": 2, "command_key": uuid.uuid4().hex}).status_code == 404
+            assert len(client.get(records, headers=headers).json()) == 2
+            assert client.get(detail_path, headers=headers).json() == before_regeneration
+    finally:
+        engine.dispose()

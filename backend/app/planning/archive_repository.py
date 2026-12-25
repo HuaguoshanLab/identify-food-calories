@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import User
 from app.agent.models import AgentThread, AgentEvent
-from app.records.models import DashboardTimezonePreference
+from app.records.models import DashboardTimezonePreference, MealRecord, MealRecordItem
+from app.planning.archive_schemas import RecordedPlanMeal
 from app.planning.models import DietPlan, DietPlanVersion
 
 
@@ -28,6 +29,20 @@ class SqlAlchemyPlanArchiveRepository:
                 DashboardTimezonePreference.user_id == user_id
             )
         )
+
+    def recorded_meals(self, user_id: uuid.UUID, plan_id: uuid.UUID) -> tuple[RecordedPlanMeal, ...]:
+        rows = self.session.execute(
+            select(
+                MealRecord.id.label("record_id"), MealRecord.source_plan_slot.label("slot"),
+                MealRecord.source_plan_version.label("version"), MealRecordItem.display_name.label("name"),
+                MealRecordItem.grams, MealRecord.energy_kcal, MealRecord.consumed_at,
+            ).join(MealRecordItem, MealRecordItem.record_id == MealRecord.id).where(
+                MealRecord.user_id == user_id, MealRecord.source_plan_id == plan_id,
+                MealRecord.deleted_at.is_(None), MealRecordItem.user_id == user_id,
+                MealRecordItem.position == 0, MealRecordItem.deleted_at.is_(None),
+            )
+        )
+        return tuple(RecordedPlanMeal.model_validate(row) for row in rows.mappings())
 
     def thread_start(self, user_id: uuid.UUID, thread_id: uuid.UUID) -> datetime | None:
         return self.session.scalar(select(AgentThread.created_at).where(

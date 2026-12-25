@@ -149,7 +149,18 @@ class SavedPlan(SavedPlanSummary):
     adjustment_thread_id: uuid.UUID | None
 
 
+class RecordedPlanMeal(ArchiveDTO):
+    record_id: uuid.UUID
+    slot: MealSlot
+    version: int
+    name: str
+    grams: Decimal
+    energy_kcal: Decimal
+    consumed_at: datetime
+
+
 class TodayPlan(ArchiveDTO):
+    recorded_meals: tuple[RecordedPlanMeal, ...] = ()
     time_zone: str | None
     today: date | None
     plan: SavedPlan | None

@@ -16,6 +16,7 @@ from app.records.schemas import (
     DashboardTimezoneConfirmationRequest,
     DashboardTimezoneConfirmationResponse,
     MealRecordConfirmRequest,
+    PlanMealConfirmRequest,
     MealRecordResponse,
     MealRecordUpdateRequest,
 )
@@ -64,6 +65,22 @@ def confirm_meal_record(
         raise _unavailable() from None
     except MealRecordCommandConflict:
         raise _conflict("保存请求与原幂等键不匹配。") from None
+
+
+@router.post("/from-plan", operation_id="confirmPlanMeal", response_model=MealRecordResponse, status_code=201)
+def confirm_plan_meal(
+    payload: PlanMealConfirmRequest, principal: AuthenticatedPrincipal, service: ServiceDependency,
+) -> MealRecordResponse:
+    try:
+        return MealRecordResponse.model_validate(service.confirm_plan_meal(user_id=principal, command=payload))
+    except MealRecordUnavailable:
+        raise _unavailable() from None
+    except MealRecordCommandConflict:
+        raise _conflict("计划或记录已更新，请刷新后查看。") from None
+    except InvalidTimeZone:
+        raise _bad_request("时区无效。") from None
+    except (ConsumedAtInvalid, MealRecordConfirmationUnavailable):
+        raise _validation("请检查餐次、份量和用餐时间。") from None
 
 
 @router.get("", operation_id="listMealRecords", response_model=list[MealRecordResponse])
@@ -136,7 +153,7 @@ def _unavailable() -> HTTPException:
 
 
 def _validation(message: str) -> HTTPException:
-    return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=message)
+    return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=message)
 
 
 def _bad_request(message: str) -> HTTPException:

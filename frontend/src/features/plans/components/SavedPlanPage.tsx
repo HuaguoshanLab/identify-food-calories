@@ -62,7 +62,7 @@ export function SavedPlanPage() {
         <div className="border-t border-border/60 p-3"><PlanOverview report={plan.report} /></div>
       </details>
       <footer className="space-y-3 pt-2">
-        <p className="text-center text-xs leading-5 text-muted-foreground">{plan.report.disclaimer}<br />计划不计入实际摄入。</p>
+        <p className="text-center text-xs leading-5 text-muted-foreground">{plan.report.disclaimer}<br />仅确认吃过的餐食计入实际摄入。</p>
         <div className="flex justify-center border-t border-border/60 pt-2"><Button className="h-11 gap-2 text-sm text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setConfirming(true)} variant="ghost"><Trash2 aria-hidden="true" className="size-4" />删除这天的计划</Button></div>
       </footer>
       <AlertDialog open={confirming} onOpenChange={setConfirming}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>删除整份计划？</AlertDialogTitle><AlertDialogDescription>将删除 {plan.plan_date} 的全部餐单版本，无法恢复。已确认的实际餐食记录不受影响。</AlertDialogDescription></AlertDialogHeader>{deletion.isError ? <p role="alert">删除失败，请重试。</p> : null}<AlertDialogFooter><AlertDialogCancel disabled={deletion.isPending}>取消</AlertDialogCancel><Button className="h-11" disabled={deletion.isPending} onClick={() => deletion.mutate()} variant="destructive">{deletion.isPending ? '正在删除…' : '确认删除'}</Button></AlertDialogFooter></AlertDialogContent></AlertDialog>

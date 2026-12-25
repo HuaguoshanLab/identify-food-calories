@@ -43,5 +43,5 @@ def test_schema_preserves_legacy_policy_and_accepts_canonical_model(db_session):
     db_session.flush()
     assert (
         db_session.execute(text("SELECT version_num FROM alembic_version")).scalar()
-        == "0036"
+        == "0037"
     )

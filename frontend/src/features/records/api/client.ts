@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { MealMetadata } from './mealMetadata'
+import type { MealMetadata, MealSlot } from './mealMetadata'
 export { localMealTime, suggestedMealSlot, mealSlotLabels, mealMetadataFormSchema, type MealMetadataForm } from './mealMetadata'
 
 import { mealRecordSchema, type MealRecord } from './schemas'
@@ -30,6 +30,25 @@ export class DashboardTimezoneConflictError extends Error {
 async function parsed(response: Response): Promise<MealRecord> { return mealRecordSchema.parse(await response.json()) }
 export async function listMealRecords(request: ApiRequest): Promise<MealRecord[]> { const response = await request('/meal-records'); if (!response.ok) throw new Error('records unavailable'); return mealRecordSchema.array().parse(await response.json()) }
 export async function getMealRecord(request: ApiRequest, id: string): Promise<MealRecord> { const response = await request(`/meal-records/${id}`); if (!response.ok) throw new Error('record unavailable'); return parsed(response) }
+export class PlanRecordChangedError extends Error {}
+
+export async function confirmPlanMeal(request: ApiRequest, meal: {
+  planId: string; version: number; slot: MealSlot; grams: string; consumedAt: string; commandKey: string
+}): Promise<MealRecord> {
+  const response = await request('/meal-records/from-plan', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      plan_id: meal.planId, version: meal.version, meal_slot: meal.slot, grams: meal.grams,
+      consumed_at: meal.consumedAt, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      command_key: meal.commandKey,
+    }),
+  })
+  if (response.status === 409 || response.status === 404) throw new PlanRecordChangedError()
+  if (!response.ok) throw new Error('plan meal save failed')
+  return parsed(response)
+}
+
 export async function confirmMealRecord(request: ApiRequest, threadId: string, commandKey: string, metadata: MealMetadata): Promise<MealRecord> {
   // The server derives the local dashboard date from a named IANA zone; offset-only
   // values would make the persisted statistical basis unreplayable across DST changes.

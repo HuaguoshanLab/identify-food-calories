@@ -23,6 +23,18 @@ class MealRecordConfirmRequest(BaseModel):
     time_zone: str = Field(min_length=1, max_length=64)
 
 
+class PlanMealConfirmRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    plan_id: uuid.UUID
+    version: int = Field(ge=1)
+    meal_slot: MealSlot
+    command_key: str = Field(min_length=16, max_length=128)
+    consumed_at: datetime
+    time_zone: str = Field(min_length=1, max_length=64)
+    grams: Decimal = Field(gt=0, le=2000, max_digits=10, decimal_places=3)
+
+
 class MealRecordItemCorrection(BaseModel):
     """A user-corrected amount; nutrition values remain server calculated."""
 

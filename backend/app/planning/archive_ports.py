@@ -5,6 +5,7 @@ from datetime import date, datetime
 from typing import Protocol
 
 from app.planning.archive_schemas import PlanArchiveWrite
+from app.planning.archive_schemas import RecordedPlanMeal
 from app.planning.models import DietPlan, DietPlanVersion
 
 
@@ -14,6 +15,7 @@ class PlanArchiveWriter(Protocol):
 
 
 class PlanArchiveRepository(Protocol):
+    def recorded_meals(self, user_id: uuid.UUID, plan_id: uuid.UUID) -> tuple[RecordedPlanMeal, ...]: ...
     def thread_start(self, user_id: uuid.UUID, thread_id: uuid.UUID) -> datetime | None: ...
     def recent_versions(self, user_id: uuid.UUID, day: date) -> list[tuple[date, DietPlanVersion]]: ...
     def lock_owner(self, user_id: uuid.UUID) -> None: ...
