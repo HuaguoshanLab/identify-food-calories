@@ -1,21 +1,7 @@
-# Retrieval
+# 个人上下文
 
-## 职责
+[PersonalContextService.retrieve](service.py)先把本人当前有效的长期偏好转换成带来源的摘要，再追加最多三条匹配的餐食历史。用户现在明确的忌口优先于过去的饮食行为。
 
-`retrieval/` 为当前偏好、同用户餐食历史和受控营养知识提供来源分离的上下文检索。个人用户过滤在 SQL 中完成；模型、API 和图不会接触向量或相似度分数。
+[仓储](repository.py)关联餐食记录，在 SQL 中按用户、可用状态和未删除条件筛选，再匹配 `safe_summary` 并按用餐时间排序。表名虽保留 `Embedding`，该查询使用 `ILIKE` 匹配文本。方法签名中的 `catalog_version` 不会触发营养目录查询。
 
-## 允许依赖
-
-- 可依赖 SQLAlchemy、`records`/`nutrition` ORM 和 `memory` 的 Service 窄接口。
-- 只允许将安全文本摘要和来源标签返回给上层。
-- 禁止在 Python 端做跨租户过滤、向上返回 embedding/score，或修改记忆账本。
-
-## 文件索引
-
-| 路径 | 职责 |
-|---|---|
-| `__init__.py` | Python 包标识 |
-| `models.py` | 历史餐食与受控知识 embedding metadata ORM |
-| `ports.py` | 安全检索 DTO 和 Repository Protocol |
-| `repository.py` | SQL tenant/status/version-filtered exact retrieval adapter |
-| `service.py` | 三来源组合与当前偏好优先级 |
+上层仅接收[安全摘要](ports.py)。此处无权修改偏好、计算营养或返回原始向量。跨用户隔离见[集成测试](../../tests/integration/test_retrieval_isolation.py)。

@@ -1,4 +1,6 @@
-# 06 整份营养估算与校验
+# 整份营养估算与校验
+
+[返回功能学习总目录](README.md)
 
 示例值为 250 克菜品 357.8 千卡，蛋白质 24 克、脂肪 10 克、碳水 43 克。即使没有标准菜名也可得到结果，后端只能阻止明显异常，无法核实实际用油量。
 
@@ -49,7 +51,7 @@
 
 ## 本地复现
 
-从 backend 目录执行，先启动 postgres-test 和 mailpit。
+先在仓库根目录启动 `postgres-test` 和 `mailpit`，再进入 `backend/` 执行。
 
 ```bash
 uv run python tests/run_pg.py --env-file .env.test.example -- uv run pytest -q tests/unit/test_nutrition.py tests/unit/test_visual_measures.py tests/unit/test_agent_multimodal.py tests/unit/test_text_servings.py tests/integration/test_agent_vertical.py tests/records/test_record_service.py
@@ -58,5 +60,3 @@ uv run python tests/run_pg.py --env-file .env.test.example -- uv run pytest -q t
 ## 理解检查
 
 为什么不按每百克再乘一次？哪些结果会被挡住？重复编辑如何避免舍入累积？
-
-按上文函数出现的顺序阅读。测试使用隔离 PostgreSQL 与模拟模型，只验证业务流程和约束，不能证明真实模型精度。

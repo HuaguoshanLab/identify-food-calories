@@ -1,21 +1,7 @@
-# Accounts Module
+# 找回密码
 
-## 职责
+[恢复接口](api.py)通过 HttpOnly Cookie 传递恢复上下文。[应用服务](service.py)负责申请、重发、验证和重置。申请接口对不存在或不可用的账号返回相同的公开结果，避免泄露邮箱是否已注册。
 
-`accounts/` 提供账户恢复用例。它只编排密码重置、验证码挑战与会话撤销，不承载 HTTP 或 SMTP 细节。
+重置时再次检查挑战状态和验证码。修改密码、确认邮箱归属、消费验证码与撤销旧会话在同一个事务中完成。服务通过[持久化接口](ports.py)操作数据库，通过[邮件接口](../notifications/ports.py)发信。具体的 SQLAlchemy 仓储不处理 HTTP 或 SMTP。
 
-## 允许依赖
-
-- API 只调用本模块的 Service。
-- Service 只依赖本模块 Port、`auth` 的模型/密码安全函数与 `notifications.MailProvider`。
-- Repository 可以依赖 SQLAlchemy 模型，但不得依赖 FastAPI 或具体邮件实现。
-
-## 文件索引
-
-| 文件 | 职责 |
-|---|---|
-| `schemas.py` | 恢复 API 的运行时输入输出契约 |
-| `ports.py` | 恢复持久化与会话撤销能力边界 |
-| `repository.py` | SQLAlchemy 恢复数据 adapter |
-| `service.py` | 恢复协议及事务边界 |
-| `api.py` | 恢复 HTTP 路由与 HttpOnly context cookie |
+[找回密码与设备管理教程](../../../docs/learning/feature-account-recovery.md) · [注册与登录](../auth/README.md)

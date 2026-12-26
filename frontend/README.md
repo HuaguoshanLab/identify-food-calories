@@ -1,87 +1,40 @@
-# Frontend
+# MealNote 用户端
 
-## 职责
-
-`frontend/` 是独立的 React + TypeScript + Vite 用户端 SPA。当前提供认证、餐食分析、显式保存的餐食记录、records dashboard、周复盘和长期偏好管理。后台是独立 `admin-frontend/` 项目，本用户 H5 不创建后台目录、路由或调用。
-
-## 允许依赖
-
-- React、React Router 与 TanStack Query 负责页面、路由和服务端状态。
-- React Hook Form、Zod 与 `@hookform/resolvers` 负责客户端表单体验；FastAPI 始终是输入校验权威。
-- Tailwind CSS、shadcn、Base UI 与 Lucide 是批准的 UI 工具。
-- Vitest、Testing Library、MSW 与 Playwright 负责前端和跨栈测试。
-- 禁止导入 backend 源码、数据库客户端、服务端密钥或 Next.js 运行时。
+独立的移动优先 React 应用。入口见 [App.tsx](src/App.tsx)，业务边界见[前端架构](ARCHITECTURE.md)，页面与交互规则见 [H5 设计规范](../docs/ui/h5-design-guidelines.md)。
 
 ## 本地运行
+
+在 `frontend/` 执行，使用 Node.js 22.12 以上版本。已用[一键启动](../dev.py)时无需再开 Vite。
 
 ```bash
 npm ci
 npm run dev
 ```
 
-生产构建使用 `npm run build`。默认通过同源 `/api/v1` 反向代理访问 FastAPI；如部署在独立 API 域名，设置构建时 `VITE_API_BASE_URL=https://api.example.com/api/v1`。生产环境拒绝非 HTTPS 的绝对 API 地址，`VITE_API_BASE_URL` 留空时明确采用同源契约。本地 Vite dev/preview 的 `/api` 代理目标可由 `VITE_DEV_API_PROXY_TARGET` 覆盖，默认仅用于本机 `127.0.0.1:8000` 开发服务，不会进入浏览器 bundle。提交前执行完整前端门禁：
+打开 [用户端](http://127.0.0.1:5178/)。默认通过同源 `/api` 代理到本机 8000 端口。联调可设置 `VITE_DEV_API_PROXY_TARGET`。生产构建使用 `VITE_API_BASE_URL`，可留空走同源、使用站内路径或明确的 HTTPS 地址。浏览器变量不能放密钥。
+
+| 页面 | 代码入口 | 关键行为 |
+|---|---|---|
+| 分析 | [agent](src/features/agent/README.md) | 图文输入、追问、报告更正和确认保存 |
+| 记录 | [records](src/features/records/README.md) | 确认统计时区后读取摄入、历史、趋势和周复盘 |
+| 计划 | [plans](src/features/plans/README.md) | 复核资料与偏好、生成、调整、查看版本、逐餐记入或撤销 |
+| 我的 | [账号](src/auth/README.md) · [偏好](src/features/memory/README.md) | 管理资料与目标、记忆和会话 |
+
+## 检查与构建
 
 ```bash
 npm run lint
 npm run typecheck
 npm test
-npm run build
 npm run verify:production-bundle
 ```
 
-records 页面位于 `/app/records`：overview、趋势、history 与周复盘仅使用后端确认的餐食快照和闭合安全状态。页面请求、严格 Zod DTO 与 tests 都归于 [`src/features/records/`](src/features/records/README.md)；它不计算营养、伪造目标，也不把模型/Provider 原文渲染到页面。
-
-Vite 同时运行 React 与 Tailwind CSS v4 插件；Vitest 使用 jsdom 和 Testing Library 验证用户可见行为。
-
-健康与认证 E2E 不要求手工启动服务：
+单独构建用 `npm run build`。浏览器测试还需要后端和管理端依赖、Docker 及 Playwright Chromium。首次安装浏览器可用 `npm exec -- playwright install chromium`。下列示例给测试服务分配独立端口，避免占用日常开发进程。
 
 ```bash
-npm run test:e2e
+E2E_FRONTEND_PORT=5182 E2E_BACKEND_PORT=8002 E2E_RECORDS_ADMIN_FRONTEND_PORT=5185 \
+  npm run test:e2e -- agent.spec.ts plans.spec.ts records-dashboard.spec.ts
+npm run test:e2e -- --config playwright.clarification.config.ts
 ```
 
-做法、可食部追问和工具 BLOCK 的专项回归使用 `npm run test:e2e -- --config playwright.clarification.config.ts`。专项配置只替换 Provider 观察及工具故障，认证、公开 API、Graph、营养计算与 PostgreSQL 恢复走真实实现。
-
-该命令覆盖认证与 Records 的隔离真实 E2E；Records 当前窗口、跨 IANA 冲突与零 dashboard-read 合约由 `frontend/tests/e2e/records-dashboard.spec.ts` 守护。已实测的公开页面路径、结果及浏览器与 Playwright 的分层证据见 [`../docs/verification/2026-09-04-dashboard-admin-browser.md`](../docs/verification/2026-09-04-dashboard-admin-browser.md)。
-
-### 看板与后台联调
-
-```bash
-# records DTO、保存 IANA 时区、history cursor 与组件行为
-npm test -- --run \
-  src/features/records/api/client.test.ts \
-  src/features/records/api/dashboard.test.ts \
-  src/features/records/components/TodaySummaryCard.test.tsx \
-  src/features/records/components/WeeklyTrend.test.tsx \
-  src/features/records/components/WeeklyReview.test.tsx
-
-# SSE 只映射本地 allowlist 安全文案
-npm test -- --run src/features/agent/components/SafeProgressStages.test.tsx src/features/agent/stream/useAgentEventStream.test.ts
-```
-
-Agent 评测统一在后端执行，不依赖前端 npm 工具。Fake 回归、真实模型采集与费用边界见 [评测说明](../backend/evals/README.md)。
-
-Playwright 先从仓库根启动并等待隔离的 `postgres-test` 与 Mailpit，再从 `backend/` 通过 `.env.test.example` 和 `tests/run_pg.py` 启动唯一初始化器。初始化器只使用 guard 返回的测试 URL，固定执行安全 reset、迁移、Checkpointer setup，再启动 FastAPI；`DATABASE_URL` 始终保留开发哨兵，`TEST_DATABASE_URL` 始终保留隔离库。注册不发邮件，找回密码用例从 Mailpit HTTP test API 读取刚发送的验证码，绝不伪造验证码、令牌或调用内部服务；应用进程由 Playwright 进程组清理，Docker 测试服务可被后续用例安全复用。
-
-图片 E2E 使用真实登录、文件选择和公开 multipart API；页面只显示“估算重量”、partial 或安全恢复动作，不展示 Provider 原文、图片字节或内部图状态。图片处理链路与测试边界见 [图片识别教学](../docs/learning/feature-image-analysis.md)，冻结评测入口见 [评测说明](../backend/evals/README.md)。
-
-## 文件索引
-
-| 路径 | 职责 |
-|---|---|
-| `AGENTS.md` | 前端架构、安全、测试和文档细则 |
-| `ARCHITECTURE.md` | 前端目录、依赖方向、新代码落点与跨 feature 例外的稳定性合同 |
-| `package.json` | 固定命令与受审核依赖清单 |
-| `package-lock.json` | npm 完整依赖锁与完整性摘要 |
-| `eslint.config.js` | TypeScript、React Hooks 与 Vite 刷新边界静态检查 |
-| `tsconfig.json` | 浏览器源码与测试共用的严格 TypeScript 配置 |
-| `vite.config.ts` | React、Tailwind CSS 与 Vitest 的统一构建配置 |
-| `index.html` | Vite HTML 入口 |
-| `components.json` | shadcn 官方 Base UI registry、样式入口与路径 aliases |
-| `playwright.config.ts` | 确定性的基础设施、FastAPI 与 Vite E2E 生命周期 |
-| `playwright.config.test.ts` | Playwright provisioning 的真实 wrapper child 与配置安全合同 |
-| `src/` | React 运行时代码与目录契约 |
-| `tests/` | 前端测试边界与 Playwright E2E 用例 |
-
-### 计划存档页面
-
-计划 Tab 自动读取今日存档；历史与只读版本详情位于 `/app/plans/history`、`/app/plans/detail?id=…`。新用户先确认统计时区，生成成功后自动保存餐单；删除需要确认。存档读取使用 TanStack Query，不把健康数据持久化到浏览器存储。
+[常规浏览器测试](playwright.config.ts)与[追问专项](playwright.clarification.config.ts)分别准备隔离环境。不要与共用测试库的其他任务并行。涉及真实模型准确度时另看[评测边界](../backend/evals/README.md)。视觉基线有独立的[审批记录](tests/e2e/h5-visual.spec.ts-snapshots/README.md)。

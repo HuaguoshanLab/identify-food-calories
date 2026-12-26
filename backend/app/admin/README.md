@@ -1,26 +1,9 @@
-# Admin Authorization Package
+# 后台权限、运行策略与审计
 
-## 职责
+[公开接口](api.py)获取登录身份后交给 [AdminService](service.py)。[权限检查](service_base.py)从数据库读取当前角色。前端菜单、令牌中的旧信息和已经打开的标签页都不能替代这一步。
 
+- [账号与角色](service_access.py)处理用户列表、角色说明、管理员升降权。禁止修改自己的角色，晋升对象须有效且已验证邮箱，不能降级最后一个有效管理员。
+- [运行策略](service_runtime.py)检查版本和幂等键，追加非密钥策略与审计。创建运行时冻结准入快照，拒绝旧型号、禁用或无预算的策略。
+- [查询与投影](service_reporting.py)提供运行统计、列表、详情和操作审计。只返回允许展示的字段。运行详情不能包含原始输入、图片、密钥或完整状态。
 
-## 允许依赖
-
-- API 层只能处理 Bearer HTTP 语义，并调用认证与 admin Service。
-- Service 只能通过 `AdminRepository` 读取用户、加锁和写入审计；它不依赖 FastAPI 或直接操作 Session。
-- Repository 可以依赖 SQLAlchemy ORM；角色值以 `app.auth.models.UserRole` 为唯一枚举来源。
-
-## 文件索引
-
-| 路径 | 职责 |
-|---|---|
-| `__init__.py` | Python 包标识 |
-| `models.py` | 角色提升、通用 append-only 审计、草稿/review/immutable publication、active pointer 与 eligibility history ORM 映射 |
-| `ports.py` | Service 所需 flush-only 草稿、review/publication、受控名称/job、候选目录引用、pointer 与最新 eligibility 持久化能力协议 |
-| `api.py` | `/api/v1/admin/probe`、`/users`、`/roles`、`/runtime-config`、`/audit`、草稿生命周期及候选 CSV/批量操作 HTTP 翻译 |
-| `cli.py` | 显式管理员 bootstrap/promote 命令 |
-| `catalog_csv.py` | UTF-8 CSV 模板、500 条/1 MB 导入校验、错误行号与防公式执行导出；无 HTTP/数据库依赖 |
-| `recipe_csv.py` | 管理成品菜候选的中文 CSV 模板、500 条/1 MB 行级校验和防公式导出；无 HTTP/数据库依赖 |
-
-## 系统管理
-
-权限与角色变更由 service_access.py 负责，运行与操作审计由 service_reporting.py 提供，模型策略由 service_runtime.py 管理。普通注册不验证邮箱，管理员提升仍需已验证的邮箱。首次本地配置见[项目启动文档](../../../README.md)。
+角色和策略的变更与对应审计在同一事务内提交。管理员初始化见[运行手册](../../README.md)。旧目录管理接口的下线边界由[路由测试](../../tests/unit/test_admin_catalog_api.py)保护。

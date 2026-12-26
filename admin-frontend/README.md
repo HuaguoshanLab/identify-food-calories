@@ -1,65 +1,43 @@
-# Admin Frontend
+# MealNote 管理后台
 
-## 职责
+管理后台是独立的 React 应用。通过公开认证接口恢复身份，业务请求走 `/api/v1/admin/*`，每个操作由后端检查当前角色。详见[后台架构](ARCHITECTURE.md)和[权限与审计](../docs/learning/feature-admin-permissions.md)。
 
-`admin-frontend/` 是 MealNote Admin 的独立 React 应用，包含登录、无权限、运行概览、运行审计、模型服务、操作审计、管理员管理和角色管理。模型服务展示文字理解和图片识别，管理员可修改未来的文字模型策略，图片服务由服务端配置。
+## 本地运行
 
-它不是用户 H5 的扩展：不得导入 `frontend/src`、不得向用户 H5 注册后台路由，也不得读取数据库或服务端源码。所有数据只能通过公开的 `/api/v1/admin/*` HTTP 合约取得；最终授权始终由后端读取 PostgreSQL 当前角色决定。
-
-后台保留概览、运行审计、模型配置、操作审计、用户和角色管理。旧食物库、菜谱和向量页面地址跳回概览。
-
-## 允许依赖
-
-- React、TypeScript、Vite、React Router 和 TanStack Query：独立 SPA、路由与服务端状态。
-- Tailwind CSS、官方 shadcn/Base UI registry、Lucide：后台视觉原语；不得增加第二套组件库或图表库。
-- React Hook Form、Zod：表单体验和 HTTP DTO 运行时校验；FastAPI 仍是输入与权限的权威。
-- Vitest、Testing Library、MSW、Playwright：组件、公开 API 合约与真实浏览器路径验证。
-
-禁止依赖 `frontend/src`、后端 Python 模块、数据库客户端、服务端密钥、Provider SDK 或 Next.js 运行时。access token 仅可位于运行时内存，refresh token 只能由 HttpOnly Cookie 承载。
-
-## 安装与构建
+使用 Node.js 22.12 以上版本，在 `admin-frontend/` 执行。已用[一键启动](../dev.py)时无需重复启动。
 
 ```bash
-cd admin-frontend
 npm ci
-npm test
+npm run dev
+```
+
+打开[管理后台](http://127.0.0.1:5179/)。本机管理员的创建条件和密码来源见[后端初始化](../backend/README.md#首次初始化)。开发代理仅转发 `/api/v1/admin`、`/api/v1/auth` 和 `/api/v1/users`，默认目标为本地 8000 端口，可用 `VITE_ADMIN_API_PROXY_TARGET` 覆盖。
+
+## 常用操作
+
+| 入口 | 作用 |
+|---|---|
+| [运行概览](src/features/overview/README.md)与[运行审计](src/features/runs/README.md) | 从时间范围内的失败率进入同一时段的运行列表，查看安全诊断 |
+| [模型服务](src/features/config/README.md) | 核对文字与图片服务，确认未来文字调用的模型、价格和预算 |
+| [操作审计](src/features/audit/README.md) | 查看管理员操作、原因及经筛选的变更字段 |
+| [管理员管理与角色](src/features/system/README.md) | 查找账号、核对角色及变更影响 |
+
+Ctrl 或 ⌘ 加 K 查找页面。旧食物库、菜谱和向量管理入口已移除，旧地址由[路由](src/App.tsx)重定向到概览。
+
+## 测试与构建
+
+```bash
 npm run typecheck
-VITE_ADMIN_API_BASE_URL=/api/v1/admin npm run build
+npm test
+VITE_ADMIN_API_BASE_URL=/api/v1/admin npm run verify:production-bundle
+```
+
+生产构建必须指定 `VITE_ADMIN_API_BASE_URL`。使用 `/api/v1/admin` 或其子路径，也可使用路径满足相同条件的 HTTPS 地址。单独构建可将上面的 `verify:production-bundle` 换成 `build`。
+
+[浏览器测试](playwright.config.ts)需要 Docker、后端和用户端依赖及 Playwright Chromium。测试使用隔离数据库和模拟模型，依次执行，避免与其他测试共享库的重置过程冲突。
+
+```bash
 npm run test:e2e -- admin-management.spec.ts
 npm run test:e2e -- runtime-policy.spec.ts
 npm run test:e2e -- retired-routes.spec.ts
 ```
-
-开发服务器固定在 `127.0.0.1:5179`，将 `/api/v1/admin` 及登录必须的公开 `/api/v1/auth`、`/api/v1/users` 代理到显式配置的本地后端目标。生产构建必须提供 `VITE_ADMIN_API_BASE_URL`：它只能是 `/api/v1/admin`（或其子路径）或路径同样以 `/api/v1/admin` 开头的 HTTPS URL。缺失、非 HTTPS、协议相对 URL 或越出 admin API 边界的值都会让构建失败；公开认证仍使用同源 `/api/v1`，不存在面向用户 H5 领域 API 的静默回退。
-
-前端路由和可见性只改善体验。每一个真实请求仍由后端 `/api/v1/admin/*` 从 PostgreSQL 读取当前角色并执行 RBAC；前端不能保存、伪造或替代该授权判断。
-
-浏览器测试需本机 Docker。每个 spec 单独启动，使用隔离的 `food_agent_e2e_test` 库、Mailpit 和模拟模型。默认端口为后端 8003、用户端 5183、后台 5184。首次授权走项目 CLI，后续操作使用公开界面和接口。
-
-### 常用操作
-
-- 按 Ctrl / ⌘ + K 查找页面，用回车前往第一个匹配项。标签栏用左右方向键切换页面。
-- 概览支持近 24 小时、7 天和 30 天。点击失败率可按相同 UTC 区间查看失败记录。两张审计表更改筛选后均从第一页开始。
-- 变更文字模型策略或账号角色时填写原因并确认。提交后可在操作审计中核对版本、角色或预算。
-
-## 文件索引
-
-| 路径 | 职责 |
-|---|---|
-| `README.md` | 目录职责、允许依赖与文件索引 |
-| `AGENTS.md` | 管理后台局部实现、安全、测试和文档约束 |
-| `ARCHITECTURE.md` | 独立后台的模块地图、依赖方向、新代码落点与变更门禁 |
-| `src/` | 独立 SPA 入口、认证运行时、全局样式和共享测试 setup；目录索引见 `src/README.md`。 |
-| `tests/` | 后台浏览器级跨栈验收；只能通过真实产品页面和公开 `/api/v1/admin/*` API 建立证据，目录索引见 `tests/README.md`。 |
-| `package.json` / `package-lock.json` | 已审计直接依赖、脚本与可复现 npm 安装锁 |
-| `vite.config.ts` | 独立端口、开发代理与生产 admin API fail-closed 校验 |
-| `playwright.config.ts` | 独占端口、受保护 backend、双 Vite preview、readiness 与 SIGTERM cleanup 的后台 E2E runner。 |
-| `tsconfig*.json` / `vite-env.d.ts` | 应用与 Vite 配置的严格 TypeScript project references、初始环境类型锚点 |
-| `tailwind.config.ts` / `postcss.config.js` | 后台语义 token 与 Tailwind 构建适配 |
-| `components.json` | 官方 shadcn Base UI registry 的受限生成配置 |
-| `src/auth/` | 公开登录、只驻留内存的 access token、probe guard 与 Query cache 清理 |
-| `src/features/runs/` / `src/features/audit/` | 最小运行诊断和 append-only 审计读取 UI |
-
-## 后续变更
-
-涉及接口变更时，先在所属 feature 定义严格 API 合约，再实现页面并按[项目规则](../AGENTS.md)验证受影响的路径。

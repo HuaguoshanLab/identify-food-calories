@@ -1,4 +1,4 @@
-# 10 长期饮食偏好：明确表达才保存，删除也要真正生效
+# 长期饮食偏好：明确表达才保存，删除也要真正生效
 
 [返回功能学习总目录](README.md)
 
@@ -7,8 +7,6 @@
 ## 1. 先看一个实际例子
 
 小林说“我不吃香菜”，系统保存偏好；稍后他删除它。我们看一句话怎样成为受控记忆，以及外部服务失败时怎样避免它重新出现。
-
-这个例子贯穿下面的执行过程。示例数据用于理解代码，不是线上测量或真实模型效果证明。
 
 ## 2. 为什么需要这样实现
 
@@ -32,11 +30,9 @@ flowchart TD
     N4 --> N5
 ```
 
-图展示主线，失败与追问分支在第 5 节对照阅读。
-
 ## 4. 跟着这个例子读代码
 
-以下为当前源码的连续节选，省略外围处理，不能单独运行。每一步都说明调用位置和数据去向。
+以下为主逻辑节选，省略外围处理。
 
 ### 4.1 拆分复合偏好，先判断本次还是长期
 
@@ -89,8 +85,7 @@ create_direct 已写本地用户账本与同步待办，Worker 领取并再次�
 external_id = self._provider.resolve_direct_by_request_key(
     user_id=user_id, request_key=intent.request_key
 )
-# An outcome-unknown retry may only resolve its opaque request key.  Retrying a
-# blind create here would turn a timeout into an unbounded duplicate-write bug.
+# 结果未知时按原请求键查询，直接重建可能重复写入。
 if external_id is None and previous_status != "outcome_unknown":
     external_id = self._provider.create_direct(
         user_id=user_id,
@@ -196,7 +191,7 @@ self._persist(lambda: None)
 
 在 `frontend` 下运行 `npm run test:e2e -- memory-preferences.spec.ts`，通过真实页面注册并登录，验证手动保存、刷新、删除后重加、不同账号隔离，以及补齐个人资料后在计划页复核。测试用模拟服务，不验证云端 Mem0。
 
-在仓库根目录执行现有测试，使用后端已安装的测试环境：
+在仓库根目录使用已安装的后端测试环境运行以下用例。
 
 ```bash
 cd backend
@@ -204,8 +199,6 @@ cd backend
 ```
 
 看显式表达、未确认推测和删除场景，关注本地可见性与外部调用次数。外部删除竞争另需集成测试。
-
-本轮运行范围与结果见[总目录验证记录](README.md)。替身测试证明指定输入下的代码行为，不能替代真实模型效果、数据库并发或页面验收。
 
 2026-09-15 修复验证：`tests/memory` 与 `tests/unit/test_memory_api.py` 共 17 项通过；真实 PostgreSQL 的公开记忆 API、删除重试、幂等写入三组测试共 5 项通过。覆盖连续请求和应用重建后保存、外部编号不复用、他人请求 404、超时不盲目创建。内置浏览器在隔离环境 `http://127.0.0.1:5186` 使用独立账号验证“不吃辣 饮食清淡”保存后返回列表，并在真实重启测试后端后再次编辑成功；测试不代表真实 Mem0 服务可用性。
 
@@ -223,6 +216,6 @@ cd backend
 2. 外部超时后为什么先查而非再写？
 3. 本地账本与 Mem0 谁决定归属？
 
-源码阅读顺序：[memory/service.py](../../backend/app/memory/service.py)。先跟本例函数走一遍，再展开旁支。
+源码阅读顺序：[memory/service.py](../../backend/app/memory/service.py)。
 
 当前餐食图保存 context_hints，但文本解析 ParseMealRequest 只传餐食描述；不要把保存了提示描述成已经全部注入模型上下文。规划使用本次确认的偏好。

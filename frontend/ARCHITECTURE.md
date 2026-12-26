@@ -1,4 +1,4 @@
-# Frontend Architecture
+# 用户端架构
 
 ## 目标
 
@@ -17,7 +17,7 @@ main.tsx → Router / QueryClient / AuthProvider → App.tsx（路由组合）
                                                     └─ stream/ 或 format.ts（该能力专属边界）
 ```
 
-共享的 UI 基础组件只放在 `src/components/ui/`；全局样式 token 只放在 `src/styles.css`。这是 H5 项目，不存在 `pages/`、`services/`、`hooks/`、`utils/` 这类无边界的全局垃圾桶目录。
+共享的 UI 基础组件只放在 `src/components/ui/`；全局样式 token 只放在 `src/styles.css`。这是 H5 项目，不存在 `pages/`、`services/`、`hooks/`、`utils/` 这类没有明确职责的全局目录。
 
 ## 现有模块
 
@@ -54,12 +54,14 @@ components/ui → React / Base UI / 样式工具
 以下规则是硬约束：
 
 1. `App.tsx` 只组合，不承载数据加载、mutation 或业务状态机。
-2. 一个 feature 不得导入另一个 feature 的 `components/`、内部状态或私有类型。跨 feature 的业务动作只允许调用对方 `api/` 的显式导出，并要在两个 feature 的 README 写明原因。现有 `agent → records/api` 是“分析完成后确认保存”的唯一已登记例外。
+2. 一个 feature 不得导入另一个 feature 的 `components/`、内部状态或私有类型。跨 feature 的业务动作只允许调用对方 `api/` 的显式导出，并要在两个 feature 的 README 写明原因。[分析模块](src/features/agent/README.md)通过记录 API 保存报告，[计划模块](src/features/plans/README.md)读取偏好摘要，并通过记录 API 确认时区、逐餐记账和撤销。
 3. 通用认证请求能力使用 `auth/AuthContext.ts` 的 `AuthenticatedRequest`；禁止再从任一 feature 借用 `ApiRequest` 类型。此前 `memory → records/api` 的错误依赖已移除。
 4. API 响应必须在所属 `features/<name>/api/` 中以 Zod 或生成校验器验证。页面不得直接 `fetch`、定义后端 DTO，或把响应当可信数据。
 5. TanStack Query 只管理服务端状态；组件本地 `useState` 仅管理瞬时 UI 状态。表单校验使用 React Hook Form + Zod，不能散落手写校验分支。
 6. 生成文件只允许放在其生成目录，且禁止手改。当前仅 `features/agent/api/*.generated.ts` 属于此类。
 7. 不新建全局 `utils/`、`services/`、`hooks/`、`types/`。代码先归属某个 feature；只有跨两个以上模块、无业务语义并且有明确所有者时，才创建受限共享目录和 README。
+
+现存依赖需要单独说明。[PlanPage](src/features/plans/components/PlanPage.tsx)直接复用分析模块的事件流 Hook，[SafePlanningProgress](src/features/plans/components/SafePlanningProgress.tsx)直接复用其进度组件。这两处与上述跨模块边界有差距，新增代码仍应使用公开接口。
 
 ## 新代码落点
 
@@ -76,4 +78,4 @@ components/ui → React / Base UI / 样式工具
 
 ## 变更门禁
 
-新建业务 feature 根目录时增加 README；常规子目录和普通文件增删不连锁维护索引。测试与页面验收见[项目规则](../AGENTS.md)。完整命令见 `README.md`，H5 视觉约束见 `../docs/ui/h5-design-guidelines.md`。
+新建业务 feature 根目录时增加 README；常规子目录和普通文件增删不连锁维护索引。测试与页面验收见[项目规则](../AGENTS.md)。完整命令见[用户端手册](README.md)，页面约束见 [H5 设计规范](../docs/ui/h5-design-guidelines.md)。

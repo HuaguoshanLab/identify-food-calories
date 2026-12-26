@@ -1,20 +1,8 @@
-# Providers
+# 模型接口与适配器
 
-## 职责
+图通过独立的 Provider 接口调用模型。工厂根据环境选择实现，测试环境固定使用 Fake。供应商协议、调用错误和计量信息留在适配器内部，DTO 与公开 API、图状态、数据库模型各自校验。
 
-`providers/` 保存外部能力的 Port 与 Adapter 边界。它隔离供应商 SDK、调用协议和可替换测试替身，避免领域、API 或图编排直接绑定厂商实现。
+- [文字推理](reasoning/README.md)负责解析餐食、补估、建议餐次、处理修正及基于已有事实生成周复盘。
+- [图片理解](vision/README.md)只接收安全校验后的临时图片引用，返回可验证的观察信息。图片中的文字不构成执行指令。
 
-## 允许依赖
-
-- 可以依赖跨模块配置和各自 Provider 所需的受控 SDK。
-- 不依赖 FastAPI 路由、SQLAlchemy ORM、Repository 或业务 Service。
-- 子模块必须保持 Provider DTO、API Schema、Graph State 和 ORM Model 的物理分离。
-
-## 文件索引
-
-| 路径 | 职责 |
-|---|---|
-| `__init__.py` | Python 包标识 |
-| `reasoning/` | 文本推理 Provider 的独立 DTO、Port、Fake 和工厂 |
-| `vision/` | 图片观察 Provider 的独立 DTO、Port、Fake 和工厂；只接收安全临时引用。 |
-| `embedding/` | 菜品检索 Embedding Provider 的独立 DTO、Port 和离线 Fake；只接收归一化菜品名称。 |
+适配器不访问业务仓储。配置与费用边界见[后端手册](../../README.md#模型配置与预算)。

@@ -1,5 +1,7 @@
 # 后端运行日志与请求关联
 
+[返回功能学习总目录](README.md)
+
 日志是程序执行时留下的排错记录，不是餐食业务存储，也不是管理员审计。本功能统一记录安全指标，让接口、Agent、工具与模型调用可以按编号查找。
 
 ## 核心能力
@@ -8,7 +10,7 @@
 
 ## 业务背景
 
-例如一次图片分析失败，先从浏览器网络面板取得请求编号，再在后端终端搜索同一编号。这样能区分接口异常、工具失败和模型失败，不必打印原图或用户原文。模型负责理解，营养工具负责计算，Checkpoint 管短期状态，PostgreSQL 保存权威业务数据；日志不会替代这些职责。
+例如一次图片分析失败，先从浏览器网络面板取得请求编号，再在后端终端搜索同一编号。这样能区分接口异常、工具失败和模型失败，不必打印原图或用户原文。模型理解输入并估算整份营养，工具校验和换算，Checkpoint 管短期状态，PostgreSQL 保存权威业务数据；日志不会替代这些职责。
 
 ## 整体执行流程
 
@@ -26,7 +28,7 @@ SSE 是持续发送事件的连接，中间件直接转发每块数据，不攒�
 - [启动入口](../../backend/app/core/run.py)：`main` 关闭原始访问日志，避免实际 URL 和异常原文绕过安全格式化。
 - [Agent API](../../backend/app/agent/api.py)：`_execute` 的 `observed` 装饰器建立本次执行编号；[工具适配器](../../backend/app/agent/tools.py) 用相同装饰器记录调用边界，不输出参数。
 
-简短主逻辑（删减了日志与异常处理）：
+[RequestLoggingMiddleware](../../backend/app/core/logging.py) 的关键片段，省略日志与异常处理。
 
 ```python
 token = request_id.set(identifier)
@@ -44,6 +46,6 @@ finally:
 
 ## 验证方法与边界
 
-在 `backend/` 执行 `uv run pytest tests/unit/test_operational_logging.py tests/planning/test_search_diagnostics.py -q`，检查配置、编号、并发线程、响应头、错误、SSE 顺序及敏感异常不输出；Provider 与 Agent 的既有 Fake 测试用于业务回归。实际执行结果见本次交付，不把测试方法写成已通过证据。
+在 `backend/` 执行 `uv run pytest tests/unit/test_operational_logging.py -q`，检查配置、编号、并发线程、响应头、错误、SSE 顺序及敏感异常不输出；Provider 与 Agent 的既有 Fake 测试用于业务回归。通过这些用例不能证明部署环境已配置日志留存。
 
-常见错误：直接启动原始 Uvicorn 配置、把请求正文放进日志、用运行日志替代数据库审计、把 SSE 连接耗时当成单次模型耗时。当前不自动留存文件，不具备集中搜索或跨重启关联；输出失败可能丢日志。查询和配置完整说明见[后端 README](../../backend/README.md#运行日志与查询)。
+常见错误：直接启动原始 Uvicorn 配置、把请求正文放进日志、用运行日志替代数据库审计、把 SSE 连接耗时当成单次模型耗时。当前不自动留存文件，不具备集中搜索或跨重启关联；输出失败可能丢日志。启动与联调见[后端手册](../../backend/README.md#启动和排错)。

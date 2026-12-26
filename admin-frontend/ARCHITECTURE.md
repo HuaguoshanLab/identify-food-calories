@@ -1,4 +1,4 @@
-# Admin Frontend Architecture
+# 管理后台架构
 
 ## 状态与目标
 
@@ -26,8 +26,8 @@ main.tsx
   → App.tsx（后台路由组合）
        ├─ layouts/AdminShell
        ├─ auth/AdminLoginPage + admin probe guard
-       └─ features/<capability>/components
-            → features/<capability>/api（Zod DTO + 请求函数）
+       └─ features/<capability>/ 页面和组件
+            → 功能内的 api.ts 或 api/（Zod DTO 与请求函数）
             → TanStack Query
             → /api/v1/admin/*
 ```
@@ -42,13 +42,13 @@ main.tsx
 |---|---|---|
 | `src/main.tsx` | React、Router、Query、认证 Provider 装配 | 仅启动与 Provider 顺序；不写请求、页面或业务状态。 |
 | `src/App.tsx` | 路由、guard 与页面组合 | 仅登记和组合路由；不得导入用户 H5。 |
-| `src/routePaths.ts` | 静态后台路径合同 | 所有可复用静态路径与重定向目标集中维护。 |
+| [adminNavigation.ts](src/layouts/adminNavigation.ts) | 导航分组、目标地址与面包屑 | 新菜单与 [App.tsx](src/App.tsx) 的受保护路由保持一致。 |
 | `src/styles/` | Tailwind 入口、后台语义 token、全局焦点/reduced-motion 规则 | 不放 feature 局部样式或业务条件。 |
 | `src/layouts/` | `AdminShell`、侧栏、顶部栏、桌面/窄屏结构 | 只管布局和导航，不请求领域 API。 |
 | `src/components/ui/` | 官方 shadcn/Base UI 原语 | 无业务含义、无网络、无认证上下文；只从官方 registry 引入。 |
 | `src/components/` | 真正跨两个以上后台 feature 的组合组件 | 必须先证明复用；否则组件留在所属 feature。 |
 | `src/auth/` | 管理员登录、运行时身份、probe、登出与 guard | 只处理认证协议与会话体验，不把前端状态当授权来源。 |
-| `src/features/overview/` | 近 24 小时运行指标与到 runs 的筛选深链 | 指标 API、格式化、页面和测试都留在本 feature。 |
+| `src/features/overview/` | 近 24 小时、7 天、30 天指标与运行审计的筛选链接 | 指标 API、格式化、页面和测试都留在本 feature。 |
 | `src/features/runs/` | 运行筛选、列表和最小化详情 | 只消费安全摘要；不渲染 Provider 原文或完整 State。 |
 | `src/features/config/` | 非密钥 Provider/模型版本、费用上限与启停 | 不出现密钥、端点或 Provider body 字段。 |
 | `src/features/system/` | 账号列表、固定角色说明与受审计的管理员升降权 | 页面状态不代替后端实时 RBAC。 |
@@ -58,7 +58,7 @@ main.tsx
 
 ## 后台路由与页面壳
 
-路由只属于这个项目：
+完整路由由 [App.tsx](src/App.tsx) 注册，未知路径重定向到概览。
 
 ```text
 /admin/login
@@ -79,7 +79,7 @@ main.tsx
 
 ```text
 App → layouts / auth / features
-layouts → routePaths + components/ui
+layouts → adminNavigation + components/ui
 features/<name>/components → 自己的 api/format + auth 的公开接口 + components/ui
 features/<name>/api → auth 的认证请求接口 + Zod
 features/<name>/api → /api/v1/admin/*
@@ -92,7 +92,7 @@ components/ui → React / Base UI / 样式工具
 2. feature 默认隔离，禁止导入其他 feature 的组件、内部状态或私有类型。确实需要共享时，必须提升为有明确所有者的公开 API 或跨 feature 组件，并更新双方 README。
 3. 所有 API 响应在 feature `api/` 中经 Zod（或等价生成校验器）验证。组件不能直接 `fetch`、定义后端 DTO 或把响应视为可信。
 4. TanStack Query 只管理服务端状态；筛选框、对话框开关等瞬时状态留在组件本地。表单使用 React Hook Form + Zod，禁止散落手写校验。
-5. 不创建全局 `services/`、`hooks/`、`utils/`、`types/`、`pages/` 或通用“admin API”垃圾桶目录；代码先归属一个能力。
+5. 不创建全局 `services/`、`hooks/`、`utils/`、`types/`、`pages/` 或通用“admin API”公共目录；代码先归属一个能力。
 6. 禁止导入 `frontend/src`、`backend/`、SQLAlchemy、Provider SDK 或任何密钥。后台与后端的唯一数据边界是公开 HTTP 合约。
 
 ## 认证、授权与敏感数据

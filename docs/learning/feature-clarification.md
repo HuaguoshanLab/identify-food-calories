@@ -1,4 +1,4 @@
-# 07 追问与恢复：信息补齐后再计算
+# 追问与恢复：信息补齐后再计算
 
 [返回功能学习总目录](README.md)
 
@@ -45,17 +45,26 @@ PostgreSQL 业务账本保存用户归属、运行和事件；LangGraph PostgreS
 - [graph.py](../../backend/app/agent/graph.py)：`_meal_parse_node` 保存缺失字段；`_resolve` 在估算前生成做法/可食部问题；`_apply_resume` 原子校验答案，只移除已经回答的字段。`_meal_interrupt_node` 调用原生 `interrupt()`，`ainvoke` 使用 `Command(resume=...)` 恢复。
 - [service.py](../../backend/app/agent/service.py)：`resume_payload_for_text` 将公开文本转为答案；克数和可食部统一走 `parse_weight_grams`，做法转为明确名称。Service 在执行前校验用户对线程的所有权。
 - [weight.py](../../backend/app/agent/weight.py)：统一重量换算与范围校验。`is_household_portion` 只识别“半碗”“两个”等补充表达，具体重量由模型估算。已知带骨总重时仍需明确可食重量。
-- [AnalyzePage.tsx](../../frontend/src/features/agent/components/AnalyzePage.tsx) 通过同一接口提交份量、做法、可食部重量和候选选择。提交成功后，后台可能还没开始处理答案。如果仍读到等待状态，`applySnapshot` 最多再读取四次，然后重新连接进度流，避免旧问题让页面提前停止等待。这个过程不会重新提交答案。
+- [AnalyzePage.tsx](../../frontend/src/features/agent/components/AnalyzePage.tsx) 通过同一接口提交份量、做法、可食部重量和名称确认。提交成功后，后台可能还没开始处理答案。如果仍读到等待状态，`applySnapshot` 最多再读取四次，然后重新连接进度流，避免旧问题让页面提前停止等待。这个过程不会重新提交答案。
 
-[ClarificationCard](../../frontend/src/features/agent/components/ClarificationCard.tsx) 按题目能力显示输入框与保留按钮。用户需要逐项选择，页面不会代为接受。下列片段只展示答案形状，省略外围校验。
+[ClarificationCard](../../frontend/src/features/agent/components/ClarificationCard.tsx) 按题目能力显示输入框与保留按钮。用户需要逐项选择，页面不会代为接受。[服务层](../../backend/app/agent/service.py)解析补答文本中的 JSON。下面三个示例各自独立，省略外围请求字段。食物编号应取自当前问题。
 
-```python
-# 用户补充具体做法对应的名称，后端随后请求整份估算。
+**补充做法对应的名称**，后端随后请求整份估算。
+
+```json
 {"answers": {"chicken": {"name": "鸡胸肉"}}}
-# 用户提供实际食用重量；公开接口也接受 "0.12kg" 并统一换算。
+```
+
+**提交实际食用重量**，也可输入 `0.12kg`，后端统一换算为克。
+
+```json
 {"answers": {"chicken": {"grams": "120"}}}
-# 已校验的估重经用户同意后保留，另一项同时补齐名称和克数。
-{"answers": {"side": {"accept_estimate": True}, "main": {"name": "清蒸鱼", "grams": "160"}}}
+```
+
+**保留一项估重，同时补齐另一项的名称和克数**，需对应问题允许这两种操作。
+
+```json
+{"answers": {"side": {"accept_estimate": true}, "main": {"name": "清蒸鱼", "grams": "160"}}}
 ```
 
 `_meal_interrupt_node` 从恢复时重新计时，保留之前已经消耗的执行时间。等待用户回答不会耗尽 45 秒的执行预算。修改项增加输入版本并标为需要重算。保留估算和未受影响的项目复用校验结果，不再次调用模型。修正后遇到 BLOCK 时清除旧报告。
@@ -79,6 +88,6 @@ cd backend
   .venv/bin/python -m evals.run run --report /tmp/agent-clarification-fixed.json
 ```
 
-回归测试覆盖原问题、补充恢复、多字段顺序、非法答案后重试、BLOCK 和清除旧报告；新评测见[整份估算回归](../../backend/evals/README.md)。运行结果和浏览器范围见 [本次验证记录](../verification/2026-10-22-meal-clarification-fix.md)。Fake 测试和合成浏览器观察不证明真实模型理解准确率。
+回归测试覆盖原问题、补充恢复、多字段顺序、非法答案后重试、BLOCK 和清除旧报告；新评测见[整份估算回归](../../backend/evals/README.md)。当时的运行结果和浏览器验证范围见 [2026-10-22 验收记录](../verification/2026-10-22-meal-clarification-fix.md)。Fake 测试和合成浏览器观察不证明真实模型理解准确率。
 
 常见错误：仅生成问题而不实现答案恢复；补完一个字段就删除其他缺失字段；把 BLOCK 转成克数追问；失败后仍向用户展示上一份成功报告。

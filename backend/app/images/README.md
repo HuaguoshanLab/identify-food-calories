@@ -1,19 +1,7 @@
-# Image Safety
+# 图片安全
 
-## 职责
+[上传校验](service.py)在调用视觉模型前限制字节数和像素，检查 MIME 与实际解码结果，重新编码以去除元数据。处理后的图片由[私有临时存储](repository.py)管理，支持主动删除和过期清理。
 
-`images/` 将不可信上传转为无元数据、可过期删除的私有临时引用。它是视觉 Provider 之前唯一允许处理原始图片字节的边界。
+上游只获得经过运行时校验的 `ValidatedImageReference`。此模块可依赖 Pillow、核心配置和标准库，不依赖 Web 框架、数据库、Agent 图或模型 SDK。禁止记录或持久化原图、Base64、EXIF、文件名或公开 URL。
 
-## 允许依赖
-
-- 可以依赖 Pillow、核心运行配置和标准库。
-- 不依赖 FastAPI、SQLAlchemy、Agent 图或任何 Provider SDK。
-- 只向上游返回最小化 `ValidatedImageReference`；不得记录或持久化原图、base64、EXIF、文件名或公开 URL。
-
-## 文件索引
-
-| 文件 | 职责 |
-| --- | --- |
-| `schemas.py` | 运行时校验的最小临时图片引用和稳定失败类别。 |
-| `repository.py` | 私有临时目录的受控读写与删除。 |
-| `service.py` | MIME、字节、真实解码、像素上限、metadata 剥离与过期清理。 |
+[图片识别与追问](../../../docs/learning/feature-image-analysis.md) · [视觉模型接口](../providers/vision/README.md)

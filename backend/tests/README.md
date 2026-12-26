@@ -1,38 +1,21 @@
-# Backend Tests
+# 后端测试
 
-## 职责
+[运行手册](../README.md#测试与质量检查)给出启动依赖、完整测试和静态检查命令。新增用例按需要验证的边界选择位置。
 
-`tests/` 提供后端配置、服务、Repository、migration 与 API 合约证据。任何需要数据库的测试都必须使用独立真实 PostgreSQL 测试库。
-
-## 允许依赖
-
-- pytest、HTTPX、FastAPI TestClient 与项目公开接口。
-- Service 单测使用 fake repository；Repository/migration 测试使用 `postgres-test`。
-- 禁止 SQLite、开发数据库回退，以及依赖测试执行顺序的共享状态。
-
-## 文件索引
-
-| 路径 | 职责 |
+| 测试目标 | 做法 |
 |---|---|
-| `conftest.py` | 测试数据库保护、迁移与事务回滚 fixtures |
-| `run_pg.py` | 只从显式 test env 文件载入变量、拒绝不安全测试目标后才启动 PostgreSQL child 的唯一 wrapper |
-| `architecture/` | 顶级应用/业务模块 README 与架构边界的自动化合同；不检查逐子目录索引 |
-| `unit/` | 不依赖外部服务的快速单元测试，包括 Records 公开 IANA 400/409 与 Dashboard current/history HTTP 安全契约；评测合同测试绑定当前数据集和机器证据，不修改历史签署。 |
-| `integration/` | 使用隔离真实 PostgreSQL 的 migration 与 Repository 合约测试；餐单覆盖单餐调整、幂等重试和归属隔离。 |
-| `auth/` | 免验证码注册、登录与会话的 Service/API 安全协议测试 |
-| `agent/` | Agent 安全流式阶段映射的契约测试；重量命令测试位于 `unit/test_weight_input.py`。 |
-| `accounts/` | 密码恢复 Service/API、Mailpit 与 PostgreSQL 事务证据 |
-| `records/` | 餐食快照 Service 的 fake repository 协议测试，包括统计时区确认的幂等、泛化冲突、竞争恢复与无写入拒绝。 |
-| `memory/` | 长期偏好 ledger、Provider fake 与删除 outbox Service 测试 |
-| `retrieval/` | 三来源上下文检索、偏好优先与安全 DTO Service 测试 |
-| `planning/` | 规划目标政策、健康边界、餐单校验与最小 profile 的 fake-port Service 测试 |
-| `dashboard/` | 看板 completion-target/`DashboardTimezoneReadPort`、preference-local current overview、已结束周复盘和 opaque cursor 的 fake-service 契约测试。 |
-| `admin/` | 管理员权限、审计、模型配置和已移除接口的合约测试。 |
-| `evals/` | 冻结、去标识化的 Agent 离线评测输入；只允许 fixture loader 与后续 Fake Provider 评测消费。 |
-| `providers/` | Provider DTO、adapter 与 Fake 的运行时边界测试。 |
+| 领域规则、拒绝分支、事务 | 使用 fake repository，测试对应服务，明确断言提交和回滚 |
+| 模型、图节点、追问和终止 | 使用 Fake Provider，检查输出校验、调用次数和限制分支 |
+| 路由与身份 | 用 HTTPX 或 TestClient 验证公开请求、响应和权限，不能只依赖前端隐藏 |
+| 迁移、仓储、外键和并发 | 使用真实的隔离 PostgreSQL，通过 [run_pg.py](run_pg.py) 运行 |
+| 架构边界 | [模块 README](architecture/test_directory_contract.py)与[图层导入](architecture/test_agent_graph_imports.py)检查 |
+| 评测 | [现行整份估算回归](../evals/README.md)和[历史检索证据](../evals/food_search/README.md)分别核验 |
 
-`integration/test_memory_direct_write_idempotency.py` 是 direct-memory provision worker 的真实 PostgreSQL 并发与恢复证据；必须通过 `run_pg.py` 运行，禁止用 SQLite 或开发库替代。
+在 `backend/` 运行下例之前，先在仓库根目录启动 `postgres-test` 和 `mailpit`。测试库配置不符合约束时应停止。测试初始化可能重建隔离库，不能与 E2E 或评测共用同一运行时段。
 
-`integration/test_direct_memory_public_api.py` 必须在 `postgres-test` 与 Mailpit 已启动时通过 `run_pg.py` 运行；它固定使用 `SMTP_HOST=127.0.0.1`、`SMTP_PORT=1025` 与 `CORS_ORIGINS='["http://127.0.0.1:5178"]'`，不得用 token 伪造、依赖覆盖或数据库 seed 跳过公开认证链路。
+```bash
+uv run python tests/run_pg.py --env-file .env.test.example -- \
+  uv run pytest -q tests/integration/test_meal_records.py tests/integration/test_diet_planning_agent_api.py
+```
 
-- `planning/test_plan_archive.py` 与 `integration/test_diet_planning_agent_api.py`：正式日计划存档的 fake/真实 PostgreSQL 分层证据。
+[偏好写入并发](integration/test_memory_direct_write_idempotency.py)和[公开 API](integration/test_direct_memory_public_api.py)另覆盖异步同步与恢复。涉及邮件和来源校验时核对本机 SMTP、CORS 和测试配置。开发数据库不参与这些测试。

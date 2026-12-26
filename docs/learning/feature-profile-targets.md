@@ -1,4 +1,4 @@
-# 11 个人资料与饮食目标：先确认输入，再计算范围
+# 个人资料与饮食目标：先确认输入，再计算范围
 
 [返回功能学习总目录](README.md)
 
@@ -9,8 +9,6 @@
 小林在[个人资料页](../../frontend/src/features/plans/components/PersonalProfilePage.tsx)填写身高、体重和年龄，再选择估算参数、日常活动和目标。首次打开时下拉框留空。选择目标会带出对应的目标速度，仍可自行修改。打开已有资料时沿用保存值。只有点击「保存个人资料」并通过校验才调用 `replacePlanningProfile`，取消会丢弃本次编辑。
 
 随后他在计划页复核本次偏好。下文的 `save_profile=False` 指生成计划时无需再写一次个人资料。服务端仍支持按命令决定是否保存，当前 H5 没有单独的试算开关。[浏览器用例](../../frontend/tests/e2e/profile.spec.ts)覆盖首次填写、校验、取消、保存、刷新和删除，[计划页用例](../../frontend/tests/e2e/h5-visual.spec.ts)覆盖保存后返回计划页读取摘要。
-
-这个例子贯穿下面的执行过程。示例数据用于理解代码，不是线上测量或真实模型效果证明。
 
 ## 2. 为什么需要这样实现
 
@@ -29,15 +27,13 @@ flowchart TD
     N2 --> N3
     N4["返回能量和营养素范围"]
     N3 --> N4
-    N5["用户选择时保存资料"]
+    N5["按命令决定是否写入资料，当前 H5 跳过"]
     N4 --> N5
 ```
 
-图展示主线，失败与追问分支在第 5 节对照阅读。
-
 ## 4. 跟着这个例子读代码
 
-以下为当前源码的连续节选，省略外围处理，不能单独运行。每一步都说明调用位置和数据去向。
+以下为主逻辑节选，省略外围处理。
 
 ### 4.1 先检查是否能计算
 
@@ -113,17 +109,16 @@ if energy < MIN_SAFE_ENERGY_KCAL or energy_range.lower < MIN_SAFE_ENERGY_KCAL:
 
 **收到什么**
 
-当前已有可用目标，还带用户是否选择保存的 save_profile。
+当前已有可用目标。服务端命令中的 `save_profile` 决定是否需要写入资料，当前 H5 已在「我的」保存，生成时传入 `False`。
 
 **代码在哪里**
 
-[backend/app/agent/graph.py](../../backend/app/agent/graph.py) 的 `DietPlanningGraph.ainvoke`。
+[backend/app/agent/graph.py](../../backend/app/agent/graph.py) 的 `_planning_after_target` 决定下一节点，`_planning_save_profile` 才执行保存。
 
 ```python
-# A health-scope refusal must not persist the transient command as a profile.  Saving is
-# intentionally deferred until the deterministic health guard has accepted the request.
-if current.save_profile and not current.profile_save_completed:
-    current = self._call_profile_upsert(current)
+if state.status in {AgentRuntimeStatus.FAILED, AgentRuntimeStatus.LIMIT_REACHED}:
+    return "stop"
+return "save" if state.save_profile and not state.profile_save_completed else "compose"
 ```
 
 **为什么这样写**
@@ -158,7 +153,7 @@ H5 在“我的”保存身体资料，再在计划页发送 `save_profile=False
 
 ## 6. 自己验证一次
 
-在仓库根目录执行现有测试，使用后端已安装的测试环境：
+在仓库根目录使用已安装的后端测试环境运行以下用例。
 
 ```bash
 cd backend
@@ -167,12 +162,10 @@ cd backend
 
 观察目标计算与资料写入是独立测试；比较完整输入、缺字段和删除资料后目标资格的变化。
 
-本轮运行范围与结果见[总目录验证记录](README.md)。替身测试证明指定输入下的代码行为，不能替代真实模型效果、数据库并发或页面验收。
-
 ## 7. 读完应该能回答什么
 
 1. 为什么试算不等于保存？
 2. 目标数值在哪里产生？
 3. 资料改变后旧目标为什么需要失效？
 
-源码阅读顺序：[planning/service.py](../../backend/app/planning/service.py) → [agent/graph.py](../../backend/app/agent/graph.py)。先跟本例函数走一遍，再展开旁支。
+源码阅读顺序：[planning/service.py](../../backend/app/planning/service.py) → [agent/graph.py](../../backend/app/agent/graph.py)。

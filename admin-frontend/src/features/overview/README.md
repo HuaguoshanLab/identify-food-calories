@@ -1,18 +1,5 @@
 # 后台运行概览
 
-## 职责
+[概览页](AdminOverviewPage.tsx)读取最近 24 小时的终态运行指标。进入运行诊断时沿用同一组 UTC 起止时间，便于核对列表。
 
-`overview/` 只读取后端终态运行 metrics projection，并将同一 UTC 窗口交给 `/admin/runs` 深链接。它不重算百分位数、失败率或费用，也不显示运行账本原文与敏感字段。
-
-## 允许依赖
-
-- React Router、TanStack Query、Zod、`auth/` 的公开内存会话接口和公开 `/api/v1/admin/runs/metrics` HTTP 合约。
-- 禁止导入其他 feature 的私有代码、用户 H5、后端源码、数据库、Provider SDK、密钥或敏感账本内容。
-
-## 文件索引
-
-| 文件 | 职责 |
-| --- | --- |
-| `api.ts` | 严格 Zod metrics DTO、固定 UTC 窗口和已认证 HTTP 请求。 |
-| `AdminOverviewPage.tsx` | 四张指标卡及保留 UTC filters 的真实 runs Link。 |
-| `AdminOverviewPage.test.tsx` | MSW 指标 DTO、严格链接和敏感 DOM 边界测试。 |
+[请求层](api.ts)通过后台内存会话访问 `/api/v1/admin/runs/metrics` 并校验响应。失败率、延时分位数和费用均由后端计算。页面不读取账本原文或其他功能的私有代码。

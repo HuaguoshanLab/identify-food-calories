@@ -1,8 +1,8 @@
-# Backend Architecture
+# 后端架构
 
 ## 目标
 
-`backend/` 是一个 FastAPI 模块化单体。代码按**业务能力**组织，而不是按 HTTP、数据库或“临时工具”建立全局垃圾桶。每个业务模块在自己的目录内保持 API、应用服务、持久化 Port/Adapter、ORM 和运行时 Schema 的物理边界。
+`backend/` 是一个 FastAPI 模块化单体。代码按**业务能力**组织。每个业务模块在自己的目录内保持 API、应用服务、持久化 Port/Adapter、ORM 和运行时 Schema 的物理边界。
 
 ```text
 HTTP request
@@ -12,11 +12,11 @@ HTTP request
   → app/<domain>/repository.py
   → app/<domain>/models.py → PostgreSQL
 
-Agent graph → agent/tools.py 的窄 Tool Port → Nutrition / Retrieval / Memory Service
+Agent graph → agent/tools.py → 营养校验、个人上下文、偏好与规划服务
 Provider SDK → app/providers/<kind>/（DTO + Port + Factory + Adapter）
 ```
 
-`app/main.py` 只负责应用工厂、路由注册、生命周期和运行时资源装配；它不是业务模块。`app/core/` 只放跨模块基础设施，绝不吸收业务规则。
+[app/main.py](app/main.py) 只负责应用工厂、路由注册、生命周期和运行时资源装配；它不是业务模块。`app/core/` 只放跨模块基础设施，绝不吸收业务规则。
 
 Agent 请求和后台执行通过 `agent/api.py` 的 `_service_scope` 各自拥有独立 Session；`SessionWorker` 将其创建、同步账本操作和关闭串行放在同一工作线程。图的异步 Provider/Checkpointer 调用留在事件循环；领域工具自身创建的 Session 仍在工具工作线程内关闭。取消请求需等待已经开始的同步操作完成，不能一边查询一边关闭 Session。
 
@@ -26,7 +26,7 @@ Agent 请求和后台执行通过 `agent/api.py` 的 `_service_scope` 各自拥�
 
 后台保留 Worker 在自身任务上下文抑制细粒度追踪，结束后仅导出有工作或失败的批次摘要；正常请求保持原追踪层级。清理完成版本属于 AgentThread ledger，Service 在检查点删除成功后提交；Repository 的保留候选和唤醒时间排除已完成版本，并仅通过跨域业务外键的存在性投影保留仍被引用的审计记录。
 
-`admin/service.py` 组合权限、运行策略与审计查询，事务和鉴权由 service_base.py 共享。
+[后台服务](app/admin/README.md)组合权限、运行策略与审计查询，事务和鉴权由 `service_base.py` 共享。
 
 ## 当前模块与责任
 
@@ -37,8 +37,10 @@ Agent 请求和后台执行通过 `agent/api.py` 的 `_service_scope` 各自拥�
 | `app/auth/` | 注册、登录、会话、JWT、认证 Principal | 认证协议、Cookie、密码/Token 安全原语，以及所有受保护资源路由共用的 `AuthenticatedPrincipal`。 |
 | `app/accounts/` | 密码恢复 | 账户恢复用例；邮件经 `notifications` Port，不复制 auth 登录代码。 |
 | `app/admin/` | 后端 RBAC、审计、CLI 提升 | 管理员授权与审计；不放管理前端。 |
-| `app/agent/` | 餐食分析 ledger、Graph State、工具、SSE、保留 worker | Graph、线程/运行账本和 Agent HTTP 合同；不把营养计算或 Provider SDK 写入这里。 |
-| `app/nutrition/` | 整份估算校验与修改克数 | 只校验和换算快照，不请求模型。 |
+| [Agent](app/agent/README.md) | 餐食分析和规划运行账本、图状态、工具、SSE 与保留清理 | Graph、线程/运行账本和 Agent HTTP 合同；不把营养计算或 Provider SDK 写入这里。 |
+| [营养](app/nutrition/README.md) | 整份估算校验、份量交叉检查、快照换算 | 计算规则归属 `estimates.py` 和 `household.py`，不请求模型。 |
+| [饮食规划](app/planning/README.md) | 个人资料、目标、约束、餐单存档和版本 | 生成与调整由图编排，存档由领域服务维护。 |
+| [看板](app/dashboard/README.md) | 统计时区、正式记录汇总和周复盘 | 后端先计算事实，周复盘使用非持久化图。 |
 | `app/images/` | 图片安全解码和私有临时引用 | 唯一可接触原始图片 bytes 的模块。 |
 | `app/providers/` | DeepSeek/Qwen 等外部模型 Port、DTO、Factory、Fake | 新模型或供应商适配器；不得导入业务 Service、ORM 或 FastAPI 路由。 |
 | `app/records/` | 用户确认后的餐食快照 | 记录确认、读取、修改与删除；不是 Agent State。 |
@@ -84,10 +86,10 @@ providers/* → core/config.py、自己的 DTO/Port、已验证图片引用
 | 新增 SQL 查询或持久化操作 | `app/<domain>/repository.py` | 先扩展 `ports.py`，必须 tenant-filter，Repository 不提交事务。 |
 | 新增 API 输入/输出 | `app/<domain>/schemas.py` | Pydantic 运行时校验，禁止泄露摘要、Token、外部 ID、embedding 或 Provider 原文。 |
 | 新增模型供应商 | `app/providers/<kind>/` | 分开 DTO、Port、Fake、Factory、Adapter；测试不能调用真实网络。 |
-| 新增确定性营养能力 | `app/nutrition/service.py` + `schemas.py` | 通过 `agent/tools.py` 暴露给图，模型不能替代数值真相。 |
+| 新增确定性营养能力 | [estimates.py](app/nutrition/estimates.py) 与 [household.py](app/nutrition/household.py) | 通过 `agent/tools.py` 暴露给图，明确区分模型提供的估算、工具校验和后端计算。 |
 | 新增图节点或 State | `app/agent/graph.py` / `state.py` | 强制运行时校验、循环/工具/超时/成本终止条件和 Fake Provider 测试。 |
 | 新增脚本或评测 | `scripts/` 或 `evals/` | 不能绕过数据库 guard，不能读取或写出密钥、原始用户数据。 |
 
 ## 变更门禁
 
-新建业务模块根目录时增加说明职责和非显然边界的 README；常规子目录和普通文件增删不连锁维护索引。新增业务能力遵守 `API → Application/Service → Repository → Model`，并补范围匹配的单测、PostgreSQL 集成测试与公开 API 合约测试。完整命令和测试数据库隔离规则见 `README.md`。
+新建业务模块根目录时增加说明职责和非显然边界的 README；常规子目录和普通文件增删不连锁维护索引。新增业务能力遵守 `API → Application/Service → Repository → Model`，并补范围匹配的单测、PostgreSQL 集成测试与公开 API 合约测试。完整命令和测试数据库隔离规则见[后端手册](README.md)。

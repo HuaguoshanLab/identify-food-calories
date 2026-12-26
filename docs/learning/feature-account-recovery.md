@@ -1,4 +1,4 @@
-# 02 密码找回与登录设备管理
+# 密码找回与登录设备管理
 
 [返回功能学习总目录](README.md)
 
@@ -7,8 +7,6 @@
 ## 1. 先看一个实际例子
 
 小林忘记密码，通过邮件验证码设新密码，并要求旧设备不能再续期。主线是：受理邮箱 → 验证控制权 → 密码与旧会话一起更改。
-
-这个例子贯穿下面的执行过程。示例数据用于理解代码，不是线上测量或真实模型效果证明。
 
 ## 2. 为什么需要这样实现
 
@@ -31,11 +29,9 @@ flowchart TD
     N4 --> N5
 ```
 
-图展示主线，失败与追问分支在第 5 节对照阅读。
-
 ## 4. 跟着这个例子读代码
 
-以下为当前源码的连续节选，省略外围处理，不能单独运行。每一步都说明调用位置和数据去向。
+以下为主逻辑节选，省略外围处理。
 
 ### 4.1 受理邮箱，不泄露账号是否存在
 
@@ -50,9 +46,8 @@ flowchart TD
 ```python
 now = self._now()
 user = self._repository.get_user_by_email(email.strip().lower())
-if user is None or not user.is_active or user.email_verified_at is None:
-    # Keep body and cookie shapes indistinguishable. This context has no DB row,
-    # hence cannot be used to verify or reset a password.
+if user is None or not user.is_active:
+    # 保持受理结果一致，避免暴露账号是否存在。
     return self._decoy_dispatch(now=now)
 ```
 
@@ -62,7 +57,7 @@ if user is None or not user.is_active or user.email_verified_at is None:
 
 **处理后变成什么，交给谁**
 
-有效账号继续发验证码；无效账号不能借替代上下文改任何密码。前端进入验证码步骤。
+有效账号即使注册时没有验证邮箱，也能进入找回流程。不存在或已停用的账号会收到相同形状的受理结果，但替代上下文无法重置密码。
 
 ### 4.2 预验证不能代替重设时的校验
 
@@ -76,8 +71,6 @@ if user is None or not user.is_active or user.email_verified_at is None:
 
 ```python
 def verify(self, *, context_token: str, code: str) -> None:
-    """Check a code without consuming it; reset remains the single use operation."""
-
     try:
         challenge = self._current_challenge(context_token)
     except RecoveryContextInvalid:
@@ -112,6 +105,7 @@ self._validate_code(challenge=challenge, context_token=context_token, code=code)
 user = self._user_for(challenge)
 try:
     user.password_hash = hash_password(new_password)
+    user.email_verified_at = user.email_verified_at or now
     user.updated_at = now
     challenge.consumed_at = now
     self._session_family_revoker.revoke_all_session_families(
@@ -125,7 +119,7 @@ except Exception:
 
 **为什么这样写**
 
-哈希更新、验证码消费和全部会话撤销必须一起成功；撤销失败就回滚，避免修改一半。
+重置成功可以证明邮箱归属。`or now` 保留已有验证时间，只在原值为空时写入当前时间。密码摘要、邮箱验证时间、验证码消费和会话撤销必须一起提交，任何一步失败都回滚。
 
 **处理后变成什么，交给谁**
 
@@ -143,7 +137,7 @@ except Exception:
 
 ## 6. 自己验证一次
 
-在仓库根目录执行现有测试，使用后端已安装的测试环境：
+在仓库根目录使用已安装的后端测试环境运行以下用例。
 
 ```bash
 cd backend
@@ -152,12 +146,10 @@ cd backend
 
 一个测试检查单次使用和会话撤销，另一个故意让撤销失败，观察事务回滚。依赖可控，不发送真实邮件。
 
-本轮运行范围与结果见[总目录验证记录](README.md)。替身测试证明指定输入下的代码行为，不能替代真实模型效果、数据库并发或页面验收。
-
 ## 7. 读完应该能回答什么
 
 1. 为什么要再次验证？
 2. 怎样避免只改了一半？
 3. 撤销全部会话与退出一个设备有何区别？
 
-源码阅读顺序：[accounts/service.py](../../backend/app/accounts/service.py)。先跟本例函数走一遍，再展开旁支。
+源码阅读顺序：[accounts/service.py](../../backend/app/accounts/service.py)。

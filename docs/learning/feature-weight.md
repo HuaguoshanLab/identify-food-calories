@@ -1,4 +1,4 @@
-# 08 重量输入：先完整识别单位，再换算
+# 重量输入：先完整识别单位，再换算
 
 [返回功能学习总目录](README.md)
 
@@ -7,8 +7,6 @@
 ## 1. 先看一个实际例子
 
 小林在重量输入框填写“0.5斤”。后端应得到 250g。我们再用“3kg”和“100ml”看为什么不能只取数字。
-
-这个例子贯穿下面的执行过程。示例数据用于理解代码，不是线上测量或真实模型效果证明。
 
 ## 2. 为什么需要这样实现
 
@@ -31,11 +29,9 @@ flowchart TD
     N4 --> N5
 ```
 
-图展示主线，失败与追问分支在第 5 节对照阅读。
-
 ## 4. 跟着这个例子读代码
 
-以下为当前源码的连续节选，省略外围处理，不能单独运行。每一步都说明调用位置和数据去向。
+以下为主逻辑节选，省略外围处理。
 
 ### 4.1 检查类型，并完整匹配
 
@@ -106,14 +102,13 @@ if not Decimal("0") < grams <= MAX_MEAL_WEIGHT_GRAMS:
 [backend/app/agent/graph.py](../../backend/app/agent/graph.py) 的 `_apply_resume`。
 
 ```python
-if question.field == "grams":
-    grams = _decimal_answer(answer.get("grams"))
-    if grams is None:
-        return state
-    changed[item_id] = item.model_copy(
-        update={"grams": grams, "input_version": _next_version(item.input_version), "is_dirty": True}
-    )
-    continue
+# 节选自重量处理分支，省略问题类型判断及循环。
+grams = _decimal_answer(answer.get("grams"))
+if grams is None:
+    return state
+changed[item_id] = _change_weight(item, grams).model_copy(
+    update={"input_version": _next_version(item.input_version)}
+)
 ```
 
 **为什么这样写**
@@ -122,7 +117,7 @@ if question.field == "grams":
 
 **处理后变成什么，交给谁**
 
-本例食物项 grams=250 且 is_dirty=True，下一步查目录并计算。输入合法并不证明用户真的吃了这个重量。
+本例食物项变为 `grams=250` 且 `is_dirty=True`。`_change_weight` 保留已有的原始估算，下一步优先按原始份量换算，没有可用快照时再补估。输入格式正确无法证明实际食用量。
 
 > 语法小注：`_next_version` 让后端区分修改前后的输入版本。
 
@@ -136,7 +131,7 @@ if question.field == "grams":
 
 ## 6. 自己验证一次
 
-在仓库根目录执行现有测试，使用后端已安装的测试环境：
+在仓库根目录使用已安装的后端测试环境运行以下用例。
 
 ```bash
 cd backend
@@ -145,12 +140,10 @@ cd backend
 
 观察单位换算后的克数以及拒绝案例。对照同样的数字使用 g 和 kg，理解上限为什么放在换算之后。
 
-本轮运行范围与结果见[总目录验证记录](README.md)。替身测试证明指定输入下的代码行为，不能替代真实模型效果、数据库并发或页面验收。
-
 ## 7. 读完应该能回答什么
 
 1. 为什么先换算再校验？
 2. None 与 0 克有什么不同？
 3. 重量合法能证明实际份量准确吗？
 
-源码阅读顺序：[agent/weight.py](../../backend/app/agent/weight.py) → [agent/graph.py](../../backend/app/agent/graph.py)。先跟本例函数走一遍，再展开旁支。
+源码阅读顺序：[agent/weight.py](../../backend/app/agent/weight.py) → [agent/graph.py](../../backend/app/agent/graph.py)。

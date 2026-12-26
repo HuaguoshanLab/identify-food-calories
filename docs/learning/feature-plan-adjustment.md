@@ -1,4 +1,6 @@
-# 13 局部调整餐单
+# 局部调整餐单
+
+[返回功能学习总目录](README.md)
 
 用户希望午餐换清淡一些。已经选定的早餐、晚餐要维持原样，避免重新生成整天。
 
@@ -24,7 +26,7 @@
 
 ## 本地复现
 
-从 backend 目录执行，先启动 postgres-test 和 mailpit。
+先在仓库根目录启动 `postgres-test` 和 `mailpit`，再进入 `backend/` 执行。
 
 ```bash
 uv run python tests/run_pg.py --env-file .env.test.example -- uv run pytest -q tests/integration/test_diet_planning_agent_api.py
@@ -33,5 +35,3 @@ uv run python tests/run_pg.py --env-file .env.test.example -- uv run pytest -q t
 ## 理解检查
 
 如何防止早餐被改动？重复点击与第二次主动换餐如何区分？新餐单失败后哪里能找到原版本？
-
-按上文函数出现的顺序阅读。测试使用隔离 PostgreSQL 与模拟模型，只验证业务流程和约束，不能证明真实模型精度。
