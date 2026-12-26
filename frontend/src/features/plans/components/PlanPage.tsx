@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { ChevronDown, Clock3 } from 'lucide-react'
 
-import { MealIllustration } from '@/components/MealIllustration'
+import harvest from './plan-harvest.svg'
 
 import { scrollToPageContent } from '@/layouts/scrollToPageContent'
 import { useAuth } from '@/auth/useAuth'
@@ -23,8 +23,9 @@ import type { DietPlanningStartResponse } from '../api/schemas'
 import { parseSafePlanningStageEvent, type SafePlanningStage } from '../api/stream'
 import { formatPlanNumber, formatPlanRange, slotLabels } from '../format'
 import { PlanMealRecordAction } from './PlanMealRecordAction'
-import { MealCard } from './MealCard'
+import { MealCard, MealMenu } from './MealCard'
 import { RecipeCandidateChoice } from './RecipeCandidateChoice'
+import { PlanAdjustment } from './PlanAdjustment'
 import { PlanOverview } from './PlanOverview'
 import { MealSwapForm } from './MealSwapForm'
 import { PlanSummary } from './PlanSummary'
@@ -251,6 +252,12 @@ export function PlanPage() {
     await submitAdjustment(JSON.stringify({ recipe_id: candidate.recipe_id, recipe_revision: candidate.revision }))
   }
 
+  function focusPlanSection(id: 'plan-overview-title' | 'daily-plan-title') {
+    const title = document.getElementById(id)
+    title?.focus({ preventScroll: true })
+    scrollToPageContent(title?.closest('section') ?? title)
+  }
+
   function startNewPlan() {
     setRecipeClarification(undefined); setSelectedRecipeId(undefined)
     setSwapSlot(undefined); setAdjustmentError('')
@@ -280,7 +287,7 @@ export function PlanPage() {
     {todayQuery.isError ? <Alert variant="destructive"><AlertTitle>无法读取已保存的计划</AlertTitle><AlertDescription><Button className="h-11" onClick={() => void todayQuery.refetch()} variant="outline">重新读取</Button></AlertDescription></Alert> : null}
     {todayQuery.data && !todayQuery.data.time_zone && (
       <section className="rounded-2xl border border-border/60 bg-card p-5">
-        <div className="rounded-xl bg-accent/70 py-4"><MealIllustration className="mx-auto w-48 max-w-full" /></div>
+        <div className="rounded-xl bg-accent py-2"><img alt="" className="mx-auto w-44 max-w-full" width="200" height="140" src={harvest} /></div>
         <h2 className="mt-5 text-xl font-semibold">安排今天吃什么</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">先确认所在时区，让餐单和饮食记录使用同一天。</p>
         <p className="my-4 flex items-center gap-2 rounded-xl bg-muted px-3 py-3 text-sm font-medium">
@@ -293,7 +300,15 @@ export function PlanPage() {
       </section>
     )}
     {todayQuery.data?.time_zone && (!report || creating) ? <div className="space-y-4">
-      {savedPlan && creating ? <div className="rounded-2xl border border-primary/15 bg-accent/50 px-4 py-3"><div className="flex items-center justify-between gap-3"><h2 className="text-base font-semibold">重新生成今日计划</h2><Button className="h-11 px-3" aria-label="取消重新生成" disabled={statusKind === 'working'} variant="ghost" onClick={() => setCreating(false)}>取消</Button></div><p className="text-sm leading-6 text-muted-foreground">三餐都会换新，并参考近 7 天的搭配。原餐单会保留在历史中。</p></div> : null}
+      {savedPlan && creating && (
+        <section aria-labelledby="regenerate-title">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="regenerate-title" className="text-lg font-semibold">重新生成今日计划</h2>
+            <Button className="-mr-2 px-2 text-primary" aria-label="取消重新生成" disabled={statusKind === 'working'} variant="ghost" onClick={() => setCreating(false)}>取消</Button>
+          </div>
+          <p className="text-sm leading-6 text-pretty text-muted-foreground">三餐都会换新，并参考近 7 天的搭配。原餐单会保留在历史中。</p>
+        </section>
+      )}
       <ProfileGoalForm generating={generating} submitLabel={savedPlan && creating ? '确认重新生成' : undefined} initialValues={profileQuery.data ?? null} isLoading={profileQuery.isLoading || memoriesQuery.isLoading} profileLoadError={profileQuery.isError} preferenceLoadError={memoriesQuery.isError} preferenceSummaries={preferenceSummaries} onStarted={onStarted} />
     </div> : null}
     {statusKind !== 'refusal' && !isTerminalCandidateExhausted && (!report || creating) && progressStage && (
@@ -302,38 +317,51 @@ export function PlanPage() {
     {inputChoices ? <section ref={scrollToPageContent} aria-labelledby="adjustment-choice-title" className="space-y-3"><h2 className="text-base font-semibold leading-6" id="adjustment-choice-title">请确认要调整哪一餐</h2><p className="text-[15px] leading-6 text-muted-foreground">你的要求可能影响多餐，请选择要替换的餐次。</p><div className="grid grid-cols-3 gap-2">{inputChoices.map((slot) => <Button className="h-11" disabled={adjusting} key={slot} onClick={() => void submitAdjustment(slot)} type="button" variant="outline">{slotLabels[slot]}</Button>)}</div><Button className="h-11" disabled={adjusting} onClick={() => setInputChoices(undefined)} type="button" variant="ghost">返回修改描述</Button></section> : null}
     {statusKind === 'refusal' ? <FocusedPlanningAlert title="暂不能生成个性化餐单">{healthScopeCopy}</FocusedPlanningAlert> : null}
     {limitReached && !report ? <FocusedPlanningAlert title="已达到调整上限"><p>已完成 3 次自动调整，无法在当前约束内继续修改。你可以新建计划，或修改身体资料和目标后再试。</p><div className="mt-3 flex flex-col gap-2"><Button className="h-11" onClick={startNewPlan} type="button">新建计划</Button><Link className="flex h-11 items-center justify-center rounded-lg border border-input px-4 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50" to={routePaths.profile}>修改个人资料</Link></div></FocusedPlanningAlert> : null}
-    {report && !creating && statusKind !== 'refusal' ? <section ref={scrollToPageContent} aria-labelledby="daily-plan-title" className="space-y-3">
-      <PlanSummary report={report} saved={savedPlan} disabled={statusKind === 'working' || adjusting} onRegenerate={startNewPlan} />
+    {report && !creating && statusKind !== 'refusal' ? <section ref={scrollToPageContent} aria-labelledby="daily-plan-title" className="space-y-4 [&>:first-child]:mb-0">
+      <PlanSummary report={report} saved={savedPlan} disabled={statusKind === 'working' || adjusting} onRegenerate={startNewPlan}
+        onShowTargets={() => focusPlanSection('plan-overview-title')} />
       {relaxation && <RelaxationAlert relaxation={relaxation} />}
-      {report.meals.map((meal) => (
-        <MealCard key={meal.slot} meal={meal} adjustment={mealAdjustment[meal.slot]} busy={adjusting || generating}
-          recordAction={savedPlan && report === savedPlan.report && !swapSlot && (
-            <PlanMealRecordAction key={`${savedPlan.id}-${savedPlan.version}`} planId={savedPlan.id}
-              version={savedPlan.version} meal={meal} disabled={adjusting || generating || todayQuery.isError}
-              recorded={todayQuery.data?.recorded_meals.find(item => item.slot === meal.slot)} />
-          )}
-          onSwap={canSwap ? () => {
-            setAdjustmentError('')
-            setSwapSlot(current => current === meal.slot ? undefined : meal.slot)
-          } : undefined}>
-          {canSwap && swapSlot === meal.slot && (
-            <MealSwapForm label={slotLabels[meal.slot]} busy={adjusting} error={adjustmentError}
-              onSubmit={text => void submitAdjustment(text)} />
-          )}
-        </MealCard>
-      ))}
-      <PlanOverview report={report} showEnergy={false} />
-      {updatedSlot ? <p aria-live="polite" className="sr-only">已更新{slotLabels[updatedSlot]}，其余餐次保持不变。</p> : null}{limitReached ? <FocusedPlanningAlert title="已达到调整上限"><p>已完成 3 次自动调整，无法在当前约束内继续修改。你可以新建计划，或修改身体资料和目标后再试。</p><div className="mt-3 flex flex-col gap-2"><Button className="h-11" onClick={startNewPlan} type="button">新建计划</Button><Link className="flex h-11 items-center justify-center rounded-lg border border-input px-4 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50" to={routePaths.profile}>修改个人资料</Link></div></FocusedPlanningAlert> : isTerminalCandidateExhausted || (canSwap && swapSlot) ? null : threadId && !foodClarification && !recipeClarification ? <section aria-labelledby="plan-adjustment-title" className="space-y-3 rounded-2xl border border-border/60 bg-card px-4 pt-2 pb-4"><div className="flex min-h-11 items-center justify-between gap-2">
-      <h2 className="text-base font-semibold leading-6" id="plan-adjustment-title">更多调整</h2>
-      {updatedSlot ? <Button className="h-11 px-2 text-primary" variant="ghost" type="button" onClick={() => {
-        const title = document.getElementById(`meal-${updatedSlot}-title`)
-        title?.focus({ preventScroll: true })
-        if (title) scrollToPageContent(title.closest('[data-slot="card"]') ?? title)
-      }}>查看新{slotLabels[updatedSlot]}</Button> : null}
-    </div><Label className="sr-only" htmlFor="plan-adjustment">告诉我们想换什么</Label><textarea aria-describedby={adjustmentError ? 'plan-adjustment-error' : 'plan-adjustment-help'} aria-invalid={Boolean(adjustmentError)} className="min-h-20 w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-base leading-6 text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" id="plan-adjustment" maxLength={500} onChange={(event) => setAdjustmentText(event.target.value)} placeholder="例如，午餐想吃鸡肉" value={adjustmentText} /><p className="text-[13px] leading-5 text-muted-foreground" id="plan-adjustment-help">本次要求只用于今天的餐单。明确的长期偏好会保存。</p>{adjustmentError ? <p className="text-[13px] leading-5 text-destructive" id="plan-adjustment-error" role="alert">{adjustmentError}</p> : null}<Button className="h-11 w-full aria-disabled:opacity-50" aria-disabled={adjusting} onClick={() => void submitAdjustment(adjustmentText)} type="button">{adjusting ? '正在提交调整…' : '提交调整'}</Button></section> : foodClarification || recipeClarification ? null : <p className="text-sm text-muted-foreground">餐单已保存；调整会话已过期，可重新生成今日计划。</p>}</section> : null}
+      <MealMenu>
+        {report.meals.map((meal) => (
+          <MealCard key={meal.slot} meal={meal} adjustment={mealAdjustment[meal.slot]} busy={adjusting || generating}
+            recordAction={savedPlan && report === savedPlan.report && meal.slot !== swapSlot && (
+              <PlanMealRecordAction key={`${savedPlan.id}-${savedPlan.version}`} planId={savedPlan.id}
+                version={savedPlan.version} meal={meal} disabled={Boolean(swapSlot) || adjusting || generating || todayQuery.isError}
+                recorded={todayQuery.data?.recorded_meals.find(item => item.slot === meal.slot)} />
+            )}
+            onSwap={canSwap ? () => {
+              setAdjustmentError('')
+              setSwapSlot(current => current === meal.slot ? undefined : meal.slot)
+            } : undefined}>
+            {canSwap && swapSlot === meal.slot && (
+              <MealSwapForm label={slotLabels[meal.slot]} busy={adjusting} error={adjustmentError}
+                onSubmit={text => void submitAdjustment(text)} />
+            )}
+          </MealCard>
+        ))}
+      </MealMenu>
+      <div className="relative">
+        <PlanOverview report={report} showEnergy={false} onBackToMenu={() => focusPlanSection('daily-plan-title')} />
+        {updatedSlot && <p aria-live="polite" className="sr-only">已更新{slotLabels[updatedSlot]}，其余餐次保持不变。</p>}
+      </div>
+      {limitReached ? (
+        <FocusedPlanningAlert title="已达到调整上限">
+          <p>已完成 3 次自动调整，无法在当前约束内继续修改。你可以新建计划，或修改身体资料和目标后再试。</p>
+          <div className="mt-3 flex flex-col gap-2">
+            <Button className="h-11" onClick={startNewPlan} type="button">新建计划</Button>
+            <Link className="flex h-11 items-center justify-center rounded-lg border border-input px-4 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50" to={routePaths.profile}>修改个人资料</Link>
+          </div>
+        </FocusedPlanningAlert>
+      ) : isTerminalCandidateExhausted || foodClarification || recipeClarification ? null : threadId ? (
+        <PlanAdjustment text={adjustmentText} busy={adjusting} updatedSlot={updatedSlot}
+          hidden={Boolean(swapSlot || inputChoices)} error={adjustmentError || statusMessage || ''}
+          onTextChange={value => { setAdjustmentText(value); setAdjustmentError('') }}
+          onSubmit={() => void submitAdjustment(adjustmentText)} />
+      ) : <p className="text-sm text-muted-foreground">餐单已保存；调整会话已过期，可重新生成今日计划。</p>}
+    </section> : null}
     {foodClarification || recipeClarification ? <div ref={scrollToPageContent}><PendingAdjustmentForm text={submittedText || adjustmentText} /></div> : null}
     {recipeClarification ? <RecipeCandidateChoice report={recipeClarification} selectedId={selectedRecipeId} busy={adjusting} onSelect={setSelectedRecipeId} onSubmit={() => void submitRecipeCandidate()} /> : null}
     {foodClarification ? <><section aria-labelledby="food-candidate-title" className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm"><h2 className="text-base font-semibold leading-6" id="food-candidate-title">请选择要替换的菜品</h2><p className="text-[15px] leading-6 text-muted-foreground">{foodClarification.message}</p><div className="space-y-2" role="radiogroup" aria-labelledby="food-candidate-title">{foodClarification.candidates.map((candidate) => <button aria-checked={selectedFoodId === candidate.food_id} className="flex min-h-14 w-full items-center justify-between rounded-lg border border-input px-4 py-3 text-left text-sm transition-colors hover:bg-accent aria-checked:border-primary aria-checked:bg-accent" key={`${candidate.food_id}:${candidate.catalog_version}`} onClick={() => setSelectedFoodId(candidate.food_id)} role="radio" type="button"><span className="font-medium">{candidate.label}</span>{candidate.source_name ? <span className="text-xs text-muted-foreground">{candidate.source_name}</span> : null}</button>)}</div><p className="text-[13px] leading-5 text-muted-foreground">请选择后再提交；系统不会自动替你选中。</p><Button className="h-11 w-full" disabled={!selectedFoodId || adjusting} onClick={() => void submitFoodCandidate()} type="button">{adjusting ? '正在提交…' : '提交选择'}</Button></section></> : null}
-    <footer className="text-center text-[13px] leading-5 text-muted-foreground">餐单营养为 AI 估算，仅供普通饮食参考，不替代医疗建议。</footer>
+    <footer className="pb-10 text-center text-xs leading-5 text-balance text-muted-foreground">餐单营养为 AI 估算，仅供普通饮食参考，不替代医疗建议。</footer>
   </section>
 }

@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { planReportSchema } from '../api/report'
 import { MealCard } from './MealCard'
@@ -13,6 +14,62 @@ function report(mealItems?: unknown[]) {
 }
 
 describe('MealCard components', () => {
+  it('整餐的热量、份量和记餐按钮集中展示，不挂在组合餐的最后一道菜下', () => {
+    const data = planReportSchema.parse(report(items))
+    render(<MealCard meal={data.meals[1]} recordAction={<button>午餐，我吃了</button>} />)
+    const summary = within(screen.getByRole('group', { name: '午餐合计' }))
+    expect(summary.getByText('合计 540 kcal')).toBeVisible()
+    expect(summary.getByText('450g · 三种食物')).toBeVisible()
+    expect(summary.getByRole('button', { name: '午餐，我吃了' })).toBeVisible()
+    expect(summary.queryByText('西兰花')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+  })
+
+  it.each([
+    ['全麦馒头配豆浆、炒蛋与凉拌菠菜', ['全麦馒头', '豆浆', '炒蛋', '凉拌菠菜']],
+    ['番茄鲈鱼配杂粮饭与清炒芥蓝', ['番茄鲈鱼', '杂粮饭', '清炒芥蓝']],
+    ['香菇豆腐炖红薯粉配白灼生菜', ['香菇豆腐炖红薯粉', '白灼生菜']],
+    ['配方奶搭配面包（燕麦、坚果）与水果', ['配方奶', '面包（燕麦、坚果）', '水果']],
+  ] as const)('将组合名称“%s”按原顺序分成独立菜品，仅展示整餐份量与热量', (name, expected) => {
+    const lunch = planReportSchema.parse(report()).meals[1]
+    render(<MealCard meal={{ ...lunch, display_name: name }} />)
+    const dishes = within(screen.getByRole('list', { name: '午餐菜品' })).getAllByRole('listitem')
+    expect(dishes.map(dish => dish.textContent)).toEqual(expected)
+    for (const dish of dishes) expect(dish.querySelector('svg[aria-hidden="true"] use')).not.toBeNull()
+    expect(screen.queryByText(name)).not.toBeInTheDocument()
+    expect(screen.getByText('合计 540 kcal')).toBeVisible()
+    expect(screen.getByText('450g · 三种食物')).toBeVisible()
+  })
+
+  it('早餐逐道匹配插画，未知菜品使用中性餐盖', () => {
+    const breakfast = planReportSchema.parse(report()).meals[0]
+    render(<MealCard meal={{ ...breakfast, display_name: '全麦馒头配豆浆、炒蛋与凉拌菠菜、今日特选' }} />)
+    const rows = within(screen.getByRole('list', { name: '早餐菜品' })).getAllByRole('listitem')
+    expect(rows.map(row => row.querySelector('use')?.getAttribute('href')?.split('#').pop()))
+      .toEqual(['buns', 'milk', 'scramble', 'spinach', 'covered-dish'])
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  it('保留单道菜名，做法和口味按需展开并去重，没有标签时不留入口', async () => {
+    const user = userEvent.setup()
+    const lunch = planReportSchema.parse(report()).meals[1]
+    const name = '番茄鲈鱼'
+    const { rerender } = render(<MealCard meal={{ ...lunch, display_name: name, method_tags: ['清蒸、焖烧', '清蒸、焖烧'], flavour_tags: ['清淡', '清淡'] }} />)
+    expect(screen.getByText(name)).toBeVisible()
+    const toggle = screen.getByText('做法与口味')
+    expect(screen.getByText('清蒸、焖烧')).not.toBeVisible()
+    await user.click(toggle)
+    const tags = within(screen.getByLabelText('烹饪与口味标签'))
+    expect(tags.getByText('清蒸、焖烧')).toBeVisible()
+    expect(tags.getByText('清淡')).toBeVisible()
+    await user.click(toggle)
+    expect(tags.getByText('清淡')).not.toBeVisible()
+    rerender(<MealCard meal={{ ...lunch, method_tags: [], flavour_tags: [] }} />)
+    expect(screen.queryByLabelText('烹饪与口味标签')).not.toBeInTheDocument()
+    expect(screen.queryByText('做法与口味')).not.toBeInTheDocument()
+    expect(screen.getByText('合计 540 kcal')).toBeVisible()
+  })
+
   it('逐项展示菜名、角色、克数和热量，同时只显示一次餐次总热量', () => {
     const data = planReportSchema.parse(report(items))
     render(<MealCard meal={data.meals[1]} />)

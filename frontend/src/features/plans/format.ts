@@ -1,5 +1,13 @@
 export const slotLabels = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐', snack: '加餐' } as const
 
+// 有些存档只提供整餐名称。只拆开显示用的并列菜名，保留括号内的配料说明和原始记录。
+export function splitMealName(name: string): string[] {
+  const dishes = name.split(/(?:搭配|配(?!方|料|菜|餐|比|制)|与|、)(?![^()（）]*[)）])/u)
+    .map(dish => dish.trim())
+    .filter(Boolean)
+  return dishes.length > 1 ? dishes : [name]
+}
+
 export type PlanMetricState = 'low' | 'in_range' | 'high'
 
 const wholeNumber = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 })

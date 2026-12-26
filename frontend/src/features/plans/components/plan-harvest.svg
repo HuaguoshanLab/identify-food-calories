@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 140" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="peel" x1="0" y1="0" x2=".8" y2="1">
+      <stop stop-color="#56974c"/><stop offset="1" stop-color="#165336"/>
+    </linearGradient>
+    <radialGradient id="flesh" cx=".5" cy=".66" r=".65">
+      <stop stop-color="#fbdb70"/><stop offset=".46" stop-color="#f2ed92"/>
+      <stop offset=".78" stop-color="#cde36e"/><stop offset="1" stop-color="#99cc51"/>
+    </radialGradient>
+    <radialGradient id="seed" cx=".3" cy=".22" r=".82">
+      <stop stop-color="#e5924a"/><stop offset=".58" stop-color="#ba602c"/><stop offset="1" stop-color="#81351f"/>
+    </radialGradient>
+    <radialGradient id="tomato" cx=".3" cy=".18" r=".9">
+      <stop stop-color="#ff9754"/><stop offset=".58" stop-color="#fa5e36"/><stop offset="1" stop-color="#dc3922"/>
+    </radialGradient>
+    <g id="leaf">
+      <path d="M0 0C-14-11-11-25 3-41 12-30 17-10 0 0Z" fill="currentColor"/>
+      <path d="M0 1 2-33M1-14-5-23M1-20 7-28" stroke="#e6f2a2" stroke-width="1.2" opacity=".75"/>
+    </g>
+    <g id="fruit">
+      <circle r="20" fill="url(#tomato)"/>
+      <path d="M-7-13Q-13-11-15-5" stroke="#ffe0a0" stroke-width="3"/>
+      <path d="M-2-12Q-7-12-9-16L-1-15 1-22 3-16Q8-18 13-15L6-13 10-7 2-11-3-6Z" fill="#347740"/>
+    </g>
+  </defs>
+  <ellipse cx="105" cy="114" rx="74" ry="9" fill="#446738" opacity=".13"/>
+  <g transform="translate(145 85)">
+    <path d="M-10 22Q0-28 26-54" stroke="#598b4c" stroke-width="2"/>
+    <use href="#leaf" transform="translate(11 -31) rotate(32) scale(.8)" color="#438052"/>
+    <use href="#leaf" transform="translate(6 -21) rotate(-18) scale(.72)" color="#70a251"/>
+    <use href="#leaf" transform="translate(0 -9) rotate(58) scale(1.1)" color="#72a84a"/>
+    <use href="#leaf" transform="translate(-5 8) rotate(75) scale(.85)" color="#367755"/>
+  </g>
+  <g transform="rotate(30 98 69)">
+    <path d="M53 80C53 58 62 49 69 26 80-7 116-5 129 23 140 46 149 65 149 87 149 141 52 144 53 80Z" fill="url(#peel)"/>
+    <path d="M61 99Q41 65 78 12C99-8 121 6 127 32 132 54 145 69 136 94 128 120 78 125 61 99Z" fill="#94bb43"/>
+    <path d="M95 8C118 6 119 35 127 54 147 99 110 119 81 108 48 95 60 63 70 44 78 28 78 11 95 8Z" fill="url(#flesh)"/>
+    <path d="M77 41Q86 14 95 15" stroke="#fcffc7" stroke-width="3.5"/>
+    <ellipse cx="99" cy="81" rx="25" ry="23" fill="#96922f" opacity=".48"/>
+    <circle cx="96" cy="77" r="22" fill="url(#seed)"/>
+    <path d="M81 75Q80 68 86 64" stroke="#ffd891" stroke-width="3"/>
+    <path d="M106 108Q126 103 130 90" stroke="#faf09e" stroke-width="2"/>
+    <path d="M123 118l1-1m4-3 1-1m6-7v-1m5-5v-1M97 124h1m8-2h1" stroke="#9db564" stroke-width="2.5"/>
+  </g>
+  <use href="#leaf" transform="translate(63 111) rotate(-75) scale(.89)" color="#609b51"/>
+  <use href="#leaf" transform="translate(61 112) rotate(-114) scale(.66)" color="#398456"/>
+  <use href="#fruit" transform="translate(127 100) rotate(-18) scale(1.12)"/>
+  <use href="#fruit" transform="translate(157 105) rotate(21) scale(.78)"/>
+  <g fill="#dca753">
+    <ellipse rx="2" ry="4" transform="translate(38 78) rotate(-40)"/>
+    <ellipse rx="1.7" ry="3.2" transform="translate(46 66) rotate(11)"/>
+    <ellipse rx="1.8" ry="3.3" transform="translate(102 122) rotate(65)"/>
+    <circle cx="93" cy="126" r="1.9"/>
+  </g>
+</svg>

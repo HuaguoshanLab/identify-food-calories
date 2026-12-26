@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 48">
+  <defs>
+    <linearGradient id="china" x2="0.9" y2="0.5">
+      <stop stop-color="#aecfc7"/><stop offset=".36" stop-color="#f6fffb"/><stop offset="1" stop-color="#a0c2bc"/>
+    </linearGradient>
+    <linearGradient id="green" x2=".4" y2="1">
+      <stop stop-color="#bcdc57"/><stop offset=".5" stop-color="#75ad36"/><stop offset="1" stop-color="#28814e"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".2" y2="1">
+      <stop stop-color="#ffed78"/><stop offset=".6" stop-color="#ffbf25"/><stop offset="1" stop-color="#ed8411"/>
+    </linearGradient>
+    <radialGradient id="wheat" cx=".35" cy=".18" r=".86">
+      <stop stop-color="#fff2c9"/><stop offset=".65" stop-color="#eac184"/><stop offset="1" stop-color="#bf8048"/>
+    </radialGradient>
+    <g id="plate">
+      <ellipse cx="33" cy="37" rx="24" ry="6" fill="#385b45" opacity=".14"/>
+      <path d="M3 27Q6 42 32 42T61 27" fill="url(#china)" stroke="#779f96"/>
+      <ellipse cx="32" cy="27" rx="29" ry="12" fill="#fffff7" stroke="#87afa4"/>
+      <ellipse cx="32" cy="27" rx="23" ry="8" fill="#e2ede3"/>
+    </g>
+    <g id="bowl">
+      <ellipse cx="33" cy="42" rx="17" ry="3" fill="#254534" opacity=".15"/>
+      <path d="M20 37v4q12 5 24 0v-4" fill="#619189"/>
+      <path d="M6 20Q10 41 32 41T58 20" fill="url(#china)" stroke="#6d9a94"/>
+      <path d="M9 27Q32 41 55 27" stroke="#428079" stroke-width="2" fill="none"/>
+      <ellipse cx="32" cy="20" rx="26" ry="10" fill="#fffdf2" stroke="#84aca1"/>
+    </g>
+    <g id="bun">
+      <path d="M-15 3C-14-14 8-18 14-2Q21 13 1 13T-15 3Z" fill="url(#wheat)" stroke="#b6804b"/>
+      <path d="M-10 0Q-7-7-1-7" fill="none" stroke="#fff6da" stroke-width="2.4"/>
+      <path d="M-6 6h1M1-2l1 1M6 5l1-1M7-5h1M-1 9h1" stroke="#b2824d" stroke-width="1.7"/>
+    </g>
+    <g id="leaf">
+      <path d="M0 0C-7-2-14-15-3-22Q6-24 8-16T0 0Z" fill="url(#green)" stroke="#4d9035"/>
+      <path d="M0 5-2-17M-1-6-6-11M-1-10 4-15" stroke="#d1e674" stroke-width="1.7" fill="none"/>
+    </g>
+    <g id="mushroom">
+      <ellipse rx="9" ry="7" fill="#814722"/>
+      <path d="M-6-4Q0-9 5-5" stroke="#c78a4f" stroke-width="2" fill="none"/>
+      <path d="M-5 1 5-2M-2-4 2 3" stroke="#f6dc93" stroke-width="1.8"/>
+    </g>
+    <g id="tofu-cube">
+      <path d="m0 0 2 10 11-1 4-5-1-9" fill="#e4a05a" stroke="#a76239"/>
+      <path d="m0 0 10 1 6-6-12 0" fill="#fff4bf"/><path d="m0 0 10 1 3 8-11 1" fill="#f8d591"/>
+    </g>
+  </defs>
+  <g id="buns">
+    <ellipse cx="33" cy="40" rx="23" ry="4" fill="#674220" opacity=".14"/>
+    <ellipse cx="32" cy="25" rx="27" ry="12" fill="#bc8044" stroke="#99612c" stroke-width="1.4"/>
+    <use href="#bun" transform="translate(41 17) rotate(8) scale(.94)"/>
+    <use href="#bun" transform="translate(22 22) rotate(-10)"/>
+    <path d="M5 25C9 38 55 40 59 25L58 34C51 46 13 46 6 34Z" fill="#db9d52" stroke="#ab6932" stroke-width="1.3"/>
+    <path d="M8 29Q31 43 56 29" stroke="#ffe39a" fill="none" stroke-width="2"/>
+    <path d="m16 36 1 3m9-1v3m11-3v3m10-5-1 3" stroke="#99612c" stroke-width="2"/>
+  </g>
+  <g id="milk">
+    <ellipse cx="33" cy="42" rx="17" ry="3.5" fill="#537864" opacity=".16"/>
+    <path d="M16 9Q17 24 20 39Q32 45 44 39L48 9" fill="#e5f2ef" stroke="#7da7a5" stroke-width="1.5"/>
+    <ellipse cx="32" cy="9" rx="16" ry="5" fill="#f6fffc" stroke="#92b4b1" stroke-width="1.5"/>
+    <path d="M18 13 22 37Q32 42 42 37L46 13" fill="#eac47b"/>
+    <path d="M18 13 22 37Q30 40 38 38L40 15" fill="#ffe7aa"/>
+    <ellipse cx="32" cy="13" rx="14" ry="4" fill="#fff5d5"/>
+    <path d="M22 17 24 32" stroke="white" stroke-width="3"/>
+    <path d="M33 12h2m4 1h1" stroke="#eac47b" stroke-width="1.8"/>
+  </g>
+  <g id="scramble">
+    <use href="#plate"/>
+    <path d="M10 27Q9 19 17 19 16 12 25 13 28 6 37 12 49 9 48 20 55 19 55 26 53 33 43 31 35 38 25 33 14 35 10 27Z" fill="url(#gold)" stroke="#dc8720"/>
+    <path d="M14 26Q19 18 25 23 23 12 33 15M36 24Q39 15 47 21M25 29Q29 24 34 29" fill="none" stroke="#fff195" stroke-width="4"/>
+    <path d="M16 29Q21 27 21 25M29 18Q34 21 37 15M39 29Q48 30 50 26" fill="none" stroke="#dc7e17" stroke-width="2.5"/>
+    <path d="m18 18 4 1m8 5 3-2m9-7 2 2m-2 8 3-1" stroke="#69933d" stroke-width="2.5"/>
+  </g>
+  <g id="egg">
+    <use href="#plate"/>
+    <g transform="rotate(-21 23 20)">
+      <ellipse cx="23" cy="20" rx="12" ry="16" fill="#fff8da" stroke="#d2aa68" stroke-width="1.5"/>
+      <circle cx="23" cy="22" r="7" fill="url(#gold)"/>
+    </g>
+    <g transform="rotate(28 42 23)">
+      <ellipse cx="42" cy="23" rx="12" ry="15" fill="#fff9e6" stroke="#d2aa68" stroke-width="1.5"/>
+      <circle cx="42" cy="24" r="7" fill="url(#gold)"/>
+    </g>
+  </g>
+  <g id="spinach">
+    <use href="#plate"/>
+    <path d="M10 28Q6 21 17 18 16 11 26 13 31 4 38 12 46 9 47 18 56 16 54 26 51 34 40 32 33 38 26 33 14 35 10 28Z" fill="#278650"/>
+    <path d="M14 28Q25 20 41 22T50 27M13 22Q28 24 33 14M18 31Q35 24 44 30M25 15Q34 16 42 20" fill="none" stroke="#7eb841" stroke-width="4"/>
+    <path d="M21 18 43 27M22 30Q36 17 48 20M29 32 18 23" fill="none" stroke="#bbd85b" stroke-width="2.2"/>
+    <path d="m17 25 2 1m20-11 2 1m-11 7h2m10 4h1m-7 3h1" stroke="#fff0ac" stroke-width="2.5"/>
+  </g>
+  <g id="greens">
+    <use href="#plate"/>
+    <use href="#leaf" transform="translate(31 29) rotate(-56)"/>
+    <use href="#leaf" transform="translate(33 29) rotate(-14) scale(1.12)"/>
+    <use href="#leaf" transform="translate(34 30) rotate(49) scale(1.1)"/>
+    <path d="M16 28 35 33M22 32 49 26M31 31 37 15" stroke="#9ac94b" stroke-width="4"/>
+    <path d="M14 25 25 28M26 34 48 27M30 31 35 19" stroke="#e1ee8a" stroke-width="2.2"/>
+  </g>
+  <g id="lettuce">
+    <use href="#plate"/>
+    <path d="M12 27Q5 19 15 17 11 8 22 12 26 2 33 11 43 3 44 14 56 10 53 20 62 26 47 29L31 35Z" fill="url(#green)" stroke="#72a345" stroke-width="1.4"/>
+    <path d="M35 32Q18 32 11 24 18 17 23 23 19 14 29 16L35 24Q40 10 47 20T41 30Z" fill="#aedb5c"/>
+    <path d="M18 23 35 32M25 17 35 32M36 32 43 19M37 32 51 24" stroke="#f4f7a4" stroke-width="2.5"/>
+  </g>
+  <g id="fish">
+    <use href="#plate"/>
+    <path d="M9 27Q24 14 51 23T20 34Z" fill="#dd933c"/>
+    <g transform="rotate(-10 30 22)">
+      <path d="M41 23 57 13 54 22 58 29Z" fill="#d98843" stroke="#ad6237"/>
+      <path d="M8 22Q22 4 47 22 27 38 8 22Z" fill="#f9df9f" stroke="#ae6536" stroke-width="1.6"/>
+      <path d="M10 21Q21 7 43 20L30 17Z" fill="#c17541"/>
+      <path d="m24 17-2 9m9-8-2 9m8-8-2 6" stroke="#b86940" stroke-width="2.2"/>
+      <circle cx="15" cy="21" r="1.9" fill="#543a22"/>
+    </g>
+    <path d="M20 17 39 22M21 21 33 14M29 13 41 16" stroke="#558b3b" stroke-width="2.5"/>
+  </g>
+  <g id="tomato-fish">
+    <use href="#fish"/>
+    <path d="M13 16A7 7 0 0 1 26 12ZM36 30A8 8 0 0 0 51 25Z" fill="#ff7853" stroke="#d23e1d" stroke-width="3"/>
+    <path d="M20 11 21 13M42 28 45 31" stroke="#ffc168" stroke-width="2.4"/>
+  </g>
+  <g id="rice">
+    <use href="#bowl"/>
+    <path d="M9 21Q9 16 15 15 16 9 23 10 25 4 32 7 40 4 43 11 52 10 54 20 53 27 33 27T9 21Z" fill="#fffcdf" stroke="#cfba88"/>
+    <path d="m15 21 3-1m2-6 3 1m4 7 2-2m4-9h3m3 6 2 1m4 5 3-1m-19-7 1 1" stroke="#e8d4a6" stroke-width="2.5"/>
+  </g>
+  <g id="grain-rice">
+    <use href="#rice"/>
+    <path d="m16 18 3 2m6-6 2-1m-4 10 3-1m8-3 2 1m8-5 2 1m-3 7h2m-9-12h2" stroke="#a0524b" stroke-width="3.8"/>
+    <path d="m20 15 2-2m8-2h1m0 6 2-1m0 8h2m5-8 1 2m8 1 2 2" stroke="#da9746" stroke-width="3"/>
+  </g>
+  <g id="porridge">
+    <use href="#bowl"/>
+    <ellipse cx="32" cy="20" rx="22" ry="7" fill="#f2c270"/>
+    <path d="m15 20 3 1m4-4 3 1m7 6h-3m6-7 3 1m5 4h4" stroke="#fff4c8" stroke-width="3"/>
+    <path d="M22 12Q16 9 21 4M32 10Q27 6 32 2M42 12Q37 8 42 4" stroke="#aaa985" stroke-width="2" fill="none"/>
+  </g>
+  <g id="noodles">
+    <use href="#bowl"/>
+    <ellipse cx="32" cy="20" rx="22" ry="8" fill="#cf7731"/>
+    <path d="M13 21Q26 10 38 20T51 17M14 17Q28 7 41 17T49 23M18 25Q29 16 37 23T47 21" stroke="#ffdf81" stroke-width="2.3" fill="none"/>
+    <path d="m24 16 4-4m8 13 4-4m4-8 4 2" stroke="#669d3d" stroke-width="3.5"/>
+    <path d="M33 16 59 4M36 19 61 9" stroke="#774526" stroke-width="2.6"/>
+  </g>
+  <g id="tofu">
+    <use href="#bowl"/>
+    <ellipse cx="32" cy="20" rx="22" ry="8" fill="#b46b34"/>
+    <use href="#tofu-cube" transform="translate(14 13) rotate(-9)"/>
+    <use href="#tofu-cube" transform="translate(33 12) rotate(8)"/>
+    <use href="#tofu-cube" transform="translate(27 19) scale(.8)"/>
+    <path d="M23 15 27 17M38 10 42 12M31 23 36 21M46 19 49 15" stroke="#619032" stroke-width="3"/>
+  </g>
+  <g id="mushroom-tofu">
+    <use href="#tofu"/>
+    <use href="#mushroom" transform="translate(36 10) rotate(-19)"/>
+    <use href="#mushroom" transform="translate(19 22) rotate(20) scale(.74)"/>
+    <path d="M39 24Q43 17 51 19M42 25Q45 21 51 22" fill="none" stroke="#ffe3a6" stroke-width="1.7"/>
+  </g>
+  <g id="broccoli">
+    <use href="#plate"/>
+    <path d="M16 18 30 32M32 29 35 14M37 32 47 22" stroke="#a8c749" stroke-width="7"/>
+    <path d="M25 14Q20 8 28 8 31 1 38 6 50 6 43 15 33 21 25 14M10 24Q3 17 12 16 13 9 20 14 29 12 24 21L18 26ZM36 23Q33 17 42 17 49 9 53 18 62 24 51 27Z" fill="url(#green)" stroke="#278044" stroke-width="1.3"/>
+    <path d="m13 19 2-1m4-1h1m10-6h3m5 1 1-2m3 12 3-2m6 3h1" stroke="#d2e985" stroke-width="2.4"/>
+  </g>
+  <g id="bread">
+    <use href="#plate"/>
+    <path d="M18 21Q6 13 21 9L34 5Q43 4 51 14L55 27 28 34Z" fill="#bf6c38" stroke="#905027" stroke-width="1.5"/>
+    <path d="M13 25Q5 21 11 15L25 9Q34 6 38 12L44 28 18 36Z" fill="#eca04e" stroke="#b5702c" stroke-width="1.5"/>
+    <path d="M16 22Q10 19 15 16L26 12Q33 9 35 15L40 26 20 32Z" fill="#ffe3a1"/>
+    <path d="m20 20 1 1m7-4 2 1m1 6h1m-8 1h1" stroke="#d69d54" stroke-width="2.4"/>
+  </g>
+  <g id="covered-dish">
+    <use href="#plate"/>
+    <circle cx="32" cy="9" r="4" fill="#66968c"/>
+    <path d="M9 28Q13 10 32 10T55 28Q30 37 9 28Z" fill="url(#china)" stroke="#61938b" stroke-width="1.5"/>
+    <path d="M17 23Q20 16 27 15" stroke="white" stroke-width="3" fill="none"/>
+  </g>
+</svg>

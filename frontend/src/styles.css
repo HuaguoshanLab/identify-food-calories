@@ -91,6 +91,7 @@
   --tab-selected: #ebebeb;
   --tab-hover: #00000009;
   --tab-rim: #ffffffcd;
+  --tab-header-height: 5rem;
   --tab-height: 60px;
   --tab-bottom: max(16px, env(safe-area-inset-bottom, 0px));
   --tab-space: calc(var(--tab-height) + var(--tab-bottom));
@@ -234,6 +235,7 @@ main.tab-content {
 
 @media (max-height: 520px) {
   :root {
+    --tab-header-height: 3.5rem;
     --tab-height: 54px;
     --tab-bottom: max(6px, env(safe-area-inset-bottom, 0px));
   }

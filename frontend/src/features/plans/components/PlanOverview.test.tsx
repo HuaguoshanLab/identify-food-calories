@@ -26,6 +26,16 @@ describe('PlanOverview target comparison', () => {
     expect(within(comparison).getAllByText('范围内')).toHaveLength(4)
   })
 
+  it('同时标明克数和估算供能占比，比例按供能计算', () => {
+    render(<PlanOverview report={report()} />)
+    const chart = screen.getByRole('figure')
+    expect(within(chart).getByText('75.0g')).toBeVisible()
+    expect(within(chart).getByText('16.7%')).toBeVisible()
+    expect(within(chart).getByText('30.0%')).toBeVisible()
+    expect(within(chart).getByText('53.3%')).toBeVisible()
+    expect(screen.queryByRole('button', { name: '返回餐单' })).not.toBeInTheDocument()
+  })
+
   it('shows every deviation, including old saved plans without a relaxation marker', () => {
     const value = report()
     value.meals[0].nutrients = { energy_kcal: '500', protein_g: '50', fat_g: '20', carbohydrate_g: '40' }

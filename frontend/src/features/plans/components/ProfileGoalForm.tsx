@@ -7,7 +7,7 @@ import { useAuth } from '@/auth/useAuth'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ChevronRight, Pencil, Sparkles, Utensils } from 'lucide-react'
-import { MealIllustration } from '@/components/MealIllustration'
+import harvest from './plan-harvest.svg'
 
 import { getMemoryPreferenceSummary } from '@/features/memory/api/client'
 import { getPlanningProfile, PlanningApiError, startDietPlanning } from '../api/client'
@@ -108,19 +108,19 @@ export function ProfileGoalForm({ generating = false, submitLabel = '生成今�
             <a className="flex min-h-11 items-center text-primary underline" href="/app/me/profile">查看个人资料</a>
           </AlertDescription></Alert>
         ) : profile ? (
-          <section aria-labelledby="body-data-title" className="rounded-2xl bg-accent px-4 pt-2 pb-4">
+          <section aria-labelledby="body-data-title" className="rounded-2xl bg-accent px-5 pt-2 pb-4">
             <div className="flex items-center justify-between gap-2">
               <h2 id="body-data-title" className="text-sm font-medium text-primary">身体资料与目标</h2>
               <a className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary" href="/app/me/profile">
                 <Pencil aria-hidden="true" className="size-3.5" />修改
               </a>
             </div>
-            <p className="text-2xl font-bold tracking-tight">{goalLabels[profile.goal]}</p>
+            <p className="text-2xl font-bold tracking-tight text-primary">{goalLabels[profile.goal]}</p>
             <p className="mt-1 text-sm text-accent-foreground">
               {profile.goal_speed !== 'maintain' && `${speedLabels[profile.goal_speed]} · `}
               {activityLabels[profile.activity_level]}活动 · {profile.formula_variant === 'mifflin_st_jeor_male' ? '男性参数' : '女性参数'}
             </p>
-            <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-primary/15 pt-3">
+            <dl className="mt-4 grid grid-cols-3 divide-x divide-primary/15 text-center">
               {[
                 ['身高', `${Number(profile.height_cm)} cm`],
                 ['体重', `${Number(profile.weight_kg)} kg`],
@@ -135,7 +135,7 @@ export function ProfileGoalForm({ generating = false, submitLabel = '生成今�
           </section>
         ) : (
           <section className="rounded-2xl bg-accent/70 px-5 pt-3 pb-5 text-center">
-            <MealIllustration className="mx-auto w-40" />
+            <img alt="" className="mx-auto w-40" width="200" height="140" src={harvest} />
             <h2 className="mt-2 text-xl font-semibold">尚未设置身体资料</h2>
             <p className="mt-2 text-sm leading-6 text-accent-foreground">填写身高、体重和目标，生成适合你的每日餐单。</p>
             <a className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90" href="/app/me/profile">
@@ -160,7 +160,7 @@ export function ProfileGoalForm({ generating = false, submitLabel = '生成今�
             </div>
           )}
           {profileReady && !showPreferenceLoadError && (
-            <label className="mt-2 flex min-h-12 cursor-pointer items-center gap-2.5 border-t pt-2">
+            <label className="mt-2 flex min-h-12 cursor-pointer items-center gap-2.5 border-t pt-2 font-medium has-checked:text-primary">
               <input className="size-5 shrink-0" type="checkbox" disabled={busy} {...form.register('preference_reviewed')} />我已复核以上饮食偏好
             </label>
           )}

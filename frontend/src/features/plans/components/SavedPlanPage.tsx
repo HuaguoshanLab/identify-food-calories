@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { routePaths } from '@/routePaths'
 import { deleteSavedPlan, getSavedPlan, planArchiveKeys } from '../api/archive'
 import { formatPlanNumber } from '../format'
-import { MealCard } from './MealCard'
+import { MealCard, MealMenu } from './MealCard'
 import { PlanOverview } from './PlanOverview'
 
 export function SavedPlanPage() {
@@ -53,9 +53,11 @@ export function SavedPlanPage() {
       {previousVersion && previous.isError && <p role="status" className="text-sm text-muted-foreground">暂时无法对比上一版，仍可查看本版餐单。</p>}
       {relaxation ? <Alert><AlertTitle>此版本已放宽部分营养目标</AlertTitle><p>{relaxation.reason}</p></Alert> : null}
       <section aria-label="保存的三餐" className="space-y-3"><h2 className="sr-only">三餐内容</h2>
-        {plan.report.meals.map((meal) => (
-          <MealCard key={meal.slot} meal={meal} previous={previousVersion ? previous.data?.report.meals.find(old => old.slot === meal.slot) : undefined} />
-        ))}
+        <MealMenu>
+          {plan.report.meals.map((meal) => (
+            <MealCard key={meal.slot} meal={meal} previous={previousVersion ? previous.data?.report.meals.find(old => old.slot === meal.slot) : undefined} />
+          ))}
+        </MealMenu>
       </section>
       <details className="group rounded-2xl border border-border/60 bg-card">
         <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 px-4 py-3 font-medium [&::-webkit-details-marker]:hidden"><ChartNoAxesCombined aria-hidden="true" className="size-5 text-primary" /><span className="flex-1">营养与目标</span><ChevronDown aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-open:rotate-180" /></summary>

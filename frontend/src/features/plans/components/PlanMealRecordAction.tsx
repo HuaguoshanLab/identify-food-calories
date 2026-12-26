@@ -13,6 +13,7 @@ import { routePaths } from '@/routePaths'
 import { planArchiveKeys, type RecordedPlanMeal, type TodayPlan } from '../api/archive'
 import type { PlanMeal } from '../api/report'
 import { formatPlanNumber, slotLabels } from '../format'
+import { MealDishNames } from './MealDishNames'
 
 type Props = {
   planId: string
@@ -93,16 +94,18 @@ export function PlanMealRecordAction({ planId, version, meal, recorded, disabled
     } : undefined)
   }}>
     <AlertDialogTrigger render={<Button type="button" variant="ghost" />} disabled={disabled || mutation.isPending}
-      aria-label={`${label}，${action}`} className="-my-1 -mr-1 ml-auto h-11 px-1">
-      <span className={`inline-flex h-8 items-center gap-1 rounded-full px-3 text-[13px] font-medium ${recorded ? 'bg-accent text-primary' : 'bg-primary text-primary-foreground'}`}>
+      aria-label={`${label}，${action}`} className="h-auto min-h-11 max-w-full px-0 py-0 text-[13px] text-primary hover:bg-transparent focus-visible:ring-offset-1">
+      <span className={`inline-flex min-h-8 items-center justify-center gap-1 rounded-md py-1 leading-5 whitespace-normal transition-colors ${recorded
+        ? 'max-w-22 font-semibold group-hover/button:underline'
+        : 'bg-accent px-2 group-hover/button:bg-primary group-hover/button:text-primary-foreground group-active/button:bg-primary group-active/button:text-primary-foreground'}`}>
         {recorded ? <CircleCheck aria-hidden="true" /> : <Check aria-hidden="true" />}{action}
       </span>
     </AlertDialogTrigger>
     {draft && <AlertDialogContent className="gap-3 rounded-2xl p-5">
       <AlertDialogTitle className="text-lg">{existing ? `${label}已记录` : `记录${label}`}</AlertDialogTitle>
       <AlertDialogDescription className="rounded-xl bg-accent/60 p-3 text-sm">
-        <span className="block font-semibold text-foreground [overflow-wrap:anywhere]">{existing?.name ?? name}</span>
-        <span className="mt-1 block tabular-nums text-muted-foreground">
+        <MealDishNames slot={meal.slot} name={existing?.name ?? name} />
+        <span className="mt-2 block tabular-nums text-muted-foreground">
           {existing ? `第 ${existing.version} 版 · ${Number(existing.grams)}g · ${formatPlanNumber(existing.energy_kcal)} kcal`
             : `计划份量 ${Number(meal.portion_grams)}g · ${formatPlanNumber(meal.nutrients.energy_kcal)} kcal`}
         </span>

@@ -19,7 +19,7 @@ export function TabHeader() {
 
   return (
     <header className="z-20 shrink-0 bg-background pt-[env(safe-area-inset-top)]">
-      <div className="flex h-20 [@media(max-height:520px)]:h-14 items-center gap-3 px-4 min-[375px]:px-5">
+      <div className="flex h-(--tab-header-height) items-center gap-3 px-4 min-[375px]:px-5">
         <h1 className="shell-heading min-w-0 truncate text-[26px] font-bold leading-9 tracking-tight" ref={headingRef} tabIndex={-1}>
           {current.title}
         </h1>
