@@ -12,7 +12,7 @@ import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, Protocol
 
 from langgraph.errors import GraphInterrupt
 from pydantic import ValidationError
@@ -24,7 +24,7 @@ from app.agent.service import (
     AgentService,
     AgentThreadUnavailable,
 )
-from app.agent.state import AgentBudget, MealAgentState
+from app.agent.state import AgentBudget, DietPlanningState, MealAgentState
 from app.agent.tools import SessionNutritionToolAdapter
 from app.auth.models import User
 from app.providers.reasoning.dto import (
@@ -32,6 +32,7 @@ from app.providers.reasoning.dto import (
     ProviderFailureKind,
 )
 from app.providers.reasoning.fake import FakeReasoningModelProvider
+from app.providers.reasoning.ports import MealEstimationProvider
 
 
 RUNNER_VERSION = "agent-runtime.v4"
@@ -149,25 +150,36 @@ class ObservedTools(SessionNutritionToolAdapter):
         self.validation_fault = validation_fault
 
 
+class ObservedProvider(MealEstimationProvider, Protocol):
+    calls: list[Any]
+
+
 class ObservedGraph(MealAnalysisGraph):
     """Observe production methods without replacing their decisions or outputs."""
+
+    _provider: ObservedProvider
+    _tools: ObservedTools
 
     def __init__(
         self,
         *,
         recorder: Recorder,
+        provider: ObservedProvider,
+        tools: ObservedTools,
+        checkpointer: object,
         budget_fault: bool = False,
         crash_after_checkpoint: bool = False,
-        **kwargs: Any,
     ) -> None:
         self.recorder = recorder
         self.budget_fault = budget_fault
         self.crash_after_checkpoint = crash_after_checkpoint
-        super().__init__(**kwargs)
+        super().__init__(provider=provider, tools=tools, checkpointer=checkpointer)
 
     async def ainvoke(
-        self, state: MealAgentState, *, resume: dict[str, object] | None = None
+        self, state: MealAgentState | DietPlanningState, *, resume: dict[str, object] | None = None
     ) -> MealAgentState:
+        if not isinstance(state, MealAgentState):
+            raise TypeError("a meal evaluation requires a meal analysis state")
         if resume is not None:
             self.recorder.record("resume", source="graph.ainvoke")
             self.recorder.scenario["resume_invoked"] = True
@@ -265,7 +277,7 @@ async def execute_case(
     case: dict[str, Any],
     session_factory: Any,
     checkpointer: Any,
-    provider: FakeReasoningModelProvider,
+    provider: ObservedProvider,
 ) -> tuple[MealAgentState | None, dict[str, Any]]:
     (tag,) = case["semantic_tags"]
     recorder = Recorder()
@@ -320,7 +332,7 @@ async def execute_case(
         ) -> Any:
             now[0] += timedelta(microseconds=1)
             command_key = key or f"eval-{len(runs)}"
-            command = (
+            command: dict[str, object] = (
                 {"kind": "description", "text": text}
                 if payload is None
                 else {"kind": "resume", "payload": payload}

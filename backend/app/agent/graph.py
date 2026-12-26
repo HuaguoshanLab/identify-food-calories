@@ -38,7 +38,10 @@ from app.agent.state import (
 from app.planning.variety import MenuHistory
 from app.agent.tools import (
     ESTIMATE_SOURCE, PORTION_RULE, NutritionToolAdapter, PlanningToolAdapter,
-    RepeatedMeals, build_plan, meal_portion_guide, validate_serving,
+    RepeatedMeals, assess_visual_portion, build_plan, meal_portion_guide, resize_estimate,
+    cooked_cut_grams, cooked_strip_grams, footprint_volume, minor_count_dispute, reliable_visual_portion,
+    small_meal_impact,
+    validate_serving, visual_weight,
 )
 from app.planning.schemas import DailyTarget, MealSlot, PlanValidationAction, PlanValidationResult, PlannedMeal, PreferenceReview
 from app.images.schemas import ValidatedImageReference
@@ -49,7 +52,7 @@ from app.providers.reasoning.dto import (
     ProviderCallError,
     ProviderFailureKind,
 )
-from app.providers.reasoning.ports import ReasoningModelProvider
+from app.providers.reasoning.ports import MealEstimationProvider, ReasoningModelProvider
 from app.providers.vision.dto import VisionMealRequest, VisionMealResult
 from app.providers.vision.ports import VisionModelProvider
 from app.agent.runtime_errors import AgentRuntimeStageError
@@ -57,7 +60,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
 
-GRAPH_VERSION = "meal-agent-graph.v3"
+GRAPH_VERSION = "meal-agent-graph.v4"
 LOGGER = logging.getLogger(__name__)
 _EXPLICIT_GRAMS = re.compile(
     r"(?<![\d.+-])\d+(?:\.\d+)?\s*(?:kg(?![A-Za-z])|g(?![A-Za-z])|千克|公斤|公克|克|市斤|斤|市两|两)", re.IGNORECASE
@@ -162,7 +165,7 @@ class MealAnalysisGraph:
     def __init__(
         self,
         *,
-        provider: ReasoningModelProvider,
+        provider: MealEstimationProvider,
         tools: NutritionToolAdapter,
         vision_provider: VisionModelProvider | None = None,
         vision_model_alias: str = "fake-vision-v1",
@@ -351,10 +354,13 @@ class MealAnalysisGraph:
                 "kind": "meal_clarification",
                 "questions": [item.model_dump(mode="json") for item in state.clarification_questions],
             }))
+        # The previous segment was charged before interrupt(). Its timestamp
+        # belongs to the old checkpoint, potentially even to a different process.
+        started_ms = self._monotonic_ms()
         resumed = self._apply_resume(state, supplied)
         if resumed is not state:
             resumed = _begin_transition(resumed)
-        return {"state": resumed, "resume": None}
+        return {"state": resumed, "resume": None, "started_ms": started_ms}
 
     def _meal_after_interrupt(self, flow: _MealGraphState) -> str:
         state = _meal_state(flow)
@@ -572,6 +578,14 @@ class MealAnalysisGraph:
             item = changed.get(item_id)
             if item is None or not isinstance(answer, dict):
                 return state
+            if "accept_estimate" in answer:
+                if (set(answer) != {"accept_estimate"} or answer["accept_estimate"] is not True
+                        or not question.can_accept_estimate or not item.is_estimated
+                        or item.nutrients is None or item.grams is None):
+                    return state
+                # Confirming an estimate never turns it into a measured serving.
+                changed[item_id] = item.model_copy(update={"visual_review": None})
+                continue
             if answer.get("exclude") is True:
                 changed[item_id] = item.model_copy(update={"is_dirty": False, "nutrients": None})
                 continue
@@ -581,24 +595,34 @@ class MealAnalysisGraph:
                     return state
                 changed[item_id] = item.model_copy(update={
                     "grams": None, "portion_description": portion, "is_dirty": True,
-                    "serving": None, "nutrients": None, "input_version": _next_version(item.input_version),
+                    "visual_review": None, "portion_confidence": None, "estimate_confidence": None,
+                    **_CLEAR_VISUAL_MEASURES,
+                    "serving": None, "original_serving": None, "nutrients": None, "input_version": _next_version(item.input_version),
                 })
                 continue
-            if question.field in {"grams", "edible_portion"}:
+            if question.field in {"grams", "edible_portion"} or (
+                    question.field == "preparation" and question.can_accept_estimate and set(answer) == {"grams"}):
                 grams = _decimal_answer(answer.get("grams"))
                 if grams is None:
                     return state
-                changed[item_id] = item.model_copy(
-                    update={"grams": grams, "serving": None, "is_estimated": False, "portion_description": None, "nutrients": None, "input_version": _next_version(item.input_version), "is_dirty": True}
+                changed[item_id] = _change_weight(item, grams).model_copy(
+                    update={"input_version": _next_version(item.input_version)}
                 )
                 continue
             if question.field == "preparation":
                 name = answer.get("name")
                 if not isinstance(name, str) or not name.strip() or len(name.strip()) > 200:
                     return state
+                if "grams" in answer:
+                    grams = _decimal_answer(answer["grams"])
+                    if grams is None or state.vision_metadata is None:
+                        return state
+                    item = _change_weight(item, grams)
                 changed[item_id] = item.model_copy(update={
                     "normalized_name": name.strip(), "search_query": name.strip(),
-                    "food_id": None, "catalog_version": None, "nutrients": None, "serving": None, "estimate_confidence": None,
+                    "food_id": None, "catalog_version": None, "nutrients": None, "serving": None,
+                    "original_serving": None, "estimate_confidence": None, "visual_review": None,
+                    **_CLEAR_VISUAL_MEASURES, "portion_confidence": None,
                     "input_version": _next_version(item.input_version), "is_dirty": True,
                 })
                 continue
@@ -617,6 +641,9 @@ class MealAnalysisGraph:
                         "food_id": candidate.food_id,
                         "catalog_version": candidate.catalog_version,
                         "normalized_name": candidate.label,
+                        "original_serving": None,
+                        "serving": None,
+                        "nutrients": None,
                         "input_version": _next_version(item.input_version),
                         "is_dirty": True,
                     }
@@ -658,19 +685,24 @@ class MealAnalysisGraph:
                 continue
             grams = correction.get("grams")
             name = correction.get("name")
+            if name is not None and (not isinstance(name, str) or not 0 < len(name.strip()) <= 200):
+                return state
             if grams is not None:
                 parsed_grams = _decimal_answer(grams)
                 if parsed_grams is None:
                     return state
-                item = item.model_copy(update={"grams": parsed_grams, "serving": None, "nutrients": None, "is_dirty": True, "is_estimated": False})
-            if name is not None:
-                if not isinstance(name, str) or not name.strip():
-                    return state
+                item = _change_weight(item, parsed_grams)
+            if name is not None and (name.strip() != item.normalized_name or item_id in unaccounted):
                 item = item.model_copy(
-                    update={"normalized_name": name.strip(), "search_query": name.strip(), "food_id": None, "catalog_version": None, "is_dirty": True, "serving": None, "nutrients": None, "estimate_confidence": None}
+                    update={"normalized_name": name.strip(), "search_query": name.strip(), "food_id": None, "catalog_version": None,
+                            "is_dirty": True, "serving": None, "original_serving": None, "nutrients": None,
+                            "estimate_confidence": None, "visual_review": None,
+                            **_CLEAR_VISUAL_MEASURES, "portion_confidence": None}
                 )
                 unaccounted.discard(item_id)
-            items[item_id] = item.model_copy(update={"input_version": _next_version(item.input_version)})
+            items[item_id] = item.model_copy(update={
+                "input_version": _next_version(item.input_version), **_CLEAR_VISUAL_MEASURES,
+            })
         return state.model_copy(
             update={
                 "items": tuple(items.values()),
@@ -706,25 +738,40 @@ class MealAnalysisGraph:
             if pending_field is not None:
                 questions.append(ClarificationQuestion(
                     item_id=item.item_id, field=pending_field,
-                    message=(f"请补充“{item.normalized_name}”的明确食物名称（包含做法）。"
+                    message=(f"照片里这项像“{item.normalized_name}”。实际吃的是什么？请写名称和做法。"
+                             if pending_field == "preparation" and state.vision_metadata is not None
+                             else f"请补充“{item.normalized_name}”的明确食物名称（包含做法）。"
                              if pending_field == "preparation" else
                              f"请补充“{item.normalized_name}”去除骨头等未食用部分后，实际食用的克数。"),
                 ))
                 updated.append(item.model_copy(update={"is_dirty": False, "nutrients": None}))
                 continue
-            if item.grams is None:
+            if item.visual_count is not None and item.input_version == "vision.v1":
+                # Independent size estimate in the existing batch. Neither the visual weight
+                # nor free-form clues from the photo are passed to the nutrition model.
+                missing[item.item_id] = {
+                    "food": item.normalized_name,
+                    "portion": f"共{item.visual_count}个（完整单体的总数）",
+                }
+                if item.visual_geometry_ml is not None:
+                    missing[item.item_id]["cup_ml"] = "250"
+            elif item.grams is None:
                 if item.is_dirty and item.portion_description and is_household_portion(item.portion_description):
                     missing[item.item_id] = {"food": item.normalized_name, "portion": item.portion_description}
                 else:
                     questions.append(_grams_question(item))
                     item = item.model_copy(update={"is_dirty": False})
-            elif item.serving is None:
+            elif item.serving is None and item.original_serving is None:
                 missing[item.item_id] = {"food": item.normalized_name, "grams": str(item.grams)}
+                if item.visual_volume_ml is not None or item.visual_geometry_ml is not None:
+                    # Request a reference cup without exposing the observed volume.
+                    missing[item.item_id]["cup_ml"] = "250"
             updated.append(item)
 
         # One bounded batch for missing nutrition and unresolved household measures.
         estimates = {}
         estimated_weights: dict[str, Decimal] = {}
+        cup_weights: dict[str, Decimal] = {}
         if missing:
             if state.budget.model_calls >= 4:
                 return _limit_state(state)
@@ -740,6 +787,15 @@ class MealAnalysisGraph:
                 if len(response.items) != len(ids) or ids != missing.keys():
                     raise ValueError("mismatched estimate ids")
                 for entry in response.items:
+                    if "cup_ml" in missing[entry.item_id]:
+                        # A conflicting basis could mean that the totals belong to
+                        # the reference cup. Never present them as the photographed meal.
+                        requested = missing[entry.item_id].get("grams")
+                        if (requested is not None and entry.nutrition is not None and entry.estimated_grams is not None
+                                and abs(entry.estimated_grams - Decimal(requested)) > Decimal("0.1")):
+                            raise ValueError("inconsistent serving weight for volume check")
+                        if entry.cup_grams is not None:
+                            cup_weights[entry.item_id] = entry.cup_grams
                     if "portion" in missing[entry.item_id]:
                         if entry.estimated_grams is None or entry.nutrition is None:
                             continue
@@ -753,22 +809,62 @@ class MealAnalysisGraph:
                                                "next_action": AgentNextAction.STOP, "report": None})
 
         calculated = {}
+        small_sides: dict[str, tuple[Decimal, Decimal]] = {}
         for index, item in enumerate(updated):
-            if item.item_id in missing and item.grams is None:
+            visual_grams = item.grams if item.visual_count is not None else None
+            if item.item_id in missing and "portion" in missing[item.item_id]:
                 if item.item_id not in estimated_weights:
                     questions.append(_grams_question(item))
-                    updated[index] = item.model_copy(update={"is_dirty": False})
+                    updated[index] = item.model_copy(update={
+                        "is_dirty": False, "grams": None, "is_estimated": False, **_CLEAR_VISUAL_MEASURES,
+                    })
                     continue
-                item = item.model_copy(update={"grams": estimated_weights[item.item_id], "is_estimated": True})
+                weight = estimated_weights[item.item_id]
+                if item.visual_count is not None and visual_grams is None:
+                    item = item.model_copy(update={"visual_review": item.visual_review or "portion"})
+                item = item.model_copy(update={"grams": weight, "is_estimated": True})
             serving = item.serving or estimates.get(item.item_id)
-            if (not serving or item.grams is None or item.item_id in unaccounted
+            if (item.grams is None or item.item_id in unaccounted
                     or any(q.item_id == item.item_id for q in questions)
                     or (not item.is_dirty and item.nutrients is not None)):
                 continue
             if tool_calls + 2 > 12:
                 return _limit_state(state)
             try:
-                values = validate_serving(serving, item.grams)
+                if item.original_serving is not None:
+                    values = resize_estimate(item.original_serving, item.grams)
+                elif serving is not None:
+                    values = validate_serving(serving, item.grams)
+                    if item.input_version == "vision.v1" and item.is_estimated:
+                        grams, review_mode = assess_visual_portion(
+                            item.grams, values["energy_kcal"], identity=item.estimate_confidence,
+                            confidence=item.portion_confidence, count=item.visual_count, visual_grams=visual_grams,
+                            hidden_count=item.visual_hidden_count,
+                            whole_units=bool(_INTACT_UNITS.search(item.normalized_name)),
+                            food_name=item.normalized_name if item.visual_review is None else "",
+                            strip_grams=item.visual_strip_grams, volume_ml=item.visual_volume_ml,
+                            geometry_ml=item.visual_geometry_ml, cup_grams=cup_weights.get(item.item_id),
+                            heaped=item.visual_heaped, cut_grams=item.visual_cut_grams,
+                        )
+                        if grams != item.grams:
+                            # Preserve the validated pre-adjustment basis through saving and edits.
+                            basis = {"grams": str(item.grams), **{k: str(v) for k, v in values.items()}}
+                            values = resize_estimate(basis, grams)
+                            if (review_mode == "conflict" and item.visual_review is None
+                                    and item.visual_count is not None and visual_grams == grams
+                                    and reliable_visual_portion(item.estimate_confidence, item.portion_confidence)):
+                                impact = minor_count_dispute(
+                                    item.visual_count, item.grams, Decimal(basis["energy_kcal"]),
+                                    grams, values["energy_kcal"],
+                                )
+                                if impact is not None:
+                                    small_sides[item.item_id] = impact
+                            item = item.model_copy(update={"grams": grams, "original_serving": basis})
+                            serving = None
+                        if review_mode and item.visual_review is None:
+                            item = item.model_copy(update={"visual_review": review_mode})
+                else:
+                    raise ValueError("missing serving")
             except ValueError:
                 return state.model_copy(update={
                     "status": AgentRuntimeStatus.FAILED, "next_action": AgentNextAction.STOP,
@@ -776,6 +872,11 @@ class MealAnalysisGraph:
                     "tool_summaries": (*summaries, _summary("batch", "validate", "BLOCK", item.item_id)),
                 })
             calculated[item.item_id] = values
+            # A counted portion can turn out to be larger than a small pile.
+            # Keep the count for review but never carry an inapplicable measure into resume.
+            if (item.visual_count is not None and item.visual_geometry_ml is not None
+                    and item.grams is not None and item.grams > 5 * item.visual_count):
+                item = item.model_copy(update={"visual_geometry_ml": None})
             updated[index] = item.model_copy(update={
                 "food_id": item.food_id or uuid.uuid5(state.thread_id, item.item_id + ":" + item.input_version),
                 "catalog_version": ESTIMATE_SOURCE, "serving": serving, "is_dirty": False,
@@ -784,6 +885,22 @@ class MealAnalysisGraph:
                     carbohydrate_g=values["carbohydrate_g"], protein_g=values["protein_g"],
                     source_name="AI 估算", calculation_rule_version=PORTION_RULE),
             })
+            if item.input_version == "vision.v1" and item.is_estimated and item.grams is not None:
+                review = _visual_question(item, item.grams)
+                if review is not None:
+                    questions.append(review)
+        if small_sides and small_meal_impact(list(small_sides.values()), [
+            (it.grams, it.nutrients.energy_kcal) for it in updated
+            if it.grams is not None and it.nutrients is not None and it.visual_review in (None, "advisory")
+            and it.item_id not in unaccounted
+        ]):
+            # Only new, bounded count conflicts can become advice. Never answer an
+            # earlier question, change an explicit review or clear the estimate flag.
+            questions = [q for q in questions if q.item_id not in small_sides]
+            updated = [
+                it.model_copy(update={"visual_review": "advisory"}) if it.item_id in small_sides else it
+                for it in updated
+            ]
         if calculated:
             summaries.extend((_summary("batch", "calculate", "PASS", calculated),
                               _summary("batch", "validate", "PASS", calculated)))
@@ -841,30 +958,233 @@ def _limit_state(state: MealAgentState) -> MealAgentState:
     )
 
 
+_COOKING_VERBS = "煮蒸炒煎炸烤炖焖烧卤烫拌煲煨熏"
+_DUPLICATE_COOKING_VERB = re.compile(
+    rf"^([\u4e00-\u9fff]{{1,2}})([{_COOKING_VERBS}])\s+\2(?=[\u4e00-\u9fff])"
+)
+
+
+def _prepared_food_name(food: str, preparation: str | None) -> str:
+    """Join a preparation with a food once, including partial cooking-verb overlap."""
+    name = _DUPLICATE_COOKING_VERB.sub(r"\1\2", food.strip())
+    method = (preparation or "").strip()
+    if not method or method.casefold() in name.casefold():
+        return name[:200]
+    if method.casefold().endswith(name.casefold()):
+        return method[:200]
+    if method[-1] in _COOKING_VERBS and name.startswith(method[-1]):
+        name = name[1:].lstrip()
+    space = "" if re.search(r"[\u4e00-\u9fff]$", method) and re.match(r"[\u4e00-\u9fff]", name) else " "
+    return f"{method}{space}{name}".strip()[:200]
+
+
+_CLEAR_VISUAL_MEASURES = {
+    "visual_count": None, "visual_hidden_count": 0, "visual_volume_ml": None, "visual_strip_grams": None,
+    "visual_geometry_ml": None, "visual_cut_grams": None, "visual_heaped": False,
+}
+
+
+def _change_weight(item: StateMealItem, grams: Decimal) -> StateMealItem:
+    """Pin the first validated serving for both a clarification and later edits."""
+    original = item.original_serving
+    if original is None and item.catalog_version == ESTIMATE_SOURCE and item.grams and item.nutrients:
+        original = {
+            "grams": str(item.grams),
+            "energy_kcal": str(item.nutrients.energy_kcal),
+            "protein_g": str(item.nutrients.protein_g),
+            "fat_g": str(item.nutrients.fat_g),
+            "carbohydrate_g": str(item.nutrients.carbohydrate_g),
+        }
+    return item.model_copy(update={
+        "grams": grams, "serving": None, "original_serving": original,
+        "nutrients": None, "is_dirty": True, "is_estimated": False,
+        "portion_description": None, "estimate_confidence": None,
+        "portion_confidence": None, "visual_review": None, **_CLEAR_VISUAL_MEASURES,
+    })
+
+
+def _visual_question(item: StateMealItem, grams: Decimal) -> ClarificationQuestion | None:
+    """A validated draft can be accepted. A missing name or weight cannot."""
+    field = "grams"
+    if item.visual_review == "recipe":
+        field = "preparation"
+        reason = "做法或酱料会影响热量。请核对做法和实际份量。"
+    elif item.visual_review == "conflict":
+        if item.visual_count and item.original_serving:
+            reason = (f"按件数（约 {item.visual_count} 个）估算为 {item.original_serving['grams']} 克，"
+                      f"按画面估算为 {grams} 克。实际吃了多少？")
+        else:
+            reason = "按件数和整份大小估出的重量差得较多。实际吃了多少？"
+    elif item.visual_review == "portion":
+        reason = "照片里看不清份量。实际吃了多少？"
+    elif item.visual_review == "impact":
+        reason = "请核对实际吃下的份量，重量偏差会影响热量。"
+    else:
+        return None
+    return ClarificationQuestion(
+        item_id=item.item_id, field=field, can_accept_estimate=True,
+        message=f"“{item.normalized_name}”{reason}",
+    )
+
+
+_METHOD_CHOICES = re.compile(r"或|[/／]|\bor\b", re.IGNORECASE)
+_WATER_COOKING = frozenset({"蒸", "清蒸", "煮", "水煮", "焯水", "白灼", "steamed", "boiled", "blanched", "poached"})
+_OVEN_COOKING = frozenset({"烤", "烤制", "烘烤", "焙烤", "baked", "roasted", "oven-roasted"})
+_INTACT_UNITS = re.compile(r"完整|整[个只颗枚根条粒块张]|\b(?:whole|intact|uncut|unsliced)\b", re.IGNORECASE)
+# Counting sliced or divided food as intact units can multiply the serving.
+_CUT_UNITS = re.compile(
+    r"片|切(?!达)|半[个颗粒只根份块条]|块|丁|丝(?!瓜)|小朵|碎|条状|段|瓣|"
+    r"\b(?:slic(?:e[sd]?|ing)|hal(?:f|ves|ved)|quarter(?:s|ed)?|wedges?|chopped|diced|"
+    r"chunks?|cubes?|cubed|cut|florets?|strips?|pieces?|shredded|segments?)\b",
+    re.IGNORECASE,
+)
+# Loose dishes and foods commonly served by the slice cannot safely be
+# expanded to N entire dishes when the observation only gives a bare count.
+_VARIABLE_UNITS = re.compile(
+    r"披[萨薩]|比萨|炖|焖|沙拉|炒饭|碎肉|肉末|肉泥|"
+    r"西[兰蓝]花|花椰菜|菜花|玉米|混合[浆莓]果|什锦水果|"
+    r"\b(?:pizzas?|stew(?:ed)?|braised|salads?|minced|mashed|scrambled|stir[- ]fried|"
+    r"broccoli|cauliflower|corn|sweetcorn|mixed (?:berries|fruit))\b",
+    re.IGNORECASE,
+)
+_FLAT_UNITS = re.compile(
+    r"披[萨薩]|比萨|培根|切片|薄片|吐司|\b(?:pizzas?|bacon|flatbreads?|slices?|sliced|strips?|wedges?)\b",
+    re.IGNORECASE,
+)
+
+
+_CUT_DESCRIPTIONS = frozenset({
+    "cubed", "diced", "chopped", "sliced", "shredded", "halved", "切丁", "切块", "切片", "切丝", "切半",
+})
+
+
+def _equivalent_preparation(food: str, raw: str) -> tuple[str | None, bool]:
+    """Resolve one family of cooking methods, optionally qualified by a separate cut."""
+    fields = [part.strip() for part in re.split("[,，]", raw)]
+    cut = ""
+    if len(fields) == 2:
+        # Only a complete, separate description of shape can move outside
+        # the choice. Keep oils, sauces and other unknown qualifiers in review.
+        for index, part in enumerate(fields):
+            if part.casefold() in _CUT_DESCRIPTIONS:
+                cut = fields.pop(index)
+                break
+    if len(fields) != 1:
+        return None, True
+    choices = {token.strip().casefold() for token in _METHOD_CHOICES.split(fields[0])}
+    if choices <= _OVEN_COOKING:
+        method = "烤" if re.search(r"[\u4e00-\u9fff]", food) else "baked"
+    elif choices <= _WATER_COOKING:
+        method = ""
+    else:
+        return None, True
+    if cut and not _CUT_UNITS.search(food):
+        method = _prepared_food_name(cut, method)
+    return method or None, False
+
+
 def _vision_result_state(state: MealAgentState, observed: VisionMealResult) -> MealAgentState:
     """Project a strict provider DTO into the distinct graph-state contract."""
 
-    items = tuple(
-        StateMealItem(
+    items = []
+    missing = []
+    for item in observed.items:
+        unit_mass = None
+        count = None
+        strip_grams = None
+        review = item.review
+        shape = f"{item.food_name} {item.preparation or ''}"
+        if item.pieces is not None:
+            if item.pieces.grams_each is not None:
+                unit_mass = (item.pieces.count, item.pieces.grams_each)
+            elif (item.cuts is not None or _CUT_UNITS.search(shape) or re.search(r"培根|\bbacon\b", shape, re.IGNORECASE)):
+                # A full cooked strip has a household weight. Never treat a cut
+                # part as a whole food or infer extra strips from occlusion.
+                visible_strips = cooked_strip_grams(
+                    _prepared_food_name(item.food_name, item.preparation), item.pieces.count,
+                )
+                # For overlapping strips the visible count is useful only as a lower
+                # estimate. Never scale down or add a guessed number of covered strips.
+                if visible_strips is not None and item.pieces.hidden_count > item.pieces.count:
+                    review = review or "portion"
+                elif (not item.pieces.hidden_count
+                        or (item.pieces.count >= 2 and item.pieces.hidden_count <= item.pieces.count
+                            and visible_strips is not None and item.estimated_grams is not None
+                            and visible_strips > item.estimated_grams)):
+                    strip_grams = visible_strips
+            elif _INTACT_UNITS.search(shape) or not _VARIABLE_UNITS.search(shape):
+                total = item.pieces.count + item.pieces.hidden_count
+                if (total > 2000 or item.pieces.hidden_count > item.pieces.count
+                        or (item.pieces.count == 1 and item.pieces.hidden_count)):
+                    # Do not let unseen units dominate the portion or silently clamp it.
+                    review = review or "portion"
+                elif total > 1:
+                    count = total
+        grams, conflict = visual_weight(item.estimated_grams, unit_mass)
+        preparation = item.preparation
+        if preparation and _METHOD_CHOICES.search(preparation):
+            preparation, ambiguous = _equivalent_preparation(item.food_name, preparation)
+            if ambiguous:
+                review = review or "recipe"
+        if (item.confidence < Decimal("0.7") or item.review == "identity"
+                or item.food_name.casefold() in {"未知食物", "未知", "不明食物", "未识别食物", "unknown", "unknown food"}):
+            missing.append(f"{item.item_id}:preparation")
+            # A new identity can mean a different density and unit size.
+            grams, count = None, None
+        cross_check = (grams is not None and unit_mass is None and review is None
+                       and reliable_visual_portion(item.confidence, item.portion_confidence))
+        cut_grams = None
+        if (cross_check and item.cuts is not None and strip_grams is None
+                and (item.pieces is None or item.pieces.count == item.cuts.count)):
+            cut_grams = cooked_cut_grams(
+                item.food_name, preparation, item.cuts.count, item.cuts.diameter_mm, item.cuts.length_mm,
+            )
+        single = (item.pieces is not None and item.pieces.count == 1
+                  and not _CUT_UNITS.search(shape) and not _VARIABLE_UNITS.search(shape))
+        bulk = (cross_check and not single and count is None and strip_grams is None and item.cuts is None
+                and not _INTACT_UNITS.search(shape) and not _FLAT_UNITS.search(shape))
+        pile = (cross_check and count is not None and item.pieces is not None
+                and item.pieces.count >= 12 and grams is not None and grams <= 5 * count)
+        # A cut unit is not a whole serving. A credible count of covered
+        # small pieces can still tell us the top view misses a lower layer.
+        pieces = item.pieces
+        covered_pile = (
+            (pile or bulk) and pieces is not None and grams is not None
+            and pieces.count >= 12 and 0 < pieces.hidden_count <= pieces.count
+            and pieces.count + pieces.hidden_count <= 2000
+            and grams <= 5 * (pieces.count + pieces.hidden_count)
+        )
+        geometry_ml = None
+        # For cut pieces a lone footprint may describe just one piece. Require
+        # a total volume as well. Whole small units use the separate pile rule.
+        total_volume = item.volume_ml is not None or item.pieces is None
+        if ((bulk and total_volume) or pile) and item.footprint is not None:
+            geometry_ml = footprint_volume(item.footprint.area_cm2, item.footprint.depth_mm)
+        items.append(StateMealItem(
             item_id=item.item_id,
-            normalized_name=(f"{item.preparation} {item.food_name}" if item.preparation and item.preparation not in item.food_name else item.food_name)[:200],
-            grams=item.estimated_grams,
-            portion_description=item.portion_clue,
+            normalized_name=_prepared_food_name(item.food_name, preparation),
+            grams=grams,
             input_version="vision.v1",
             is_dirty=True,
-            search_query=item.food_name,
-            is_estimated=item.estimated_grams is not None,
+            search_query=item.food_name[:200],
+            is_estimated=grams is not None,
             estimate_confidence=item.confidence,
-        )
-        for item in observed.items
-    )
+            portion_confidence=item.portion_confidence,
+            visual_count=count,
+            visual_hidden_count=item.pieces.hidden_count if count and item.pieces else 0,
+            visual_strip_grams=strip_grams if cross_check else None,
+            visual_cut_grams=cut_grams,
+            visual_heaped=cross_check and (item.heaped or covered_pile),
+            visual_volume_ml=item.volume_ml if bulk else None,
+            visual_geometry_ml=geometry_ml,
+            visual_review=None if review == "identity" else review or ("conflict" if conflict else None),
+        ))
     metadata = observed.metadata
     return state.model_copy(
         update={
-            "items": items,
+            "items": tuple(items),
             "messages": (),
-            "missing_fields": tuple(f"{item.item_id}:preparation" for item in observed.items
-                                    if item.confidence < Decimal("0.7")),
+            "missing_fields": tuple(missing),
             "vision_metadata": StateVisionMetadata(
                 model_alias=metadata.model_alias,
                 provider_request_id=metadata.provider_request_id,
@@ -926,9 +1246,7 @@ def _text_meal_items(message: str, observations: list[ParsedMealItemDTO]) -> tup
     compact = "".join(message.casefold().split())
     result = []
     for item in observations:
-        name = item.food_name
-        if item.preparation and item.preparation not in name:
-            name = f"{item.preparation} {name}"
+        name = _prepared_food_name(item.food_name, item.preparation)
         portion = item.quantity_text
         literal = _explicit_weight(message, item, observations)
         grams = _decimal_answer(literal) if literal else item.grams
@@ -941,7 +1259,7 @@ def _text_meal_items(message: str, observations: list[ParsedMealItemDTO]) -> tup
         # If the model used a different weight, discard the corresponding totals.
         serving = item.nutrition if grams is not None and grams == item.grams else None
         result.append(StateMealItem(
-            item_id=item.item_id, normalized_name=name[:200], grams=grams,
+            item_id=item.item_id, normalized_name=name, grams=grams,
             is_estimated=grams is not None and literal is None,
             portion_description=portion[:120] if portion else None,
             serving=serving.model_dump() if serving else None,
@@ -989,6 +1307,7 @@ def _build_report(state: MealAgentState, *, waiting: bool) -> dict[str, object]:
                 "catalog_version": item.catalog_version,
                 "grams": str(item.grams),
                 "is_estimated": item.is_estimated,
+                **({"check_portion": True} if item.is_estimated and item.visual_review == "advisory" else {}),
                 "estimate_confidence": str(item.estimate_confidence) if item.estimate_confidence is not None else None,
                 "energy_kcal": str(nutrients.energy_kcal.quantize(Decimal("0.1"))),
                 "protein_g": str(nutrients.protein_g.quantize(Decimal("0.1"))),
@@ -1010,7 +1329,13 @@ def _build_report(state: MealAgentState, *, waiting: bool) -> dict[str, object]:
             }
             for item in state.items
         ],
-        "questions": [question.model_dump(mode="json") for question in state.clarification_questions],
+        "questions": [
+            {
+                **question.model_dump(mode="json"),
+                **({"can_set_grams": True} if state.vision_metadata and question.field == "preparation" else {}),
+            }
+            for question in state.clarification_questions
+        ],
         "unaccounted_items": list(state.unaccounted_items),
         "is_partial": bool(state.unaccounted_items),
         "waiting_input": waiting,

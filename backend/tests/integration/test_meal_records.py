@@ -98,11 +98,32 @@ def test_completed_report_can_be_confirmed_updated_and_deleted_without_deleting_
                 assert analyzed.status_code == 201, analyzed.text
                 thread_id = analyzed.json()["thread_id"]
                 report_catalog_version = analyzed.json()["report"]["items"][0]["catalog_version"]
-                saved = client.post("/api/v1/meal-records", json={"thread_id": thread_id, "command_key": "save-key-00000001", "time_zone": "UTC", "meal_slot": "breakfast"}, headers=headers)
+                revision = analyzed.json()["revision"]
+                confirmation = {
+                    "thread_id": thread_id, "command_key": "save-key-00000001",
+                    "time_zone": "UTC", "meal_slot": "breakfast",
+                }
+                mismatch = client.post("/api/v1/meal-records", headers=headers, json={
+                    **confirmation, "analysis_revision": revision + 1,
+                })
+                assert mismatch.status_code == 409
+                assert client.get("/api/v1/meal-records", headers=headers).json() == []
+                saved = client.post("/api/v1/meal-records", headers=headers, json={
+                    **confirmation, "analysis_revision": revision,
+                })
                 assert saved.status_code == 201, saved.text
                 record = saved.json()
                 assert record["meal_slot"] == "breakfast"
                 assert record["energy_kcal"] == "130.000000" and record["nutrition_catalog_version"] == report_catalog_version
+                snapshot_path = f"/api/v1/agent/threads/{thread_id}"
+                restored = client.get(snapshot_path, headers=headers).json()
+                assert restored["report"]["saved_record_id"] == record["id"]
+                assert client.get(snapshot_path, headers={"Authorization": f"Bearer {other_token}"}).status_code == 404
+                stale = client.post(f"{snapshot_path}/input", headers=headers, json={
+                    "kind": "description", "text": '{"corrections":{"rice-1":{"grams":"150"}}}',
+                })
+                assert stale.status_code == 409 and stale.json()["error"]["code"] == "MEAL_ALREADY_SAVED"
+                assert client.get(snapshot_path, headers=headers).json()["revision"] == restored["revision"]
                 repeated = client.post("/api/v1/meal-records", json={"thread_id": thread_id, "command_key": "save-key-00000001", "time_zone": "UTC", "meal_slot": "breakfast"}, headers=headers)
                 assert repeated.status_code == 201 and repeated.json()["id"] == record["id"]
                 assert client.get(f"/api/v1/meal-records/{record['id']}", headers={"Authorization": f"Bearer {other_token}"}).status_code == 404
@@ -130,6 +151,13 @@ def test_completed_report_can_be_confirmed_updated_and_deleted_without_deleting_
                 assert client.patch(f"/api/v1/meal-records/{record['id']}", json={"consumed_at": changed_time, "time_zone": "UTC", "meal_slot": "dinner"}, headers={"Authorization": f"Bearer {other_token}"}).status_code == 404
                 assert client.delete(f"/api/v1/meal-records/{record['id']}", headers=headers).status_code == 204
                 assert client.get(f"/api/v1/meal-records/{record['id']}", headers=headers).status_code == 404
+                deleted = client.get(snapshot_path, headers=headers).json()["report"]
+                assert deleted["record_deleted"] is True and "saved_record_id" not in deleted
+                replay = client.post("/api/v1/meal-records", json={
+                    "thread_id": thread_id, "command_key": "save-key-00000001", "time_zone": "UTC",
+                }, headers=headers)
+                assert replay.status_code == 409
+                assert client.get("/api/v1/meal-records", headers=headers).json() == []
             assert session.get(AgentThread, uuid.UUID(thread_id)) is not None
             assert session.query(AgentThread).filter_by(user_id=owner.id).count() == 1
     finally:

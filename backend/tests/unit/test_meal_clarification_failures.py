@@ -190,17 +190,30 @@ def test_invalid_answer_can_be_corrected_then_missing_grams_are_asked():
     asyncio.run(run())
 
 
-def test_block_on_correction_discards_previous_success_report():
+@pytest.mark.parametrize("rename", [True, False])
+def test_block_on_correction_discards_previous_success_report(rename):
     graph, state, _, _ = make_graph()
 
     async def run():
         done = await graph.ainvoke(state)
         assert done.report["totals"]["energy_kcal"] == "297.0"
-        graph._provider.blocked = True
+        change = {"grams": "120"}
+        if rename:
+            # A change in preparation requires a fresh, validated estimate.
+            change["name"] = "炸鸡胸肉"
+            graph._provider.blocked = True
+        else:
+            # A corrupt saved basis must also fail closed on a local resize.
+            item = done.items[0].model_copy(update={"original_serving": {
+                "grams": "180", "energy_kcal": "17000", "protein_g": "55.8",
+                "fat_g": "7.2", "carbohydrate_g": "0",
+            }})
+            done = done.model_copy(update={"items": (item,)})
         failed = await graph.ainvoke(
-            done, resume={"corrections": {"chicken": {"grams": "120"}}}
+            done, resume={"corrections": {"chicken": change}}
         )
         assert failed.status is AgentRuntimeStatus.FAILED
+        assert failed.validation_issues == ("chicken",)
         assert failed.report is None
         assert failed.next_action is AgentNextAction.STOP
 

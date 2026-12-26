@@ -26,11 +26,12 @@ describe('confirmMealRecord', () => {
   it('提交浏览器 IANA 时区，并严格解析服务器返回的本地日期归属', async () => {
     const request = vi.fn().mockResolvedValue(new Response(JSON.stringify(record), { status: 201 }))
 
-    const saved = await confirmMealRecord(request, 'c4683f51-5b02-49a2-898c-d9e30b0f1c72', 'save-7c879dfe-73c2-48d5-ae91-9c0d4eb55bea', { mealSlot: 'breakfast', consumedAt: record.consumed_at })
+    const saved = await confirmMealRecord(request, 'c4683f51-5b02-49a2-898c-d9e30b0f1c72', 'save-7c879dfe-73c2-48d5-ae91-9c0d4eb55bea', { analysisRevision: 2, mealSlot: 'breakfast', consumedAt: record.consumed_at })
 
     expect(JSON.parse(String(request.mock.calls[0][1]?.body))).toEqual({
       meal_slot: 'breakfast', consumed_at: record.consumed_at,
       thread_id: 'c4683f51-5b02-49a2-898c-d9e30b0f1c72',
+      analysis_revision: 2,
       command_key: 'save-7c879dfe-73c2-48d5-ae91-9c0d4eb55bea',
       time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     })

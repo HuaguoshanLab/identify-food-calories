@@ -47,6 +47,32 @@ class AgentThreadUnavailable(LookupError):
     """Uniform missing/foreign-thread result; callers must not leak ownership details."""
 
 
+class MealAlreadySaved(ValueError):
+    """A confirmed meal must be edited through its record."""
+
+
+class InvalidMealCorrection(ValueError):
+    """An invalid edit must not replace a usable completed analysis."""
+
+
+def _validate_corrections(state: MealAgentState, changes: object) -> None:
+    known = {item.item_id for item in state.items}
+    if not isinstance(changes, dict) or not changes or not changes.keys() <= known:
+        raise InvalidMealCorrection
+    for change in changes.values():
+        if not isinstance(change, dict) or not change:
+            raise InvalidMealCorrection
+        if set(change) == {"exclude"} and change["exclude"] is True:
+            continue
+        if not change.keys() <= {"name", "grams"}:
+            raise InvalidMealCorrection
+        if "name" in change:
+            name = change["name"]
+            if not isinstance(name, str) or not 0 < len(name.strip()) <= 200:
+                raise InvalidMealCorrection
+            change["name"] = name.strip()
+
+
 class AgentCommandConflict(ValueError):
     """A client idempotency key was reused for a different canonical command."""
 
@@ -74,8 +100,8 @@ class PersistedAgentGraph(Protocol):
     ) -> MealAgentState | DietPlanningState | None: ...
 
 
-GRAPH_VERSION = "meal-agent-graph.v3"
-PROMPT_VERSION = "reasoning-parse.v3"
+GRAPH_VERSION = "meal-agent-graph.v4"
+PROMPT_VERSION = "reasoning-parse.v4"
 TOOL_VERSION = "nutrition-tools-v1"
 VISION_OPERATION_VERSION = "vision-meal.v1"
 DIET_PLANNING_GRAPH_VERSION = "diet-planning-graph.v2"
@@ -182,6 +208,20 @@ class AgentService:
             raise AgentThreadUnavailable("agent thread is unavailable")
         return thread
 
+    def meal_report_with_record(
+        self, *, run: AgentRun, report: dict[str, object]
+    ) -> dict[str, object]:
+        """Project current record status without changing the original analysis event."""
+        link = self._repository.get_analysis_record_link(
+            thread_id=run.thread_id, user_id=run.user_id, run_id=run.id,
+        )
+        if link is None:
+            return report
+        record_id, deleted = link
+        if deleted:
+            return {**report, "record_deleted": True}
+        return {**report, "saved_record_id": str(record_id)}
+
     def find_reusable_run(
         self, *, thread_id: uuid.UUID, user_id: uuid.UUID, command_key: str,
         canonical_command: dict[str, object],
@@ -224,6 +264,10 @@ class AgentService:
             # Lease admission uses a different connection and must never wait on our own row lock.
             self._commit_or_rollback()
             return existing
+        if graph_kind is AgentGraphKind.MEAL_ANALYSIS and self._repository.get_analysis_record_link(
+            thread_id=thread_id, user_id=user_id,
+        ) is not None:
+            raise MealAlreadySaved()
         if graph_kind is AgentGraphKind.DIET_PLANNING and self._planning_archive_writer is not None:
             self._planning_archive_writer.check_admission(user_id=user_id, thread_id=thread_id)
         if self._runtime_config_admitter is not None:
@@ -512,12 +556,22 @@ class AgentService:
                     return self._fail_run(run=reloaded, user_id=user_id, code="PLAN_ARCHIVE_FAILED")
             run.status = "completed"
             run.finished_at = run.updated_at
+            payload: dict[str, object] = {"report": finished.report}
+            if isinstance(finished, MealAgentState):
+                # Keep the basis alongside the validated event, outside the public
+                # report. Saving a resized meal must not introduce a second rounding.
+                bases = {
+                    item.item_id: item.original_serving for item in finished.items
+                    if item.original_serving is not None and item.nutrients is not None
+                }
+                if bases:
+                    payload["original_servings"] = bases
             self.append_safe_event(
                 thread_id=run.thread_id,
                 user_id=user_id,
                 run_id=run.id,
                 event_type="completed_validated",
-                payload={"report": finished.report},
+                payload=payload,
                 safe_summary=("一日三餐计划已生成。" if graph_kind is AgentGraphKind.DIET_PLANNING else "分析报告已生成。"),
             )
             return run
@@ -680,6 +734,10 @@ class AgentService:
         except json.JSONDecodeError:
             candidate = None
         if isinstance(candidate, dict) and set(candidate) <= {"answers", "corrections"}:
+            if "corrections" in candidate:
+                if "answers" in candidate or state.status != AgentRuntimeStatus.COMPLETED:
+                    raise InvalidMealCorrection
+                _validate_corrections(state, candidate["corrections"])
             # Reject bad weights before changing run/lease/checkpoint state. Both UI JSON
             # and plain single-answer input share exactly one conversion contract.
             portion_ids = {q.item_id for q in state.clarification_questions if q.field == "grams"}

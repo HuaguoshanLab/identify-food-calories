@@ -15,6 +15,7 @@ from app.records.service import (
     ConsumedAtInvalid,
     DashboardTimeZoneAlreadyConfirmed,
     InvalidTimeZone,
+    MealRecordCommandConflict,
     MealRecordConfirmationUnavailable,
     MealRecordService,
     MealRecordUnavailable,
@@ -84,6 +85,7 @@ class FakeMealRecordRepository:
         self, *, run: AgentRun | None, report: dict[str, object] | None
     ) -> None:
         self.run = run
+        self.revision = 1
         self.report = report
         self.records: list[MealRecord] = []
         self.thread_deleted = False
@@ -92,17 +94,20 @@ class FakeMealRecordRepository:
         self.preference_add_calls = 0
         self.integrity_error_preference: DashboardTimezonePreference | None = None
 
-    def get_completed_run_for_thread_for_user(
-        self, *, thread_id: uuid.UUID, user_id: uuid.UUID, for_update: bool = False
-    ) -> AgentRun | None:
+    def get_active_analysis_record(self, *, thread_id: uuid.UUID, user_id: uuid.UUID) -> MealRecord | None:
+        return next((record for record in self.records if record.agent_thread_id == thread_id
+                     and record.user_id == user_id and record.deleted_at is None), None)
+
+    def lock_latest_analysis(
+        self, *, thread_id: uuid.UUID, user_id: uuid.UUID
+    ) -> tuple[int, AgentRun] | None:
         if (
             self.run is None
-            or self.run.status != "completed"
             or self.run.thread_id != thread_id
             or self.run.user_id != user_id
         ):
             return None
-        return self.run
+        return self.revision, self.run
 
     def get_completed_report_for_run_for_user(
         self, *, run_id: uuid.UUID, user_id: uuid.UUID
@@ -234,6 +239,50 @@ def _service(
     )
 
 
+def test_edited_analysis_requires_a_matching_original_serving():
+    report = _report()
+    item = report["items"][0]
+    item.update(catalog_version="ai-estimate.v1", calculation_rule_version="serving.v1")
+    original = {"grams": "200", "energy_kcal": "260", "protein_g": "4.8", "fat_g": "0.6", "carbohydrate_g": "56.4"}
+    result = MealRecordService._validated_snapshot(report, original_servings={"rice-1": original})
+    assert result["items"][0]["original_serving"] == original
+    for invalid in [
+        {"rice-1": {**original, "energy_kcal": "270"}},
+        {"rice-1": {**original, "grams": "NaN"}},
+        {"rice-1": {**original, "fat_g": "-1"}},
+        {"rice-1": {**original, "untrusted": "data"}},
+        {"unrelated": original},
+    ]:
+        with pytest.raises(MealRecordConfirmationUnavailable):
+            MealRecordService._validated_snapshot(report, original_servings=invalid)
+
+
+def test_full_form_edits_preserve_unmodified_estimated_items() -> None:
+    owner, thread = uuid.uuid4(), uuid.uuid4()
+    report = _report()
+    rice = report["items"][0]
+    rice.update(catalog_version="ai-estimate.v1", calculation_rule_version="serving.v1", is_estimated=True)
+    report["items"].append({**rice, "item_id": "rice-2", "food_id": str(uuid.uuid4())})
+    report["totals"] = {key: str(2 * Decimal(value)) for key, value in report["totals"].items()}
+    service = _service(FakeMealRecordRepository(run=_run(user_id=owner, thread_id=thread), report=report))
+    record = service.confirm_from_completed_run(
+        user_id=owner, thread_id=thread, command_key="estimated-portion-save", consumed_at=None, time_zone="UTC",
+    )
+    first, second = record.items
+
+    def edit(first_grams: str):
+        return service.update_record(
+            record_id=record.id, user_id=owner, consumed_at=NOW - timedelta(hours=1), time_zone="UTC",
+            item_corrections=((first.id, Decimal(first_grams)), (second.id, Decimal("100.000"))),
+        )
+
+    assert edit("100.0").energy_kcal == 260
+    assert first.is_estimated and second.is_estimated
+    assert edit("150").energy_kcal == 325
+    assert first.energy_kcal == 195 and first.is_estimated is False
+    assert second.grams == 100 and second.energy_kcal == 130 and second.is_estimated is True
+
+
 def test_confirm_requires_the_current_users_completed_complete_report() -> None:
     owner, other, thread = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     repository = FakeMealRecordRepository(
@@ -286,6 +335,44 @@ def test_confirm_is_idempotent_and_uses_only_completed_report_snapshot() -> None
         first.items[0].food_reference
         and first.nutrition_catalog_version == "fdc-seed-v1"
     )
+
+
+@pytest.mark.parametrize("status", ["running", "completed"])
+def test_old_revision_cannot_confirm_an_unseen_correction(status: str) -> None:
+    owner, thread = uuid.uuid4(), uuid.uuid4()
+    repo = FakeMealRecordRepository(run=_run(user_id=owner, thread_id=thread, status=status), report=_report())
+    repo.revision = 2
+    service = _service(repo)
+    with pytest.raises(MealRecordCommandConflict):
+        service.confirm_from_completed_run(
+            user_id=owner, thread_id=thread, analysis_revision=1,
+            command_key=str(uuid.uuid4()), consumed_at=NOW, time_zone="UTC",
+        )
+    assert repo.records == []
+
+
+def test_save_rejects_another_run_in_a_saved_thread_and_deleted_replays() -> None:
+    owner, thread = uuid.uuid4(), uuid.uuid4()
+    original = _run(user_id=owner, thread_id=thread)
+    repo = FakeMealRecordRepository(run=original, report=_report())
+    service = _service(repo)
+
+    def save() -> MealRecord:
+        return service.confirm_from_completed_run(
+            user_id=owner, thread_id=thread, command_key=str(uuid.uuid4()), consumed_at=NOW, time_zone="UTC",
+        )
+
+    first = save()
+    assert save().id == first.id
+    repo.run = _run(user_id=owner, thread_id=thread)
+    with pytest.raises(MealRecordCommandConflict):
+        save()
+    assert repo.records == [first]
+    service.delete_record(record_id=first.id, user_id=owner)
+    repo.run = original
+    with pytest.raises(MealRecordCommandConflict):
+        save()
+    assert not service.list_records(user_id=owner)
 
 
 def test_confirm_persists_each_item_catalog_version_for_mixed_catalog_report() -> None:

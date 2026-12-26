@@ -6,6 +6,7 @@ import { MealIllustration } from '@/components/MealIllustration'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { routePaths } from '@/routePaths'
 import type { DashboardHistoryPage } from '../api/dashboard'
+import { formatFoodName } from '../api/foodName'
 import { mealSlotLabels } from '../api/mealMetadata'
 import { formatDay, formatSummary } from '../format'
 
@@ -24,7 +25,7 @@ function MealRow({ meal }: { meal: Meal }) {
           <span className="text-[15px] font-semibold">{meal.meal_slot ? mealSlotLabels[meal.meal_slot] : '未分类'}</span>
           <time className="text-xs text-muted-foreground tabular-nums" dateTime={meal.consumed_at}>{timeFormatter.format(new Date(meal.consumed_at))}</time>
         </span>
-        {!!meal.food_names?.length && <span className="mt-0.5 line-clamp-2 text-[13px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{meal.food_names.join('、')}</span>}
+        {!!meal.food_names?.length && <span className="mt-0.5 line-clamp-2 text-[13px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{meal.food_names.map(formatFoodName).join('、')}</span>}
       </span>
       <span className="max-w-[38%] text-right text-[15px] font-semibold tabular-nums [overflow-wrap:anywhere]">{formatSummary(meal.totals.energy_kcal)} <span className="text-xs font-normal text-muted-foreground">kcal</span></span>
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />

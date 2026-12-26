@@ -28,8 +28,8 @@ export async function uploadAgentMealImage(request: AgentApiRequest, thread_id: 
 }
 export type uploadAgentMealImageResponse = Contract.AgentImageAcceptedResponse
 
-export async function submitAgentInput(request: AgentApiRequest, thread_id: string, payload: Contract.AgentInputRequest): Promise<Response> {
-  return request(`/agent/threads/${encodeURIComponent(thread_id)}/input`, { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'respond-async' }, body: JSON.stringify(payload) })
+export async function submitAgentInput(request: AgentApiRequest, thread_id: string, payload: Contract.AgentInputRequest, commandKey?: string): Promise<Response> {
+  return request(`/agent/threads/${encodeURIComponent(thread_id)}/input`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(commandKey === undefined ? {} : { 'Idempotency-Key': commandKey }), Prefer: 'respond-async' }, body: JSON.stringify(payload) })
 }
 export type submitAgentInputResponse = Contract.AgentCommandAcceptedResponse
 
@@ -38,8 +38,8 @@ export async function retryAgentRun(request: AgentApiRequest, thread_id: string)
 }
 export type retryAgentRunResponse = Contract.AgentCommandAcceptedResponse
 
-export async function createDietPlanningThread(request: AgentApiRequest, payload: Contract.DietPlanningStartCommand): Promise<Response> {
-  return request(`/agent/threads/diet-planning`, { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'respond-async' }, body: JSON.stringify(payload) })
+export async function createDietPlanningThread(request: AgentApiRequest, payload: Contract.DietPlanningStartCommand, commandKey: string): Promise<Response> {
+  return request(`/agent/threads/diet-planning`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': commandKey, Prefer: 'respond-async' }, body: JSON.stringify(payload) })
 }
 export type createDietPlanningThreadResponse = Contract.AgentThreadSnapshot
 

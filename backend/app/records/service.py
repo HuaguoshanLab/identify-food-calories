@@ -22,7 +22,7 @@ from app.records.models import (
 from app.records.ports import MealRecordRepository
 from app.planning.archive_schemas import PlanReport
 from app.records.schemas import DashboardTimezoneConfirmationResponse, PlanMealConfirmRequest
-from app.nutrition.estimates import METRICS, RULE, SOURCE, resize, validate_serving
+from app.nutrition.estimates import METRICS, RULE, SOURCE, resize, resize_estimate, validate_serving
 
 
 class MealRecordUnavailable(LookupError):
@@ -77,34 +77,43 @@ class MealRecordService:
         consumed_at: datetime | None,
         time_zone: str,
         meal_slot: str | None = None,
+        analysis_revision: int | None = None,
     ) -> MealRecord:
         self._validate_meal_slot(meal_slot)
         now = self._now()
         when = consumed_at or now
         self._validate_consumed_at(when, now)
         zone = self._validated_time_zone(time_zone)
+        analysis = self._repository.lock_latest_analysis(thread_id=thread_id, user_id=user_id)
+        if analysis is None:
+            raise MealRecordConfirmationUnavailable("completed report is unavailable")
+        revision, run = analysis
+        if analysis_revision is not None and analysis_revision != revision:
+            raise MealRecordCommandConflict("analysis changed since review")
+        if run.status != "completed":
+            raise MealRecordConfirmationUnavailable("completed report is unavailable")
         by_command = self._repository.get_record_for_command_for_user(
             command_key=command_key, user_id=user_id, include_deleted=True
         )
-        run = self._repository.get_completed_run_for_thread_for_user(
-            thread_id=thread_id, user_id=user_id, for_update=True
-        )
-        if run is None:
-            raise MealRecordConfirmationUnavailable("completed report is unavailable")
-        if by_command is not None:
-            if by_command.source_run_id != run.id:
-                raise MealRecordCommandConflict("save idempotency key payload mismatch")
-            return by_command
-        existing = self._repository.get_record_for_source_run_for_user(
+        if by_command is not None and by_command.source_run_id != run.id:
+            raise MealRecordCommandConflict("save idempotency key payload mismatch")
+        existing = by_command or self._repository.get_record_for_source_run_for_user(
             source_run_id=run.id, user_id=user_id, include_deleted=True
         )
         if existing is not None:
+            if existing.deleted_at is not None:
+                raise MealRecordCommandConflict("record was deleted")
             return existing
+        if self._repository.get_active_analysis_record(thread_id=thread_id, user_id=user_id) is not None:
+            raise MealRecordCommandConflict("another version of this analysis was saved")
         event = self._repository.get_completed_report_for_run_for_user(
             run_id=run.id, user_id=user_id
         )
-        report = event.payload.get("report") if event is not None else None
-        snapshot = self._validated_snapshot(report)
+        if event is None:
+            raise MealRecordConfirmationUnavailable("completed report is unavailable")
+        snapshot = self._validated_snapshot(
+            event.payload.get("report"), original_servings=event.payload.get("original_servings")
+        )
         return self._save_snapshot(
             user_id=user_id, command_key=command_key, meal_slot=meal_slot, when=when, now=now,
             zone=zone, snapshot=snapshot, run_id=run.id, thread_id=thread_id,
@@ -147,7 +156,7 @@ class MealRecordService:
             original = Decimal(meal.portion_grams)
             values = validate_serving(meal.nutrients.model_dump(), original)
             basis = {k: str(v) for k, v in values.items()} | {"grams": str(original)}
-            totals = resize(basis, command.grams)
+            totals = resize_estimate(basis, command.grams)
             if len(name) > 200:
                 raise ValueError("meal name too long")
         except (ValueError, InvalidOperation, StopIteration) as error:
@@ -289,7 +298,12 @@ class MealRecordService:
         by_id = {item.id: item for item in record.items if item.deleted_at is None}
         if set(by_id) != {item_id for item_id, _grams in corrections}:
             raise MealRecordConfirmationUnavailable("correction must include every active item")
-        for item_id, grams in corrections:
+        # Older clients send all weights even for time-only edits. Never clear
+        # the estimate marker or round an untouched part of the meal again.
+        changed = [(item_id, grams) for item_id, grams in corrections if by_id[item_id].grams != grams]
+        if not changed:
+            return
+        for item_id, grams in changed:
             item = by_id[item_id]
             # Freeze the original ratio on the first edit of a pre-AI record.
             if item.original_serving is None:
@@ -297,7 +311,8 @@ class MealRecordService:
                     raise MealRecordConfirmationUnavailable("missing snapshot basis")
                 item.original_serving = {key: str(getattr(item, key)) for key in (*METRICS, "grams")}
             try:
-                values = resize(item.original_serving, grams)
+                scale = resize_estimate if item.nutrition_catalog_version == SOURCE else resize
+                values = scale(item.original_serving, grams)
             except (ValueError, InvalidOperation, KeyError, TypeError) as error:
                 raise MealRecordConfirmationUnavailable("invalid snapshot basis") from error
             item.grams = grams
@@ -441,7 +456,7 @@ class MealRecordService:
         return result
 
     @classmethod
-    def _validated_snapshot(cls, report: object) -> dict[str, Any]:
+    def _validated_snapshot(cls, report: object, *, original_servings: object = None) -> dict[str, Any]:
         if (
             not isinstance(report, dict)
             or report.get("waiting_input")
@@ -458,6 +473,9 @@ class MealRecordService:
             raise MealRecordConfirmationUnavailable(
                 "report has no complete nutrition snapshot"
             )
+        if original_servings is not None and not isinstance(original_servings, dict):
+            raise MealRecordConfirmationUnavailable("invalid serving bases")
+        bases = dict(original_servings or {})
         items: list[dict[str, Any]] = []
         catalog_versions: set[str] = set()
         calculation_versions: set[str] = set()
@@ -502,13 +520,23 @@ class MealRecordService:
                 summed[field] += nutrient
             if catalog_version == SOURCE:
                 try:
-                    validate_serving({key: item[key] for key in METRICS}, grams)
+                    values = {key: item[key] for key in METRICS}
+                    validate_serving(values, grams)
+                    item_id = raw.get("item_id")
+                    if isinstance(item_id, str) and item_id in bases:
+                        basis = bases.pop(item_id)
+                        if resize_estimate(basis, grams) != values:
+                            raise ValueError("serving basis does not reproduce the validated report")
+                    else:
+                        basis = {key: str(item[key]) for key in (*METRICS, "grams")}
                 except ValueError as error:
                     raise MealRecordConfirmationUnavailable("invalid serving") from error
-                item["original_serving"] = {key: str(item[key]) for key in (*METRICS, "grams")}
+                item["original_serving"] = basis
             catalog_versions.add(str(catalog_version))
             calculation_versions.add(str(calculation_version))
             items.append(item)
+        if bases:
+            raise MealRecordConfirmationUnavailable("unmatched serving basis")
         if len(calculation_versions) != 1:
             raise MealRecordConfirmationUnavailable(
                 "report uses incompatible nutrition versions"

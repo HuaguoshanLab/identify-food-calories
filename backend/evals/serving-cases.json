@@ -1,6 +1,6 @@
 {
   "schema_version": "agent-cases.v3",
-  "dataset_version": "serving-regression.v2",
+  "dataset_version": "serving-regression.v3",
   "evidence": "synthetic",
   "cases": [
     {
@@ -698,13 +698,13 @@
         ],
         "question_fields": [],
         "unaccounted_names": [],
-        "provider_calls": 2,
+        "provider_calls": 1,
         "report_required": true,
         "totals": {
           "energy_kcal": "234.0",
           "protein_g": "4.8",
           "fat_g": "0.5",
-          "carbohydrate_g": "50.7"
+          "carbohydrate_g": "50.8"
         }
       },
       "criteria": [
@@ -910,7 +910,7 @@
         ],
         "question_fields": [],
         "unaccounted_names": [],
-        "provider_calls": 3,
+        "provider_calls": 1,
         "report_required": true,
         "totals": {
           "energy_kcal": "85.2",

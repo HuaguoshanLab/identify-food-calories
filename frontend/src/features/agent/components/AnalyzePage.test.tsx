@@ -16,6 +16,31 @@ async function useTextInput(user: ReturnType<typeof userEvent.setup>) {
 
 describe('AnalyzePage', () => {
   afterEach(() => window.history.replaceState({}, '', '/'))
+  it('points out only the suggested estimate and allows a report without a clarification', async () => {
+    const user = userEvent.setup()
+    const threadId = '11111111-1111-4111-8111-111111111111'
+    window.history.replaceState({}, '', `/app/analyze?thread=${threadId}`)
+    const request = vi.fn(async (path: string) => path.endsWith('/events') ? new Response('') : Response.json({
+      thread_id: threadId, status: 'completed', revision: 1,
+      report: {
+        items: [
+          { item_id: 'one', name: '果仁', grams: '35', energy_kcal: '210', is_estimated: true, check_portion: true },
+          { item_id: 'two', name: '鸡蛋', grams: '50', energy_kcal: '75', is_estimated: true },
+          { item_id: 'three', name: '面包', grams: '40', energy_kcal: '100', is_estimated: false, check_portion: true },
+        ],
+        questions: [], totals: { energy_kcal: '385' },
+      },
+    }))
+    renderPage(request)
+    const hint = await screen.findByText(/建议核对份量/)
+    expect(hint.closest('article')).toHaveTextContent('果仁')
+    expect(screen.queryByLabelText('集中补充信息')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '确认并保存' })).toBeEnabled()
+    expect(request.mock.calls.some(([path]) => path.endsWith('/input'))).toBe(false)
+    await user.click(screen.getByRole('button', { name: '调整食物' }))
+    expect(screen.queryByText(/建议核对份量/)).not.toBeInTheDocument()
+  })
+
   it('waits for the worker to resume before replaying events after a portion answer', async () => {
     const user = userEvent.setup()
     const threadId = '11111111-1111-4111-8111-111111111111'
@@ -230,7 +255,41 @@ describe('AnalyzePage', () => {
     await user.upload(screen.getByLabelText('从相册选择上传'), new File(['not-an-image'], 'meal.txt', { type: 'text/plain' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('请选择 JPG、PNG 或 WebP 格式的餐食图片。')
+    expect(screen.queryByText('正在检查图片')).not.toBeInTheDocument()
     expect(request).not.toHaveBeenCalled()
+  })
+
+  it.each([[0, '图片文件为空'], [10 * 1024 * 1024 + 1, '图片超过 10 MB 限制']] as const)(
+    'rejects a %i byte file before preview or network and keeps the picker available',
+    async (size, message) => {
+      const user = userEvent.setup()
+      const request = vi.fn()
+      renderPage(request)
+      await user.upload(screen.getByLabelText('从相册选择上传'), new File([new Uint8Array(size)], 'meal.png', { type: 'image/png' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(message)
+      expect(screen.getByRole('button', { name: '从相册选择' })).toBeEnabled()
+      expect(screen.queryByRole('img', { name: '已选择的餐食图片' })).not.toBeInTheDocument()
+      expect(screen.queryByText('正在检查图片')).not.toBeInTheDocument()
+      expect(request).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([413, 422])('requires a new image after HTTP %i and never retries the invalid file', async (status) => {
+    const user = userEvent.setup()
+    const request = vi.fn(async (path: string) => {
+      if (path.endsWith('/events')) return new Response('')
+      if (path.endsWith('/images')) return status === 413
+        ? new Response('<html>413</html>', { status })
+        : Response.json({ error: { code: 'IMAGE_DECODE_INVALID', message: '图片无法安全解析，请重新选择图片。', request_id: '22222222-2222-4222-8222-222222222222' } }, { status })
+      return Response.json({ thread_id: '11111111-1111-4111-8111-111111111111', status: 'partial', revision: 0 })
+    })
+    renderPage(request)
+    await user.upload(screen.getByLabelText('从相册选择上传'), new File(['bad'], 'meal.png', { type: 'image/png' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(status === 413 ? '请压缩图片' : '图片无法安全解析')
+    expect(screen.getByRole('button', { name: '从相册选择' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: '重新尝试' })).not.toBeInTheDocument()
+    expect(screen.queryByText('正在识别菜品')).not.toBeInTheDocument()
+    expect(request.mock.calls.filter(([path]) => path.endsWith('/images'))).toHaveLength(1)
   })
 
   it.each(['VISION_ANALYSIS_FAILED', 'RUNTIME_FAILURE', 'CHECKPOINT_PERSIST_FAILED'])('retries a failed image (%s) with the selected file and a new command, without switching to text', async (recoveryCode) => {

@@ -197,18 +197,27 @@ function clientSource(contract) {
       const operation = rawOperation
       const operationId = operation.operationId
       if (!operationId) throw new Error(`Agent operation lacks operationId: ${method.toUpperCase()} ${path}`)
-      const parameters = (operation.parameters ?? []).filter((parameter) => parameter.in === 'path')
-      const parameterNames = parameters.map((parameter) => parameter.name)
+      const parameters = operation.parameters ?? []
+      const parameterNames = parameters.filter((parameter) => parameter.in === 'path').map((parameter) => parameter.name)
+      const commandKey = parameters.find((parameter) => parameter.in === 'header' && parameter.name.toLowerCase() === 'idempotency-key')
       const body = requestBody(operation)
       const responseType = operationResponseSchema(operation) ?? 'unknown'
       const argumentsList = ['request: AgentApiRequest', ...parameterNames.map((name) => `${identifier(name)}: string`)]
       if (body?.kind === 'json' && body.schema) argumentsList.push(`payload: Contract.${body.schema}`)
-      if (body?.kind === 'multipart') argumentsList.push('image: File', 'commandKey: string')
+      if (body?.kind === 'multipart') argumentsList.push('image: File')
+      if (commandKey) argumentsList.push(commandKey.required ? 'commandKey: string' : 'commandKey?: string')
       const browserPath = path.replace(/^\/api\/v1/, '')
       const resolvedPath = browserPath.replace(/\{([^}]+)\}/g, (_match, name) => `\${encodeURIComponent(${identifier(name)})}`)
       const initLines = [`method: '${method.toUpperCase()}'`]
-      if (body?.kind === 'json' && body.schema) initLines.push("headers: { 'Content-Type': 'application/json', Prefer: 'respond-async' }", 'body: JSON.stringify(payload)')
-      if (body?.kind === 'multipart') initLines.push("headers: { 'Idempotency-Key': commandKey, Prefer: 'respond-async' }", "body: (() => { const form = new FormData(); form.append('image', image); return form })()")
+      const headers = []
+      if (body?.kind === 'json' && body.schema) headers.push("'Content-Type': 'application/json'")
+      if (commandKey) headers.push(commandKey.required
+        ? "'Idempotency-Key': commandKey"
+        : "...(commandKey === undefined ? {} : { 'Idempotency-Key': commandKey })")
+      if (body) headers.push("Prefer: 'respond-async'")
+      if (headers.length) initLines.push(`headers: { ${headers.join(', ')} }`)
+      if (body?.kind === 'json' && body.schema) initLines.push('body: JSON.stringify(payload)')
+      if (body?.kind === 'multipart') initLines.push("body: (() => { const form = new FormData(); form.append('image', image); return form })()")
       lines.push(`export async function ${identifier(operationId)}(${argumentsList.join(', ')}): Promise<Response> {`)
       lines.push(`  return request(\`${resolvedPath}\`, { ${initLines.join(', ')} })`)
       lines.push('}')
@@ -216,7 +225,7 @@ function clientSource(contract) {
       lines.push('')
     }
   }
-  return `${lines.join('\n')}\n`
+  return lines.join('\n')
 }
 
 function writeArtifacts(root) {

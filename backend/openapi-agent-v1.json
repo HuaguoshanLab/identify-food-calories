@@ -1076,6 +1076,24 @@
               "title": "Thread Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
           }
         ],
         "requestBody": {
@@ -1137,7 +1155,7 @@
                 }
               }
             },
-            "description": "Invalid weight input; existing analysis remains unchanged."
+            "description": "Invalid weight or food correction. The existing analysis remains unchanged."
           }
         },
         "security": [

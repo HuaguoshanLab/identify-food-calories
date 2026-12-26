@@ -49,7 +49,11 @@ export async function confirmPlanMeal(request: ApiRequest, meal: {
   return parsed(response)
 }
 
-export async function confirmMealRecord(request: ApiRequest, threadId: string, commandKey: string, metadata: MealMetadata): Promise<MealRecord> {
+export class AnalysisRecordConflictError extends Error {}
+
+export async function confirmMealRecord(
+  request: ApiRequest, threadId: string, commandKey: string, metadata: MealMetadata & { analysisRevision: number },
+): Promise<MealRecord> {
   // The server derives the local dashboard date from a named IANA zone; offset-only
   // values would make the persisted statistical basis unreplayable across DST changes.
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -57,8 +61,12 @@ export async function confirmMealRecord(request: ApiRequest, threadId: string, c
   const response = await request('/meal-records', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ thread_id: threadId, command_key: commandKey, time_zone: timeZone, meal_slot: metadata.mealSlot, consumed_at: metadata.consumedAt }),
+    body: JSON.stringify({
+      thread_id: threadId, analysis_revision: metadata.analysisRevision, command_key: commandKey,
+      time_zone: timeZone, meal_slot: metadata.mealSlot, consumed_at: metadata.consumedAt,
+    }),
   })
+  if (response.status === 409) throw new AnalysisRecordConflictError()
   if (!response.ok) throw new Error('record save failed')
   return parsed(response)
 }

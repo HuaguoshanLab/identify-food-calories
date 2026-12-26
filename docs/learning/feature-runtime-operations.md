@@ -49,9 +49,6 @@ flowchart TD
 
 ```python
 payload = command.model_dump(exclude={"reason", "confirm"})
-request_hash = self._request_hash(
-    "runtime_config", payload | {"reason": command.reason}
-)
 actor = self.require_role(user_id=actor_user_id, required_role=UserRole.ADMIN)
 self._repository.acquire_runtime_config_lock()
 active = self._repository.get_active_runtime_config()
@@ -61,7 +58,9 @@ if expected_version is not None and expected_version != (
     raise RuntimeConfigConflict("runtime config version conflict")
 existing = self._repository.get_runtime_config_command(command_key)
 if existing is not None:
-    if self._runtime_request_hash(existing) != request_hash:
+    if existing.reason != command.reason or any(
+        getattr(existing, key) != value for key, value in payload.items()
+    ):
         raise RuntimeConfigConflict(
             "runtime config idempotency key payload mismatch"
         )
@@ -70,13 +69,11 @@ if existing is not None:
 
 **为什么这样写**
 
-当前版本不匹配说明页面可能过期，不能覆盖别人修改。相同命令重放需内容一致。配置追加版本，密钥仍由环境提供。
+当前版本不匹配说明页面可能过期，不能覆盖别人修改。相同命令重放需内容一致。PostgreSQL 将单价 `0.30` 读作 `0.300000`，按十进制数值比较时两者等价。价格或预算相差 `0.000001`、启用状态不同或原因变化都会拒绝重放。
 
 **处理后变成什么，交给谁**
 
-检查通过后创建新配置版本和审计；旧运行保留自己的快照，不会随当前配置变化而改写历史。
-
-> 语法小注：`payload | {...}` 合并字典形成请求摘要输入。
+首次提交创建新配置版本和审计。同一命令重试成功会返回原配置，不会重复写入。旧运行保留原有快照。模型密钥仍由环境提供。
 
 ### 4.2 新调用冻结一份准入快照
 

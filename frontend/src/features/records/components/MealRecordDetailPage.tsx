@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '@/auth/useAuth'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { getMealRecord, type MealRecord } from '../api/client'
+import { formatFoodName } from '../api/foodName'
 import { formatNutrition } from '../format'
 
 const mealDate = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -36,7 +37,7 @@ export function MealRecordDetailPage() {
       <div className="flex items-center justify-between"><h2 className="text-base font-semibold">食物明细</h2><span className="text-xs text-muted-foreground">{record.items.length} 项</span></div>
       <div className="divide-y divide-border rounded-xl border border-border bg-card px-4">
         {record.items.map((item) => <div className="py-4" key={item.id}>
-          <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words text-sm font-semibold">{item.display_name}</h3><p className="mt-1 text-xs tabular-nums text-muted-foreground">{formatNutrition(item.grams)} g{item.is_estimated ? ' · AI 估算份量' : ''}</p></div><p className="shrink-0 text-sm font-semibold tabular-nums">{formatNutrition(item.energy_kcal)} <span className="text-xs font-normal text-muted-foreground">kcal</span></p></div>
+          <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words text-sm font-semibold">{formatFoodName(item.display_name)}</h3><p className="mt-1 text-xs tabular-nums text-muted-foreground">{formatNutrition(item.grams)} g{item.is_estimated ? ' · AI 估算份量' : ''}</p></div><p className="shrink-0 text-sm font-semibold tabular-nums">{formatNutrition(item.energy_kcal)} <span className="text-xs font-normal text-muted-foreground">kcal</span></p></div>
           <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground"><span>蛋白质 {formatNutrition(item.protein_g)}g</span><span>脂肪 {formatNutrition(item.fat_g)}g</span><span>碳水 {formatNutrition(item.carbohydrate_g)}g</span></p>
         </div>)}
         {!record.items.length ? <p className="py-4 text-sm text-muted-foreground">暂无食物明细</p> : null}

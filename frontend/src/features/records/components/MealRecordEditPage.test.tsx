@@ -15,6 +15,20 @@ function setup(fail = false, withItems = false) {
 }
 
 describe('餐食编辑', () => {
+  it('只修改餐次时不回传食物重量，避免覆盖其他页面的份量更新', async () => {
+    const user = userEvent.setup()
+    const request = setup(false, true)
+    const weight = await screen.findByLabelText('米饭份量（克）')
+    await user.clear(weight)
+    await user.type(weight, '300.0')
+    await user.selectOptions(screen.getByLabelText('餐次'), 'lunch')
+    await user.click(screen.getByRole('button', { name: '保存修改' }))
+    expect(await screen.findByText('详情已更新')).toBeInTheDocument()
+    const sent = request.mock.calls.find(([, init]) => init?.method === 'PATCH')
+    const patch = JSON.parse(String(sent?.[1]?.body))
+    expect(patch.meal_slot).toBe('lunch')
+    expect(patch).not.toHaveProperty('items')
+  })
   it('旧记录显示未分类，补选早餐后改时间不覆盖餐次，提交包含时区', async () => {
     const user = userEvent.setup(); const request = setup()
     await waitFor(() => expect(screen.getByRole('button', { name: '保存修改' })).toBeEnabled())

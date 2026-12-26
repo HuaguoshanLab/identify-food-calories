@@ -15,12 +15,16 @@ from app.providers.reasoning.dto import (
 )
 
 
-class ReasoningModelProvider(Protocol):
+class MealEstimationProvider(Protocol):
+    """The only two inference operations needed for meal analysis and replay."""
+
     async def estimate_foods(self, items: dict[str, dict[str, str]]) -> tuple[FoodEstimatesDTO, ProviderCallMetadataDTO]: ...
 
-    async def suggest_meals(self, constraints: dict[str, object]) -> tuple[MealSuggestionsDTO, ProviderCallMetadataDTO]: ...
-
     async def parse_meal(self, request: ParseMealRequest) -> ParseMealResult: ...
+
+
+class ReasoningModelProvider(MealEstimationProvider, Protocol):
+    async def suggest_meals(self, constraints: dict[str, object]) -> tuple[MealSuggestionsDTO, ProviderCallMetadataDTO]: ...
 
     async def apply_correction(
         self, request: ApplyCorrectionRequest

@@ -11,31 +11,36 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from app.agent.graph import GRAPH_VERSION, MealAnalysisGraph
 from app.agent.state import AgentNextAction, MealAgentState, StateImageReference
-from app.providers.reasoning.dto import ProviderCallError, ProviderFailureKind
+from app.providers.reasoning.dto import (
+    FoodEstimatesDTO, ParseMealRequest, ParseMealResult, ProviderCallError,
+    ProviderCallMetadataDTO, ProviderFailureKind,
+)
 from app.providers.reasoning.fake import FakeReasoningModelProvider
-from app.providers.vision.dto import VisionMealItemDTO
+from app.providers.reasoning.ports import MealEstimationProvider
+from app.providers.vision.dto import VISION_PROMPT_VERSION, VisionMealItemDTO
 from app.providers.vision.fake import FakeVisionModelProvider
 from evals.contracts import Case
 from evals.meal_runtime import ObservedTools, Recorder, execute_case, script_provider
+from evals.model_capture import ReplayProvider
 
 
 class TrackedProvider:
     """Track only safe call metadata; never expose credentials or provider bodies."""
 
-    def __init__(self, provider: Any) -> None:
+    def __init__(self, provider: MealEstimationProvider) -> None:
         self.provider = provider
         self.calls: list[str] = []
         self.cost_usd = Decimal(0)
         self.model_aliases: set[str] = set()
 
-    async def estimate_foods(self, items: Any) -> Any:
+    async def estimate_foods(self, items: dict[str, dict[str, str]]) -> tuple[FoodEstimatesDTO, ProviderCallMetadataDTO]:
         self.calls.append("estimate_foods")
         result, metadata = await self.provider.estimate_foods(items)
         self.cost_usd += metadata.usage.cost_usd
         self.model_aliases.add(metadata.model_alias)
         return result, metadata
 
-    async def parse_meal(self, request: Any) -> Any:
+    async def parse_meal(self, request: ParseMealRequest) -> ParseMealResult:
         self.calls.append("parse_meal")
         try:
             result = await self.provider.parse_meal(request)
@@ -50,7 +55,7 @@ class TrackedProvider:
 
 
 async def execute_meal(
-    case: Case, *, factory: Any, saver: Any, provider: Any = None
+    case: Case, *, factory: Any, saver: Any, provider: ReplayProvider | None = None
 ) -> dict[str, Any]:
     # Deliberately pass only execution input; expectations cannot script observations.
     tracked = TrackedProvider(provider or script_provider(case.execution))
@@ -61,6 +66,10 @@ async def execute_meal(
         provider=tracked,
     )
     observed = project_state(state, factory=factory, status=evidence["state"])
+    if provider is not None and tracked.calls != ["parse_meal"]:
+        # The graph handles provider failures. Missing evidence must still fail scoring,
+        # including cases that expect the graph itself to fail.
+        observed["execution_error"] = "INCOMPLETE_MODEL_CAPTURE"
     observed["unaccounted_names"] = [
         evidence["item_names"].get(name, name) for name in observed["unaccounted_names"]
     ]
@@ -107,7 +116,7 @@ async def execute_vision(case: Case, *, factory: Any) -> dict[str, Any]:
         thread_id=uuid.uuid4(),
         run_id=uuid.uuid4(),
         graph_version=GRAPH_VERSION,
-        prompt_version="vision-meal.v3",
+        prompt_version=VISION_PROMPT_VERSION,
         tool_version="nutrition-tools-v1",
         next_action=AgentNextAction.VISION,
         vision_invocation_status="prepared",
@@ -143,7 +152,10 @@ def project_state(
     report = state.report
     source_valid = True
     foods = []
-    report_items = {x["item_id"]: x for x in (report or {}).get("items", [])}
+    raw_items = (report or {}).get("items", [])
+    if not isinstance(raw_items, list):
+        return {"execution_error": "INVALID_REPORT_ITEMS"}
+    report_items = {x["item_id"]: x for x in raw_items}
     names = {x.item_id: x.normalized_name for x in state.items}
     for item in state.items:
         if item.nutrients is None or item.item_id in state.unaccounted_items:

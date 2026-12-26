@@ -62,7 +62,7 @@ class ProviderCallMetadataDTO(ProviderDTO):
     provider_request_id: SafeIdentifier | None = None
     usage: ProviderUsageDTO
     latency_ms: int = Field(ge=0)
-    prompt_version: SafeIdentifier = "reasoning-parse.v3"
+    prompt_version: SafeIdentifier = "reasoning-parse.v4"
     schema_version: SafeIdentifier = "reasoning-provider.v1"
 
 
@@ -79,6 +79,8 @@ class FoodEstimateDTO(ProviderDTO):
     item_id: SafeIdentifier
     nutrition: ServingDTO | None
     estimated_grams: Decimal | None = Field(default=None, gt=0, le=2000)
+    # Only a weight cross-check. Nutrition is always for the requested serving.
+    cup_grams: Decimal | None = Field(default=None, gt=0, le=2000, decimal_places=2)
 
 
 class FoodEstimatesDTO(ProviderDTO):
@@ -151,7 +153,7 @@ class ParseMealRequest(ProviderDTO):
     """Transient parse input. Call ledgers must store only its hash, never this body."""
 
     meal_description: Annotated[str, StringConstraints(min_length=1, max_length=4000)]
-    prompt_version: SafeIdentifier = "reasoning-parse.v3"
+    prompt_version: SafeIdentifier = "reasoning-parse.v4"
     schema_version: SafeIdentifier = "reasoning-provider.v1"
 
 

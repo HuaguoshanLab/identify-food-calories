@@ -5,13 +5,14 @@ import { FoodCorrectionForm } from './FoodCorrectionForm'
 
 import { scrollToPageContent } from '@/layouts/scrollToPageContent'
 import { useAuth } from '@/auth/useAuth'
+import { formatFoodName } from '@/features/records/api/foodName'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { MealIllustration } from '@/components/MealIllustration'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { ClarificationCard, type ClarificationQuestion } from './ClarificationCard'
 import { Label } from '@/components/ui/label'
 import { createAgentImageThread, createAgentThread, deleteAgentThread, getAgentThread, submitAgentInput, uploadAgentMealImage } from '../api/client.generated'
 import { agentErrorResponseSchema, agentImageAcceptedResponseSchema, agentThreadSnapshotSchema, type AgentThreadSnapshot } from '../api/schemas.generated'
@@ -19,7 +20,7 @@ import type { SafeStreamStage } from '../api/stream'
 import { useAgentEventStream } from '../stream/useAgentEventStream'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { confirmMealRecord, localMealTime, suggestedMealSlot, mealMetadataFormSchema, type MealMetadataForm } from '@/features/records/api/client'
+import { AnalysisRecordConflictError, confirmMealRecord, localMealTime, suggestedMealSlot, mealMetadataFormSchema, type MealMetadataForm } from '@/features/records/api/client'
 import { SafeProgressStages } from './SafeProgressStages'
 
 const MAX_DESCRIPTION_LENGTH = 1000
@@ -38,12 +39,15 @@ const FOOD_DISPLAY_NAMES: Readonly<Record<string, string>> = {
 }
 
 type AnalysisStatus = 'idle' | 'validating-image' | 'uploading-image' | 'submitting' | 'deleting' | 'error' | 'completed'
-type ReportItem = { item_id?: string; name: string; grams: string; energy_kcal?: string; protein_g?: string; fat_g?: string; carbohydrate_g?: string; is_estimated?: boolean }
-type Candidate = { item_id: string; food_id: string; catalog_version: string; label: string }
-type ClarificationQuestion = { item_id: string; field: 'grams' | 'food' | 'preparation' | 'edible_portion'; message: string; candidates: Candidate[] }
+type ReportItem = {
+  item_id?: string; name: string; grams: string; energy_kcal?: string; protein_g?: string;
+  fat_g?: string; carbohydrate_g?: string; is_estimated?: boolean; check_portion?: boolean
+}
 type AnalysisReport = {
+  saved_record_id?: string
+  record_deleted?: boolean
   items?: ReportItem[]
-  understood_items?: Array<{ item_id: string; name: string; grams: string | null }>
+  understood_items?: Array<{ item_id: string; name: string; grams: string | null; is_estimated?: boolean }>
   questions?: ClarificationQuestion[]
   unaccounted_items?: string[]
   is_partial?: boolean
@@ -56,13 +60,7 @@ const SAFE_UNACCOUNTED_ITEM_LABEL = '未能匹配的餐品'
 const INTERNAL_ITEM_IDENTIFIER = /^(?:item|food)[_-]?\d+$/i
 
 function displayFoodName(name: string): string {
-  return FOOD_DISPLAY_NAMES[name.trim().toLocaleLowerCase()] ?? name
-}
-
-function displayFoodCandidate(label: string): string {
-  const name = label.replace(/(?:（[^）]+）|\([^)]+\))$/, '').trim()
-  const localizedName = displayFoodName(name)
-  return localizedName === name ? label : localizedName
+  return FOOD_DISPLAY_NAMES[name.trim().toLocaleLowerCase()] ?? formatFoodName(name)
 }
 
 function displayUnaccountedItems(
@@ -130,9 +128,6 @@ export function AnalyzePage() {
   const [progressStage, setProgressStage] = useState<SafeStreamStage>()
   const [selectedImage, setSelectedImage] = useState<File>()
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string>()
-  const [selectedCandidates, setSelectedCandidates] = useState<Record<string, string>>({})
-  const [gramAnswers, setGramAnswers] = useState<Record<string, string>>({})
-  const [preparationAnswers, setPreparationAnswers] = useState<Record<string, string>>({})
   const [expandedFoodItems, setExpandedFoodItems] = useState<Record<string, boolean>>({})
   const [editingFood, setEditingFood] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -172,7 +167,13 @@ export function AnalyzePage() {
       resetSaveForm({ mealSlot: suggestedMealSlot(), consumedAt: localMealTime() })
     }
     if (next.status === 'completed' && next.report) {
-      setRetainedReport(next.report as AnalysisReport)
+      const report = next.report as AnalysisReport
+      if (report.saved_record_id || report.record_deleted) {
+        setSavedRecordId(report.saved_record_id)
+        setEditingFood(false)
+        setSaveError('')
+      }
+      setRetainedReport(report)
       setCorrectionPending(false)
     }
     if (next.status === 'waiting' || next.status === 'retryable' || next.status === 'terminal') setCorrectionPending(false)
@@ -182,9 +183,6 @@ export function AnalyzePage() {
     if (next.status === 'retryable' || next.status === 'terminal') { setProgress('分析未能完成。'); setProgressStage(next.status) }
     // A replayed waiting snapshot must not erase an answer the user is correcting.
     if (activeThreadRef.current !== next.thread_id || next.status !== 'waiting') {
-      setSelectedCandidates({})
-      setGramAnswers({})
-      setPreparationAnswers({})
       setFollowupError('')
     }
     activeThreadRef.current = next.thread_id
@@ -246,21 +244,19 @@ export function AnalyzePage() {
     window.requestAnimationFrame(() => textInputRef.current?.focus())
   }
 
+  function rejectImage(message: string) {
+    clearSelectedImage()
+    setProgress('')
+    setProgressStage(undefined)
+    setStatus('error')
+    setImageError(message)
+  }
+
   async function submitImage(file: File, existingThreadId?: string) {
     setImageError(undefined)
     setStatus('validating-image')
     setProgressStage(undefined)
     setProgress('正在检查图片')
-    if (!ACCEPTED_IMAGE_TYPES.has(file.type)) {
-      setStatus('error')
-      setImageError('这张图片无法安全分析。请选择 JPG、PNG 或 WebP 格式的餐食图片。')
-      return
-    }
-    if (file.size > MAX_IMAGE_BYTES) {
-      setStatus('error')
-      setImageError('图片超过 10 MB 限制，请选择更小的文件。')
-      return
-    }
     try {
       const threadId = existingThreadId ?? agentThreadSnapshotSchema.parse(await (await createAgentImageThread(request)).json()).thread_id
       if (!existingThreadId) await refreshSnapshot(threadId)
@@ -269,6 +265,8 @@ export function AnalyzePage() {
       setProgressStage('perception')
       const response = await uploadAgentMealImage(request, threadId, file, `image-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`)
       if (!response.ok) {
+        if (response.status === 413) return rejectImage('上传内容超过服务限制，请压缩图片后重新选择。')
+        if (response.status === 422) return rejectImage(await safeErrorMessage(response, '图片无法处理，请重新选择图片。'))
         setStatus('error')
         setProgressStage('retryable')
         setImageError(await safeErrorMessage(response, '图片上传未完成，请重新选择后重试。'))
@@ -288,8 +286,11 @@ export function AnalyzePage() {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
+    if (!ACCEPTED_IMAGE_TYPES.has(file.type)) return rejectImage('这张图片无法安全分析。请选择 JPG、PNG 或 WebP 格式的餐食图片。')
+    if (!file.size) return rejectImage('图片文件为空，请重新选择图片。')
+    if (file.size > MAX_IMAGE_BYTES) return rejectImage('图片超过 10 MB 限制，请选择更小的文件。')
     setSelectedImage(file)
-    setImagePreviewUrl(ACCEPTED_IMAGE_TYPES.has(file.type) && typeof URL.createObjectURL === 'function'
+    setImagePreviewUrl(typeof URL.createObjectURL === 'function'
       ? URL.createObjectURL(file)
       : undefined)
     void submitImage(file)
@@ -336,6 +337,9 @@ export function AnalyzePage() {
     try {
       const response = await submitAgentInput(request, snapshot.thread_id, { kind: 'description', text: JSON.stringify(payload) })
       if (!response.ok) {
+        if (response.status === 409 && snapshot.status === 'completed') {
+          await refreshSnapshot(snapshot.thread_id)
+        }
         setFollowupError(await safeErrorMessage(response, '这次补充没有生效，请检查后重试。'))
         setStatus(snapshot.status === 'completed' ? 'completed' : 'idle')
         setProgressStage(snapshot.status === 'completed' ? 'completed' : undefined)
@@ -348,25 +352,6 @@ export function AnalyzePage() {
     } catch { setCorrectionPending(false); setStatus(snapshot.status === 'completed' ? 'completed' : 'idle'); setProgressStage(snapshot.status === 'completed' ? 'completed' : undefined); setFollowupError('这次补充没有生效，请检查后重试。') }
   }
 
-  function submitClarification() {
-    const answers: Record<string, Record<string, string>> = {}
-    for (const question of report?.questions ?? []) {
-      if (question.field === 'food' && selectedCandidates[question.item_id]) {
-        const candidate = question.candidates.find(({ food_id }) => food_id === selectedCandidates[question.item_id])
-        // The backend validates this against the offered candidate.  Omitting the catalog
-        // version makes a valid selection an intentional no-op, because an ID alone is not
-        // stable across catalog publications.
-        if (candidate) answers[question.item_id] = { candidate_id: candidate.food_id, catalog_version: candidate.catalog_version }
-      }
-      if ((question.field === 'grams' || question.field === 'edible_portion') && gramAnswers[question.item_id]?.trim()) answers[question.item_id] = { grams: gramAnswers[question.item_id].trim() }
-    }
-    for (const question of report?.questions ?? []) {
-      if (question.field === 'preparation' && preparationAnswers[question.item_id]?.trim()) answers[question.item_id] = { name: preparationAnswers[question.item_id].trim() }
-    }
-    if (Object.keys(answers).length !== (report?.questions?.length ?? 0)) { setFollowupError('请完成所有补充项；系统不会替你自动选择候选。'); return }
-    void submitFollowup({ answers })
-  }
-
   async function confirmDeletion() {
     if (!snapshot) return
     setStatus('deleting')
@@ -374,8 +359,7 @@ export function AnalyzePage() {
     try {
       const response = await deleteAgentThread(request, snapshot.thread_id)
       if (!response.ok) throw new Error('agent deletion request failed')
-      setSnapshot(undefined); setDescription(''); setEditingFood(false); setSelectedCandidates({}); setGramAnswers({})
-      setPreparationAnswers({})
+      setSnapshot(undefined); setDescription(''); setEditingFood(false)
       setProgressStage(undefined)
       setProgress('删除请求已提交：分析、事件流和本地缓存已关闭，数据将在 24 小时内清理。')
       setStatus('idle'); setDeleteOpen(false)
@@ -394,13 +378,27 @@ export function AnalyzePage() {
   }
 
   async function confirmSave(values: MealMetadataForm) {
-    if (!snapshot || snapshot.status !== 'completed' || savedRecordId || editingFood || correctionPending || saveLock.current) return
+    if (!snapshot || snapshot.status !== 'completed' || savedRecordId || report?.record_deleted || editingFood || correctionPending || saveLock.current) return
     saveLock.current = true
     setSavingRecord(true); setSaveError('')
     try {
-      const record = await confirmMealRecord(request, snapshot.thread_id, `save-${crypto.randomUUID()}`, { mealSlot: values.mealSlot, consumedAt: new Date(values.consumedAt).toISOString() })
+      const record = await confirmMealRecord(request, snapshot.thread_id, `save-${crypto.randomUUID()}`, {
+        analysisRevision: snapshot.revision, mealSlot: values.mealSlot, consumedAt: new Date(values.consumedAt).toISOString(),
+      })
       setSavedRecordId(record.id)
-    } catch { setSaveError('保存失败，请稍后重试。') } finally { saveLock.current = false; setSavingRecord(false) }
+    } catch (error) {
+      if (error instanceof AnalysisRecordConflictError) {
+        setSaveError('分析结果已更新，请核对后再保存。')
+        try {
+          await refreshSnapshot(snapshot.thread_id)
+          setStreamGeneration((generation) => generation + 1)
+        } catch {
+          setSaveError('未能获取最新记录，请刷新页面后核对。')
+        }
+      } else {
+        setSaveError('保存失败，请稍后重试。')
+      }
+    } finally { saveLock.current = false; setSavingRecord(false) }
   }
 
   return (
@@ -497,14 +495,21 @@ export function AnalyzePage() {
       {missingExpectedContent ? <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>分析内容尚未同步</AlertTitle><AlertDescription className="space-y-3"><p>系统状态已更新，但问题或报告尚未加载。请重新加载本次分析。</p><Button className="h-11 w-full" onClick={() => { setStreamGeneration((generation) => generation + 1); if (snapshot) void refreshSnapshot(snapshot.thread_id) }} type="button" variant="outline"><RefreshCw aria-hidden="true" className="size-4" />重新加载分析结果</Button></AlertDescription></Alert> : null}
       {recovery ? <Alert variant={recoveryCode === 'OUTCOME_UNKNOWN' ? 'default' : 'destructive'}><CircleAlert aria-hidden="true" /><AlertTitle>{recovery.title}</AlertTitle><AlertDescription className="space-y-3"><p>{recovery.body}</p>{recoveryCode === 'OUTCOME_UNKNOWN' ? <Button className="h-11 w-full" onClick={startNewImageAnalysis} type="button" variant="outline">{recovery.action}</Button> : <Button className="h-11 w-full" onClick={recoveryCode === 'RUNTIME_FAILURE' || recoveryCode === 'CHECKPOINT_PERSIST_FAILED' ? retryAnalysis : focusTextFallback} type="button" variant="outline">{recovery.action}</Button>}</AlertDescription></Alert> : null}
       {waiting || report?.is_partial || report?.totals ? <div ref={resultRef} className="space-y-4">
-      {waiting ? <Card aria-label="集中补充信息" className="space-y-3"><CardHeader><h2 className="flex items-center gap-2 text-xl font-semibold"><CircleAlert aria-hidden="true" className="size-5" />需要补充的信息</h2></CardHeader><CardContent className="space-y-3">{report.understood_items?.length ? <div className="space-y-1 text-sm"><h3 className="font-semibold">已理解的项目</h3>{report.understood_items.map((item) => <p key={item.item_id}>{displayFoodName(item.name)}{item.grams ? ` · ${item.grams}g` : ' · 份量待确认'}</p>)}</div> : null}{report.questions?.map((question) => <fieldset className="space-y-2" key={`${question.item_id}-${question.field}`}><legend className="text-sm font-medium">{question.message}</legend>{question.field === 'grams' || question.field === 'edible_portion' ? <div className="space-y-1"><Label htmlFor={`${question.item_id}-grams`}>{question.field === 'edible_portion' ? '实际食用的可食部克数' : '份量或克数'}</Label><Input className="h-11" id={`${question.item_id}-grams`} aria-describedby="meal-weight-help" onChange={(event) => setGramAnswers((current) => ({ ...current, [question.item_id]: event.target.value }))} placeholder={question.field === 'grams' ? '例如：1 个、半碗或 100 克' : '例如：100 克'} value={gramAnswers[question.item_id] ?? ''} /></div> : null}{question.field === 'preparation' ? <div className="space-y-1"><Label htmlFor={`${question.item_id}-preparation`}>明确做法的食物名称</Label><Input className="h-11" id={`${question.item_id}-preparation`} maxLength={200} onChange={(event) => setPreparationAnswers((current) => ({ ...current, [question.item_id]: event.target.value }))} placeholder="填写实际食物名称和做法" value={preparationAnswers[question.item_id] ?? ''} /></div> : null}{question.field === 'food' ? <div className="grid gap-2">{question.candidates.slice(0, 3).map((candidate) => <button aria-pressed={selectedCandidates[question.item_id] === candidate.food_id} className="min-h-11 cursor-pointer rounded-lg border border-input px-3 py-2 text-left text-sm transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-primary/10" key={candidate.food_id} onClick={() => setSelectedCandidates((current) => ({ ...current, [question.item_id]: candidate.food_id }))} type="button">{displayFoodCandidate(candidate.label)}</button>)}</div> : null}</fieldset>)}{report.questions?.some(q => q.field === 'grams' || q.field === 'edible_portion') && <p className="text-[13px] text-muted-foreground" id="meal-weight-help">{report.questions?.some(q => q.field === 'grams') && '可填个数、碗数等份量。'}数字默认克；支持 g、kg、克、公斤、千克、公克、斤、市斤、两、市两。1 市斤＝500 克，1 市两＝50 克；每项最多 2000 克。</p>}{followupError ? <p className="text-sm text-destructive" role="alert">{followupError}</p> : null}<Button className="h-11 w-full" disabled={isBusy} onClick={submitClarification} type="button">提交补充信息</Button></CardContent></Card> : null}
+      {waiting && report?.questions ? (
+        <ClarificationCard
+          key={JSON.stringify([snapshot?.thread_id, report.questions])}
+          questions={report.questions} items={report.items} understood={report.understood_items}
+          displayName={displayFoodName} disabled={isBusy} error={followupError}
+          onSubmit={answers => void submitFollowup({ answers })}
+        />
+      ) : null}
       {report?.is_partial ? <Alert><CircleAlert aria-hidden="true" /><AlertTitle>{hasCalculatedItems ? '当前总量不完整' : '无法生成营养报告'}</AlertTitle><AlertDescription>{hasCalculatedItems ? <>以下项目未计入总量：{displayUnaccountedItems(report.unaccounted_items, report.understood_items)}。</> : <>未计入食物：{displayUnaccountedItems(report.unaccounted_items, report.understood_items)}。</>} 请补充食物名称、做法和份量后重新分析。</AlertDescription></Alert> : null}
       {(snapshot?.status === 'completed' || correctionPending) && report?.totals && canDisplayReport ? <div className="space-y-4">
-        <Card aria-label="估算总热量" className="gap-3 border-primary/20 bg-accent py-5 [--card-spacing:--spacing(5)]"><CardContent className="px-4"><p className="text-sm font-medium text-muted-foreground">{report.is_partial ? '已计入项目的估算总热量' : '估算总热量'}</p><p className="mt-0.5 flex items-baseline gap-1 tabular-nums"><span className="text-3xl font-bold leading-9 text-foreground">{report.totals.energy_kcal}</span><span className="text-[13px] font-medium text-muted-foreground">kcal</span></p><p className="mt-1 text-[13px] leading-5 text-muted-foreground">热量和营养值由 AI 按本次份量估算。请核对食物和克数。</p></CardContent></Card>
+        <Card aria-label="估算总热量" className="gap-3 border-primary/20 bg-accent py-5 [--card-spacing:--spacing(5)]"><CardContent className="px-4"><p className="text-sm font-medium text-muted-foreground">{report.is_partial ? '已计入项目的估算总热量' : '估算总热量'}</p><p className="mt-0.5 flex items-baseline gap-1 tabular-nums"><span className="text-3xl font-bold leading-9 text-foreground">{report.totals.energy_kcal}</span><span className="text-[13px] font-medium text-muted-foreground">kcal</span></p><p className="mt-1 text-[13px] leading-5 text-muted-foreground">{savedRecordId ? '这里展示原始估算。实际摄入和份量修改请查看记录。' : '热量和营养值由 AI 按本次份量估算。请核对食物和克数。'}</p></CardContent></Card>
         <Card aria-label="食物明细" className="gap-2 pt-2">
           <CardHeader className="flex min-h-11 items-center justify-between">
             <h2 className="text-base font-semibold leading-6">食物明细</h2>
-            {!savedRecordId && editableFoods.length > 0 && (
+            {!savedRecordId && !report.record_deleted && editableFoods.length > 0 && (
               <Button variant="ghost" type="button" className="-mr-2 h-11 gap-1.5 px-2 text-primary" disabled={isBusy}
                 aria-expanded={editingFood} onClick={() => { setFollowupError(''); setEditingFood(!editingFood) }}>
                 {!editingFood && <Pencil aria-hidden="true" className="size-4" />}
@@ -523,14 +528,41 @@ export function AnalyzePage() {
               {report.items?.map((item) => {
                 const foodKey = item.item_id ?? `${item.name}-${item.grams}`
                 const expanded = expandedFoodItems[foodKey] === true
-                return <article key={foodKey}><button aria-expanded={expanded} className={`flex w-full items-center justify-between rounded-lg border border-border p-2.5 text-left transition-colors hover:bg-muted/50 ${expanded ? 'rounded-b-none bg-muted/50' : ''}`} onClick={() => setExpandedFoodItems((current) => ({ ...current, [foodKey]: !expanded }))} type="button"><div className="min-w-0 flex-1"><h3 className="truncate text-[14px] font-medium leading-5 text-foreground">{displayFoodName(item.name)}</h3><p className="mt-0.5 tabular-nums text-[12px] leading-5 text-muted-foreground">{item.grams}g · {item.energy_kcal} kcal</p></div><div className="ml-2 flex shrink-0 items-center gap-2">{item.is_estimated ? <Badge className="text-[10px] font-medium" variant="outline">估算重量</Badge> : null}<Badge className="text-[10px] font-medium" variant="outline">蛋白 {item.protein_g ?? '—'}g</Badge>{expanded ? <ChevronUp aria-hidden="true" className="size-4 text-muted-foreground" /> : <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground" />}</div></button>{expanded ? <div className="grid grid-cols-3 gap-2 rounded-b-lg border-x border-b border-border px-2.5 py-2 text-center"><div><p className="text-[11px] text-muted-foreground">蛋白质</p><p className="tabular-nums text-[13px] font-semibold text-foreground">{item.protein_g ?? '—'}g</p></div><div><p className="text-[11px] text-muted-foreground">脂肪</p><p className="tabular-nums text-[13px] font-semibold text-foreground">{item.fat_g ?? '—'}g</p></div><div><p className="text-[11px] text-muted-foreground">碳水</p><p className="tabular-nums text-[13px] font-semibold text-foreground">{item.carbohydrate_g ?? '—'}g</p></div></div> : null}</article>
+                return <article key={foodKey}>
+                  <button
+                    aria-expanded={expanded}
+                    className={`flex w-full items-center justify-between rounded-lg border border-border p-2.5 text-left transition-colors hover:bg-muted/50 ${expanded ? 'rounded-b-none bg-muted/50' : ''}`}
+                    onClick={() => setExpandedFoodItems((current) => ({ ...current, [foodKey]: !expanded }))}
+                    type="button"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate text-[14px] font-medium leading-5 text-foreground">{displayFoodName(item.name)}</h3>
+                      <p className="mt-0.5 text-[12px] leading-5 tabular-nums text-muted-foreground">
+                        {item.grams}g · {item.energy_kcal}&nbsp;kcal
+                      </p>
+                    </div>
+                    <div className="ml-2 flex shrink-0 items-center gap-2">
+                      <div className="flex gap-2 max-[360px]:flex-col max-[360px]:items-end max-[360px]:gap-1">
+                        {item.is_estimated ? <Badge className="text-[10px] font-medium" variant="outline">估算重量</Badge> : null}
+                        <Badge className="text-[10px] font-medium" variant="outline">蛋白 {item.protein_g ?? '—'}g</Badge>
+                      </div>
+                      {expanded ? <ChevronUp aria-hidden="true" className="size-4 text-muted-foreground" /> : <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground" />}
+                    </div>
+                  </button>
+                  {expanded ? <div className="grid grid-cols-3 gap-2 rounded-b-lg border-x border-b border-border px-2.5 py-2 text-center"><div><p className="text-[11px] text-muted-foreground">蛋白质</p><p className="tabular-nums text-[13px] font-semibold text-foreground">{item.protein_g ?? '—'}g</p></div><div><p className="text-[11px] text-muted-foreground">脂肪</p><p className="tabular-nums text-[13px] font-semibold text-foreground">{item.fat_g ?? '—'}g</p></div><div><p className="text-[11px] text-muted-foreground">碳水</p><p className="tabular-nums text-[13px] font-semibold text-foreground">{item.carbohydrate_g ?? '—'}g</p></div></div> : null}
+                  {item.is_estimated && item.check_portion === true && !savedRecordId && !report.record_deleted && (
+                    <p className="mt-1 px-1 text-[13px] leading-5 text-primary">建议核对份量，可在“调整食物”中修改。</p>
+                  )}
+                </article>
               })}
             </>}
           </CardContent>
         </Card>
         <MacroComposition totals={report.totals} />
         <div aria-label="报告操作" className="space-y-2">
-          {!report.is_partial && !editingFood && (
+          {report.record_deleted ? (
+            <p role="status" className="text-sm text-muted-foreground">这条餐食记录已删除。如需重新记录，请重新分析。</p>
+          ) : !report.is_partial && !editingFood && (
             <MealSaveCard key={snapshot?.thread_id} form={saveForm} recordId={savedRecordId} saving={savingRecord}
               disabled={isBusy} error={saveError} onSave={confirmSave} />
           )}

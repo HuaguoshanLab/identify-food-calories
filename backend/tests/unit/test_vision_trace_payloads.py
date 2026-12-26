@@ -21,6 +21,8 @@ def result_item(name="米饭"):
     return VisionMealItemDTO(
         item_id="private-item-reference", food_name=name, estimated_grams=Decimal("120"),
         confidence=Decimal("0.8"), preparation="private-preparation", portion_clue="private-portion-clue",
+        volume_ml=234, footprint={"area_cm2": 77, "depth_mm": 23},
+        heaped=True, cuts={"count": 15, "diameter_mm": 27, "length_mm": 29},
     )
 
 
@@ -52,14 +54,15 @@ def test_vision_exports_allowlisted_input_and_cleaned_result_without_mutating_bu
     inputs = [update["input"] for update in record["updates"] if "input" in update]
     outputs = [update["output"] for update in record["updates"] if "output" in update]
     assert inputs == [{"mime_type": "image/jpeg", "width": 12, "height": 8, "byte_size": 12,
-                       "prompt_version": "vision-meal.v3", "schema_version": "vision-provider.v1"}]
+                       "prompt_version": "vision-meal.v11", "schema_version": "vision-provider.v7"}]
     assert outputs == [{"items": [{"food_name": "米饭 [email redacted] [phone redacted] Bearer [redacted]",
                                   "estimated_grams": 120.0, "confidence": 0.8}]}]
     assert result.items[0] == item
     text = str(record)
     for forbidden in (request.image.locator, request.image.digest_sha256, request.request_key,
                       "normalized-image-bytes", "base64", "image_url", "private-token", "user@example.test",
-                      "13800138000", "private-item-reference", "private-preparation", "private-portion-clue"):
+                      "13800138000", "private-item-reference", "private-preparation", "private-portion-clue",
+                      "area_cm2", "depth_mm", "footprint", "volume_ml", "heaped", "cuts", "diameter_mm", "length_mm"):
         assert forbidden not in text
     metrics = next(update for update in record["updates"] if "usage_details" in update)
     assert metrics["metadata"]["cost.currency"] == "CNY"

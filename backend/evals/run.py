@@ -33,7 +33,8 @@ def run(
     from sqlalchemy.orm import sessionmaker
     from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
     from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
-    from app.core.config import Settings, validate_test_database_configuration
+    from app.core.config import validate_test_database_configuration
+    from evals.settings import Settings
     from evals.runtime import execute_meal, execute_vision
 
     dataset_hash = file_hash(dataset_path)
@@ -51,7 +52,7 @@ def run(
 
         providers = replay_providers(responses, dataset_path)
     sources = source_hashes()
-    url = validate_test_database_configuration(Settings(_env_file=None))
+    url = validate_test_database_configuration(Settings())
     subprocess.run(
         [sys.executable, "scripts/run_initialized_app.py", "--prepare-only"],
         cwd=ROOT,

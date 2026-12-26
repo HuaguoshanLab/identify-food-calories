@@ -17,6 +17,7 @@ class MealRecordConfirmRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     thread_id: uuid.UUID
+    analysis_revision: int | None = Field(default=None, ge=1, strict=True)
     command_key: str = Field(min_length=16, max_length=128)
     meal_slot: MealSlot | None = None
     consumed_at: datetime | None = None

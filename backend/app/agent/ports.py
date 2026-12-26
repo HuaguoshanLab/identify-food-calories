@@ -37,6 +37,10 @@ class AgentRepository(Protocol):
 
     def add_thread(self, thread: AgentThread) -> AgentThread: ...
 
+    def get_analysis_record_link(
+        self, *, thread_id: uuid.UUID, user_id: uuid.UUID, run_id: uuid.UUID | None = None
+    ) -> tuple[uuid.UUID, bool] | None: ...
+
     def get_thread_for_user(
         self, *, thread_id: uuid.UUID, user_id: uuid.UUID, for_update: bool = False
     ) -> AgentThread | None: ...

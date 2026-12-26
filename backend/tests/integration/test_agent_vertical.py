@@ -8,6 +8,7 @@ import subprocess
 import sys
 import uuid
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -237,6 +238,16 @@ def test_real_pg_api_resumes_same_waiting_run_without_repeating_the_parse() -> N
                 same_run = session.query(AgentRun).filter_by(id=first_run.id).one()
                 assert same_run.model_calls == 1 and same_run.tool_calls == 2
 
+                for change in [{"name": "   "}, {"name": "米饭", "energy_kcal": "1"}]:
+                    invalid = client.post(
+                        f"/api/v1/agent/threads/{thread_id}/input", headers=headers,
+                        json={"kind": "description", "text": json.dumps({"corrections": {"rice-1": change}})},
+                    )
+                    assert invalid.status_code == 422
+                    assert invalid.json()["error"]["code"] == "INVALID_CORRECTION"
+                    assert client.get(f"/api/v1/agent/threads/{thread_id}", headers=headers).json() == snapshot
+                assert session.query(AgentRun).filter_by(thread_id=uuid.UUID(thread_id)).count() == 1
+
                 correction = client.post(
                     f"/api/v1/agent/threads/{thread_id}/input",
                     json={"kind": "description", "text": '{"corrections":{"rice-1":{"grams":"3两"}}}'}, headers=headers,
@@ -246,9 +257,35 @@ def test_real_pg_api_resumes_same_waiting_run_without_repeating_the_parse() -> N
                 corrected = client.get(f"/api/v1/agent/threads/{thread_id}", headers=headers).json()
                 assert corrected["report"]["totals"]["energy_kcal"] == "195.0"
                 latest = session.query(AgentRun).filter_by(thread_id=uuid.UUID(thread_id)).order_by(AgentRun.created_at.desc()).first()
-                # Correction requests a fresh serving estimate without another parse.
-                assert latest is not None and latest.model_calls == 1 and latest.tool_calls == 2
+                # A new run records the calculation but no additional inference.
+                assert latest is not None and latest.model_calls == 0 and latest.tool_calls == 2
+                assert latest.estimated_cost_usd == 0
                 assert session.query(AgentRun).filter_by(user_id=user.id).count() == 2
+
+                # Tiny portions round the displayed protein to zero. Saving this
+                # portion must keep the original basis private and recoverable.
+                small = client.post(
+                    f"/api/v1/agent/threads/{thread_id}/input",
+                    json={"kind": "description", "text": '{"corrections":{"rice-1":{"grams":"1"}}}'},
+                    headers=headers,
+                )
+                assert small.status_code == 202
+                review = client.get(f"/api/v1/agent/threads/{thread_id}", headers=headers)
+                assert "original_serving" not in review.text
+                assert review.json()["report"]["totals"]["protein_g"] == "0.0"
+                saved = client.post("/api/v1/meal-records", headers=headers, json={
+                    "thread_id": thread_id, "analysis_revision": review.json()["revision"],
+                    "time_zone": "UTC", "command_key": "round-trip-across-confirmation",
+                })
+                assert saved.status_code == 201 and "original_serving" not in saved.text
+                record = saved.json()
+                restored = client.patch(f"/api/v1/meal-records/{record['id']}", headers=headers, json={
+                    "consumed_at": record["consumed_at"], "time_zone": "UTC",
+                    "items": [{"item_id": record["items"][0]["id"], "grams": "100"}],
+                })
+                assert restored.status_code == 200
+                for key, value in snapshot["report"]["totals"].items():
+                    assert Decimal(restored.json()[key]) == Decimal(value)
     finally:
         engine.dispose()
 

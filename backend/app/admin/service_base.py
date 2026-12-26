@@ -4,12 +4,6 @@ from __future__ import annotations
 
 import uuid
 
-
-import hashlib
-
-
-import json
-
 from collections.abc import Callable
 
 from datetime import UTC, datetime
@@ -156,14 +150,3 @@ class AdminServiceBase:
         ):
             raise AdminRoleChangeDenied("audit diff values must be scalar")
         return dict(value)
-
-
-    @staticmethod
-    def _request_hash(operation: str, payload: dict[str, object]) -> str:
-        normalized = json.dumps(
-            {"operation": operation, "payload": payload},
-            sort_keys=True,
-            default=str,
-            separators=(",", ":"),
-        )
-        return hashlib.sha256(normalized.encode("utf-8")).hexdigest()

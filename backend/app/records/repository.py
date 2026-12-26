@@ -7,7 +7,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.agent.models import AgentEvent, AgentRun
+from app.agent.models import AgentEvent, AgentRun, AgentThread
 from app.planning.models import DietPlan, DietPlanVersion
 from app.records.models import DashboardTimezoneBackfillAudit, DashboardTimezonePreference, MealRecord
 
@@ -36,21 +36,25 @@ class SqlAlchemyMealRecordRepository:
             MealRecord.source_plan_id == plan_id, MealRecord.source_plan_slot == slot,
         ))
 
-    def get_completed_run_for_thread_for_user(
-        self, *, thread_id: uuid.UUID, user_id: uuid.UUID, for_update: bool = False
-    ) -> AgentRun | None:
-        statement = (
-            select(AgentRun)
-            .where(
-                AgentRun.thread_id == thread_id,
-                AgentRun.user_id == user_id,
-                AgentRun.status == "completed",
-            )
-            .order_by(AgentRun.finished_at.desc(), AgentRun.id.desc())
+    def lock_latest_analysis(self, *, thread_id: uuid.UUID, user_id: uuid.UUID) -> tuple[int, AgentRun] | None:
+        # New runs take this same lock. Read the latest run *after* acquiring it so
+        # an in-progress correction cannot fall back to an older completed report.
+        revision = self._session.scalar(select(AgentThread.revision).where(
+            AgentThread.id == thread_id, AgentThread.user_id == user_id, AgentThread.deleted_at.is_(None),
+        ).with_for_update())
+        if revision is None:
+            return None
+        latest = self._session.scalar(
+            select(AgentRun).where(AgentRun.thread_id == thread_id, AgentRun.user_id == user_id)
+            .order_by(AgentRun.created_at.desc(), AgentRun.id.desc()).limit(1)
         )
-        if for_update:
-            statement = statement.with_for_update()
-        return self._session.scalar(statement)
+        return (revision, latest) if latest is not None else None
+
+    def get_active_analysis_record(self, *, thread_id: uuid.UUID, user_id: uuid.UUID) -> MealRecord | None:
+        return self._session.scalar(
+            self._record_statement(user_id=user_id).where(MealRecord.agent_thread_id == thread_id)
+            .order_by(MealRecord.created_at.desc(), MealRecord.id.desc()).limit(1)
+        )
 
     def get_completed_report_for_run_for_user(
         self, *, run_id: uuid.UUID, user_id: uuid.UUID

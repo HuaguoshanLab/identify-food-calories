@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { deleteMealRecord, getMealRecord, updateMealRecord } from '../api/client'
+import { formatFoodName } from '../api/foodName'
 import { localMealTime, mealSlotLabels, mealMetadataEditSchema, type MealMetadataEditForm } from '../api/mealMetadata'
 
 export function MealRecordEditPage() {
@@ -21,7 +22,7 @@ export function MealRecordEditPage() {
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [itemGrams, setItemGrams] = useState<Array<{ itemId: string; name: string; grams: string }>>([])
+  const [itemGrams, setItemGrams] = useState<Array<{ itemId: string; name: string; grams: string; originalGrams: number }>>([])
   const { register, handleSubmit, reset, formState: { errors } } = useForm<MealMetadataEditForm>({
     resolver: zodResolver(mealMetadataEditSchema), defaultValues: { mealSlot: '', consumedAt: '' },
   })
@@ -30,7 +31,10 @@ export function MealRecordEditPage() {
     void getMealRecord(request, recordId).then((record) => {
       if (!active) return
       reset({ mealSlot: record.meal_slot ?? '', consumedAt: localMealTime(new Date(record.consumed_at)) })
-      setItemGrams(record.items.map((item) => ({ itemId: item.id, name: item.display_name, grams: item.grams.replace(/(\.\d*?[1-9])0+$|\.0+$/, '$1') })))
+      setItemGrams(record.items.map((item) => ({
+        itemId: item.id, name: formatFoodName(item.display_name),
+        grams: item.grams.replace(/(\.\d*?[1-9])0+$|\.0+$/, '$1'), originalGrams: Number(item.grams),
+      })))
       setLoaded(true)
     }).catch(() => { if (active) setError('无法加载记录。') })
     return () => { active = false }
@@ -43,11 +47,12 @@ export function MealRecordEditPage() {
       if (itemGrams.some((item) => !/^\d+(?:\.\d{1,3})?$/.test(item.grams) || Number(item.grams) <= 0 || Number(item.grams) > 2000)) {
         setError('每项份量必须是 0–2000g 之间、最多三位小数的数字。'); setSaving(false); return
       }
+      const weightsChanged = itemGrams.some((item) => Number(item.grams) !== item.originalGrams)
       await updateMealRecord(
         request,
         recordId,
         { consumedAt: new Date(values.consumedAt).toISOString(), mealSlot: values.mealSlot || null },
-        itemGrams.length ? itemGrams.map(({ itemId, grams }) => ({ itemId, grams })) : undefined,
+        weightsChanged ? itemGrams.map(({ itemId, grams }) => ({ itemId, grams })) : undefined,
       )
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       navigate(`/app/records/${recordId}`, { replace: true })

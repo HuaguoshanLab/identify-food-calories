@@ -38,7 +38,7 @@ from app.agent.schemas import (
     SafeStreamStage,
     SafeStreamStageEvent,
 )
-from app.agent.service import AgentRuntimeAdmissionDenied, DIET_PLANNING_GRAPH_VERSION, AgentCommandConflict, AgentLeaseUnavailable, AgentService, AgentThreadUnavailable, PersistedAgentGraph, RetentionPolicy, safe_meal_stream_stage
+from app.agent.service import InvalidMealCorrection, MealAlreadySaved, AgentRuntimeAdmissionDenied, DIET_PLANNING_GRAPH_VERSION, AgentCommandConflict, AgentLeaseUnavailable, AgentService, AgentThreadUnavailable, PersistedAgentGraph, RetentionPolicy, safe_meal_stream_stage
 from app.admin.repository import SqlAlchemyAdminRepository
 from app.admin.service import AdminService
 from app.agent.state import AgentGraphKind, StateImageReference
@@ -144,6 +144,9 @@ def _snapshot(service: AgentService, *, thread_id: uuid.UUID, user_id: uuid.UUID
     thread, run, events = service.latest_run_and_events(thread_id=thread_id, user_id=user_id)
     report: dict[str, object] | None = None
     for event in reversed(events):
+        # Another tab can start a correction between the run and event reads.
+        if run is not None and run.status == "completed" and event.run_id != run.id:
+            continue
         candidate = event.payload.get("report")
         if event.event_type in {
             "completed",
@@ -156,6 +159,8 @@ def _snapshot(service: AgentService, *, thread_id: uuid.UUID, user_id: uuid.UUID
         } and isinstance(candidate, dict):
             report = candidate
             break
+    if report is not None and run is not None and run.status == "completed" and run.graph_version != DIET_PLANNING_GRAPH_VERSION:
+        report = service.meal_report_with_record(run=run, report=report)
     return AgentThreadSnapshot(
         thread_id=thread.id,
         status=_status(run.status if run else None),
@@ -528,6 +533,9 @@ async def upload_agent_meal_image(
                 ))
     except PlanArchiveConflict as error:
         return _error(status.HTTP_409_CONFLICT, "PLAN_ARCHIVE_CONFLICT", str(error))
+    except MealAlreadySaved:
+        await asyncio.to_thread(safety.delete, reference)
+        return _meal_already_saved()
     except AgentCommandConflict:
         await asyncio.to_thread(safety.delete, reference)
         return _error(status.HTTP_409_CONFLICT, "COMMAND_KEY_CONFLICT", "该请求标识已用于不同图片。")
@@ -544,7 +552,7 @@ async def upload_agent_meal_image(
     )
 
 
-@router.post("/threads/{thread_id}/input", operation_id="submitAgentInput", response_model=AgentCommandAcceptedResponse, status_code=status.HTTP_202_ACCEPTED, responses={**_ERROR_RESPONSES, 422: {"model": AgentErrorResponse, "description": "Invalid weight input; existing analysis remains unchanged."}})
+@router.post("/threads/{thread_id}/input", operation_id="submitAgentInput", response_model=AgentCommandAcceptedResponse, status_code=status.HTTP_202_ACCEPTED, responses={**_ERROR_RESPONSES, 422: {"model": AgentErrorResponse, "description": "Invalid weight or food correction. The existing analysis remains unchanged."}})
 async def submit_agent_input(
     thread_id: uuid.UUID,
     payload: AgentInputRequest,
@@ -611,6 +619,9 @@ async def submit_agent_input(
         except InvalidWeightInput as error:
             operation_trace.update(output={"status": "invalid_input"})
             return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "INVALID_WEIGHT", str(error))
+        except InvalidMealCorrection:
+            operation_trace.update(output={"status": "invalid_input"})
+            return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "INVALID_CORRECTION", "请检查要修改的食物和名称，刷新分析结果后重试。")
         try:
             return await _submit_agent_input_after_admission(
                 thread_id=thread_id, payload=payload, request=request,
@@ -618,6 +629,9 @@ async def submit_agent_input(
                 runtime=runtime, latest=latest, planning_thread=planning_thread, resume_payload=resume_payload,
                 planning_key=planning_key, operation_trace=operation_trace,
             )
+        except MealAlreadySaved:
+            operation_trace.update(output={"status": "meal_already_saved"})
+            return _meal_already_saved()
         except AgentCommandConflict:
             operation_trace.update(output={"status": "command_conflict"})
             return _error(status.HTTP_409_CONFLICT, "COMMAND_KEY_CONFLICT", "该请求标识已用于不同调整，请刷新计划后重新提交。")
@@ -821,6 +835,10 @@ def _runtime_admission_rejected() -> JSONResponse:
         "AGENT_RUNTIME_UNAVAILABLE",
         "当前分析服务暂不可用，请稍后重试。",
     )
+
+
+def _meal_already_saved() -> JSONResponse:
+    return _error(status.HTTP_409_CONFLICT, "MEAL_ALREADY_SAVED", "这餐已保存，请到餐食记录中编辑。")
 
 
 def _error(status_code: int, code: str, message: str) -> JSONResponse:

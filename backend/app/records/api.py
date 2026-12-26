@@ -54,6 +54,7 @@ def confirm_meal_record(
         return MealRecordResponse.model_validate(
             service.confirm_from_completed_run(
                 user_id=principal, thread_id=payload.thread_id, command_key=payload.command_key,
+                analysis_revision=payload.analysis_revision,
                 consumed_at=payload.consumed_at, time_zone=payload.time_zone, meal_slot=payload.meal_slot,
             )
         )
@@ -64,7 +65,7 @@ def confirm_meal_record(
     except MealRecordConfirmationUnavailable:
         raise _unavailable() from None
     except MealRecordCommandConflict:
-        raise _conflict("保存请求与原幂等键不匹配。") from None
+        raise _conflict("保存请求与当前记录冲突，请刷新后查看。") from None
 
 
 @router.post("/from-plan", operation_id="confirmPlanMeal", response_model=MealRecordResponse, status_code=201)

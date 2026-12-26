@@ -5,11 +5,10 @@ from __future__ import annotations
 import json
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, Never
 
 import httpx
 
-from app.core.config import Settings
 from app.providers.reasoning.deepseek import DeepSeekReasoningModelProvider
 from app.providers.reasoning.dto import (
     ParseMealRequest,
@@ -18,7 +17,6 @@ from app.providers.reasoning.dto import (
     ProviderFailureKind,
 )
 from app.providers.reasoning.factory import create_reasoning_provider
-from app.providers.reasoning.fake import FakeReasoningModelProvider
 from evals.contracts import (
     ContractError,
     digest,
@@ -27,6 +25,7 @@ from evals.contracts import (
     source_hashes,
 )
 from evals.reporting import write_report
+from evals.settings import Settings
 
 
 class BudgetTransport(httpx.AsyncBaseTransport):
@@ -93,7 +92,7 @@ async def capture(
     dataset = load_dataset(dataset_path)
     if dataset.evidence != "independently_reviewed":
         raise ContractError("capture requires independently reviewed model labels before any paid request")
-    settings = Settings(_env_file=None)
+    settings = Settings()
     if settings.app_env != "local" or settings.reasoning_provider_mode != "deepseek":
         raise ContractError(
             "capture requires APP_ENV=local and REASONING_PROVIDER_MODE=deepseek"
@@ -101,6 +100,9 @@ async def capture(
     create_reasoning_provider(
         settings
     )  # Same fail-closed credential/model/price validation as production.
+    if (settings.deepseek_api_key is None or settings.deepseek_model is None
+            or settings.deepseek_input_usd_per_m is None or settings.deepseek_output_usd_per_m is None):
+        raise ContractError("capture credentials, model and pricing must be explicit")
     transport = BudgetTransport(
         max_requests=max_requests,
         max_cost=max_cost,
@@ -161,9 +163,30 @@ async def capture(
     return payload
 
 
+class ReplayProvider:
+    """A v1 capture contains exactly one parse and no follow-up estimates."""
+
+    def __init__(self, result: ParseMealResult | None) -> None:
+        self.result = result
+
+    async def parse_meal(self, request: ParseMealRequest) -> ParseMealResult:
+        result, self.result = self.result, None
+        if result is None:
+            # Captured failures are terminal. Retrying would need another recording.
+            raise ProviderCallError(
+                kind=ProviderFailureKind.PERMANENT, code="CAPTURED_PROVIDER_FAILURE"
+            )
+        return result
+
+    async def estimate_foods(self, items: dict[str, dict[str, str]]) -> Never:
+        raise ProviderCallError(
+            kind=ProviderFailureKind.PERMANENT, code="EVAL_UNCAPTURED_ESTIMATE"
+        )
+
+
 def replay_providers(
     path: Path, dataset_path: Path
-) -> dict[str, FakeReasoningModelProvider]:
+) -> dict[str, ReplayProvider]:
     payload = json.loads(path.read_bytes())
     if (
         set(payload)
@@ -209,21 +232,10 @@ def replay_providers(
             row["error"] is None
         ):
             raise ContractError("invalid captured outcome")
-        provider = FakeReasoningModelProvider()
+        result = None
         if row["result"] is not None:
             result = ParseMealResult.model_validate(row["result"])
             if result.metadata.model_alias != payload["model"]:
                 raise ContractError("capture model mismatch")
-            provider.queue_parse_result(
-                result.value,
-                usage=result.metadata.usage,
-                latency_ms=result.metadata.latency_ms,
-                model_alias=result.metadata.model_alias,
-            )
-        else:
-            # A captured failure is terminal in offline replay; never fabricate a retry response.
-            provider.queue_parse_error(
-                kind=ProviderFailureKind.PERMANENT, code="CAPTURED_PROVIDER_FAILURE"
-            )
-        providers[row["case_id"]] = provider
+        providers[row["case_id"]] = ReplayProvider(result)
     return providers

@@ -17,9 +17,17 @@ from sqlalchemy.orm import Session
 from app.planning.selection import MealSelectionPolicy
 from app.planning.variety import MealHint, MenuHistory, repeated_slots
 from app.nutrition.estimates import validate_serving as _validate_serving
+from app.nutrition.estimates import resize_estimate as _resize_estimate
+from app.nutrition.estimates import (
+    assess_visual_portion, footprint_volume, minor_count_dispute, reliable_visual_portion,
+    small_meal_impact, visual_weight,
+)
+from app.nutrition.household import cooked_cut_grams, cooked_strip_grams
 from app.nutrition.estimates import RULE as PORTION_RULE, SOURCE as ESTIMATE_SOURCE
 
-__all__ = ["validate_serving", "PORTION_RULE", "ESTIMATE_SOURCE"]
+__all__ = ["validate_serving", "resize_estimate", "PORTION_RULE", "ESTIMATE_SOURCE",
+           "assess_visual_portion", "visual_weight", "cooked_strip_grams", "reliable_visual_portion",
+           "footprint_volume", "minor_count_dispute", "small_meal_impact", "cooked_cut_grams"]
 from app.core.tracing import DisabledTracingRuntime, TracingRuntime
 from app.retrieval.ports import RetrievedContextItem
 from app.memory.ports import MemoryProvider
@@ -81,6 +89,11 @@ class PlanningToolAdapter(Protocol):
 @traced("nutrition.validate_nutrition_result")
 def validate_serving(values: dict[str, Decimal], grams: Decimal) -> dict[str, Decimal]:
     return _validate_serving(values, grams)
+
+
+@traced("nutrition.validate_nutrition_result")
+def resize_estimate(snapshot: dict[str, str], grams: Decimal) -> dict[str, Decimal]:
+    return _resize_estimate(snapshot, grams)
 
 
 def meal_portion_guide(

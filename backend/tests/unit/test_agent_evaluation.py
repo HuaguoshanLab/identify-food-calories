@@ -61,6 +61,21 @@ def test_case_catalog_has_four_required_parts_and_real_coverage():
     )
 
 
+def test_serving_v3_only_changes_the_contract_for_weight_only_edits():
+    data = json.loads(DEFAULT_DATASET.read_bytes())
+    assert data["dataset_version"] == "serving-regression.v3"
+    cases = {c["id"]: c["expected"] for c in data["cases"]}
+    once, twice = cases["meal-correct-weight"], cases["meal-correct-twice"]
+    assert once["provider_calls"] == twice["provider_calls"] == 1
+    # 42.3 g in the first 150 g serving, scaled to 180 g and rounded once.
+    assert once["totals"]["carbohydrate_g"] == "50.8"
+    # Reconstruct the frozen v2 contract to catch any other label/fixture drift.
+    data["dataset_version"] = "serving-regression.v2"
+    once["provider_calls"], twice["provider_calls"] = 2, 3
+    once["totals"]["carbohydrate_g"] = "50.7"
+    assert digest(data) == "f1ed359742171ae57118add05138a087c157c7455c8604ac1b59a6c8240bcdce"
+
+
 @pytest.mark.parametrize(
     "mutation",
     [
@@ -304,7 +319,7 @@ def test_real_adapter_capture_and_replay_are_isolated_from_frozen_expectations(
     tmp_path, monkeypatch
 ):
     from app.core.config import Settings
-    from app.providers.reasoning.dto import ParseMealRequest
+    from app.providers.reasoning.dto import ParseMealRequest, ProviderCallError
     from evals import model_capture
 
     model_data = json.loads(MODEL_DATASET.read_bytes())
@@ -385,6 +400,15 @@ def test_real_adapter_capture_and_replay_are_isolated_from_frozen_expectations(
     )
     assert result.value.items[0].food_name == "水煮蛋"
     assert result.metadata.model_alias == "deepseek-flash"
+    # v1 captures a single parse, never a second round of nutrition estimates.
+    with pytest.raises(ProviderCallError) as missing:
+        asyncio.run(
+            providers["model-grams"].estimate_foods(
+                {"observed-egg": {"food": "水煮蛋", "grams": "55"}}
+            )
+        )
+    assert missing.value.code == "EVAL_UNCAPTURED_ESTIMATE"
+    assert len(actual_requests) == 1
     payload["source_hashes"] = {}
     payload["evidence_hash"] = digest(
         {k: v for k, v in payload.items() if k != "evidence_hash"}

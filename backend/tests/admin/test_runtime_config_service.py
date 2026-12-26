@@ -70,6 +70,11 @@ class FakeAgentRepository:
         self.thread = thread
         self.runs: dict[str, AgentRun] = {}
 
+    def get_analysis_record_link(
+        self, *, thread_id: uuid.UUID, user_id: uuid.UUID, run_id: uuid.UUID | None = None
+    ) -> tuple[uuid.UUID, bool] | None:
+        return None
+
     def get_thread_for_user(self, *, thread_id: uuid.UUID, user_id: uuid.UUID, for_update: bool = False) -> AgentThread | None:
         return self.thread if (thread_id, user_id) == (self.thread.id, self.thread.user_id) else None
 
@@ -153,6 +158,29 @@ def test_admin_versioning_is_immutable_idempotent_and_uses_current_db_role() -> 
         service.configure_runtime(actor_user_id=repository.user.id, command=_command(), command_key="runtime-config-0003")
     with pytest.raises(AdminPermissionDenied):
         service.configure_runtime(actor_user_id=repository.user.id, command=_command(), command_key="runtime-config-0001")
+
+
+def test_runtime_replay_compares_persisted_prices_by_value_without_hiding_changes() -> None:
+    actor = _admin()
+    repository = FakeRuntimeConfigRepository(actor)
+    service = AdminService(repository=repository, now=lambda: NOW)
+    key = "runtime-config-replay"
+    first = service.configure_runtime(actor_user_id=actor.id, command=_command(), command_key=key)
+    # PostgreSQL NUMERIC(12, 6) pads all four columns on a fresh read.
+    saved = repository.versions[0]
+    for field in ("single_call_cap_usd", "period_cap_usd", "input_usd_per_m", "output_usd_per_m"):
+        setattr(saved, field, getattr(saved, field).quantize(Decimal("0.000001")))
+
+    replay = service.configure_runtime(actor_user_id=actor.id, command=_command(), command_key=key)
+    assert replay.id == first.id
+    for change in (
+        {"single_call_cap_usd": Decimal("0.030001")}, {"period_cap_usd": Decimal("3.000001")},
+        {"input_usd_per_m": Decimal("0.200001")}, {"output_usd_per_m": Decimal("0.800001")},
+        {"enabled": False}, {"reason": "a different request"},
+    ):
+        with pytest.raises(RuntimeConfigConflict, match="payload mismatch"):
+            service.configure_runtime(actor_user_id=actor.id, command=_command(**change), command_key=key)
+    assert len(repository.versions) == len(repository.events) == 1
 
 
 def test_admission_blocks_disabled_or_over_budget_new_calls_without_replaying_unknown_outcome() -> None:

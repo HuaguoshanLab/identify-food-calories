@@ -83,8 +83,40 @@ class StateMealItem(BaseModel):
     search_query: str | None = Field(default=None, min_length=1, max_length=200)
     is_estimated: bool = False
     estimate_confidence: Decimal | None = Field(default=None, ge=Decimal("0"), le=Decimal("1"))
+    portion_confidence: Decimal | None = Field(default=None, ge=0, le=1)
+    visual_count: int | None = Field(default=None, strict=True, ge=2, le=2000)
+    visual_hidden_count: int = Field(default=0, strict=True, ge=0, le=1000)
+    visual_volume_ml: int | None = Field(default=None, strict=True, ge=1, le=4000)
+    visual_geometry_ml: int | None = Field(default=None, strict=True, ge=5, le=4000)
+    visual_strip_grams: Decimal | None = Field(default=None, gt=0, le=2000)
+    visual_cut_grams: Decimal | None = Field(default=None, gt=0, le=2000)
+    visual_heaped: bool = Field(default=False, strict=True)
+    visual_review: Literal["recipe", "portion", "conflict", "impact", "advisory"] | None = None
     nutrients: "StateNutritionResult | None" = None
     serving: dict[str, Decimal] | None = None
+    # Pinned on the first weight edit. Older checkpoints need no migration.
+    original_serving: dict[str, str] | None = None
+
+    @model_validator(mode="after")
+    def valid_visual_measure(self) -> StateMealItem:
+        exclusive = (self.visual_count, self.visual_volume_ml, self.visual_strip_grams, self.visual_cut_grams)
+        if sum(x is not None for x in exclusive) > 1:
+            raise ValueError("only one visual measure may be used for a portion")
+        if self.visual_geometry_ml is not None and (self.visual_strip_grams is not None or self.visual_cut_grams is not None):
+            raise ValueError("a solid-piece measure cannot also use bulk geometry")
+        if self.visual_heaped or any(v is not None for v in (
+            self.visual_volume_ml, self.visual_strip_grams, self.visual_cut_grams, self.visual_geometry_ml,
+        )):
+            if self.input_version != "vision.v1" or not self.is_estimated or self.grams is None:
+                raise ValueError("a visual cross-check requires an estimated image weight")
+            if self.visual_geometry_ml is not None and self.visual_count is not None:
+                if self.visual_count - self.visual_hidden_count < 12 or self.grams > 5 * self.visual_count:
+                    raise ValueError("only a pile of small units can corroborate a count")
+        if self.visual_hidden_count:
+            visible = (self.visual_count or 0) - self.visual_hidden_count
+            if visible < 2 or visible < self.visual_hidden_count:
+                raise ValueError("hidden units need a compatible visible count")
+        return self
 
 
 class StateImageReference(BaseModel):
@@ -164,6 +196,7 @@ class ClarificationQuestion(BaseModel):
     item_id: str = Field(min_length=1, max_length=128)
     field: str = Field(min_length=1, max_length=80)
     message: str = Field(min_length=1, max_length=300)
+    can_accept_estimate: bool = False
     candidates: tuple[StateCandidate, ...] = Field(default=(), max_length=MAX_STATE_CANDIDATES)
 
 

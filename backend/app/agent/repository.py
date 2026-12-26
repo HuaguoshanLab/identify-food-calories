@@ -36,6 +36,20 @@ class SqlAlchemyAgentRepository:
         self._session.flush()
         return thread
 
+    def get_analysis_record_link(
+        self, *, thread_id: uuid.UUID, user_id: uuid.UUID, run_id: uuid.UUID | None = None
+    ) -> tuple[uuid.UUID, bool] | None:
+        # Prefer an active record across all revisions. A deleted record only
+        # prevents replaying its own source run, never a later analysis.
+        active = MealRecord.deleted_at.is_(None)
+        row = self._session.execute(
+            select(MealRecord.id, MealRecord.deleted_at.is_not(None)).where(
+                MealRecord.user_id == user_id, MealRecord.agent_thread_id == thread_id,
+                or_(active, MealRecord.source_run_id == run_id) if run_id else active,
+            ).order_by(active.desc(), MealRecord.created_at.desc(), MealRecord.id.desc()).limit(1)
+        ).first()
+        return (row[0], row[1]) if row else None
+
     def get_thread_for_user(
         self, *, thread_id: uuid.UUID, user_id: uuid.UUID, for_update: bool = False
     ) -> AgentThread | None:
@@ -43,7 +57,8 @@ class SqlAlchemyAgentRepository:
             AgentThread.id == thread_id, AgentThread.user_id == user_id
         )
         if for_update:
-            statement = statement.with_for_update()
+            # Admission may have read this thread before a concurrent correction committed.
+            statement = statement.with_for_update().execution_options(populate_existing=True)
         return self._session.scalar(statement)
 
     def add_run(self, run: AgentRun) -> AgentRun:
@@ -115,7 +130,7 @@ class SqlAlchemyAgentRepository:
         return self._session.scalar(
             select(AgentRun)
             .where(AgentRun.thread_id == thread_id, AgentRun.user_id == user_id)
-            .order_by(AgentRun.created_at.desc())
+            .order_by(AgentRun.created_at.desc(), AgentRun.id.desc()).limit(1)
         )
 
     def get_invocation_for_user_for_update(

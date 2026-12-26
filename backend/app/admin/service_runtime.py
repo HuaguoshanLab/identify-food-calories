@@ -56,9 +56,6 @@ class AdminRuntimeService(AdminServiceBase):
         """Append a non-secret policy version; old runs keep their prior snapshots."""
 
         payload = command.model_dump(exclude={"reason", "confirm"})
-        request_hash = self._request_hash(
-            "runtime_config", payload | {"reason": command.reason}
-        )
         actor = self.require_role(user_id=actor_user_id, required_role=UserRole.ADMIN)
         self._repository.acquire_runtime_config_lock()
         active = self._repository.get_active_runtime_config()
@@ -68,7 +65,11 @@ class AdminRuntimeService(AdminServiceBase):
             raise RuntimeConfigConflict("runtime config version conflict")
         existing = self._repository.get_runtime_config_command(command_key)
         if existing is not None:
-            if self._runtime_request_hash(existing) != request_hash:
+            # PostgreSQL adds trailing zeros to NUMERIC values. Compare the
+            # validated fields directly so e.g. 0.30 and 0.300000 replay once.
+            if existing.reason != command.reason or any(
+                getattr(existing, key) != value for key, value in payload.items()
+            ):
                 raise RuntimeConfigConflict(
                     "runtime config idempotency key payload mismatch"
                 )
@@ -153,23 +154,6 @@ class AdminRuntimeService(AdminServiceBase):
             "input_usd_per_m": str(config.input_usd_per_m),
             "output_usd_per_m": str(config.output_usd_per_m),
         }
-
-
-    @staticmethod
-    def _runtime_request_hash(version: AgentRuntimeConfigVersion) -> str:
-        return AdminServiceBase._request_hash(
-            "runtime_config",
-            {
-                "provider": version.provider,
-                "model_alias": version.model_alias,
-                "enabled": version.enabled,
-                "single_call_cap_usd": version.single_call_cap_usd,
-                "period_cap_usd": version.period_cap_usd,
-                "input_usd_per_m": version.input_usd_per_m,
-                "output_usd_per_m": version.output_usd_per_m,
-                "reason": version.reason,
-            },
-        )
 
 
     @staticmethod

@@ -9,7 +9,7 @@ from decimal import Decimal
 import pytest
 
 from app.agent.graph import MealAnalysisGraph
-from app.agent.service import AgentService
+from app.agent.service import AgentService, InvalidMealCorrection
 from app.agent.state import AgentGraphKind
 from app.providers.reasoning.dto import ParsedMealDTO
 from app.providers.reasoning.fake import FakeReasoningModelProvider
@@ -26,6 +26,75 @@ def analyze(text, *items, missing_fields=()):
 EGG = {"item_id": "egg", "food_name": "水煮蛋"}
 RICE = {"item_id": "rice", "food_name": "米饭"}
 SERVING = {"energy_kcal": 72, "protein_g": 6.3, "fat_g": 4.8, "carbohydrate_g": 0.4}
+
+
+@pytest.mark.parametrize("food,method,expected", [
+    ("煮蛋", "水煮", "水煮蛋"),
+    ("水煮 煮蛋", None, "水煮蛋"),
+    ("红烧 烧排骨", "红烧", "红烧排骨"),
+    ("炒饭 炒面", None, "炒饭 炒面"),
+    ("水煮蛋", "水煮", "水煮蛋"),
+    ("水煮鸡蛋", "煮", "水煮鸡蛋"),
+    ("蒸鱼", "清蒸", "清蒸鱼"),
+    ("西兰花", "清炒", "清炒西兰花"),
+    ("鸡胸肉", "生", "生鸡胸肉"),
+    ("boiled egg", "Boiled", "boiled egg"),
+    ("chicken breast", "roasted", "roasted chicken breast"),
+    ("面包", "全麦", "全麦面包"),
+    ("米饭", None, "米饭"),
+])
+def test_combines_preparation_once_across_report_fields(food, method, expected):
+    _, state = analyze("一份食物 55g", {
+        **EGG, "food_name": food, "preparation": method, "grams": 55, "nutrition": SERVING,
+    })
+    assert state.items[0].normalized_name == expected
+    assert state.report["understood_items"][0]["name"] == state.report["items"][0]["name"] == expected
+
+
+def test_grams_only_reuses_the_initial_totals_through_checkpoint_round_trips():
+    values = {"energy_kcal": 174, "protein_g": 3.9, "fat_g": 0.5, "carbohydrate_g": 38.7}
+    graph, initial = analyze("米饭150克", {**RICE, "grams": 150, "nutrition": values})
+    state = initial
+    for grams, kcal in [("100", "116.0"), ("1", "1.2"), ("150", "174.0")]:
+        state = type(state).model_validate_json(state.model_dump_json())
+        state = asyncio.run(graph.ainvoke(state, resume={"corrections": {
+            "rice": {"grams": grams, "name": "米饭"},
+        }}))
+        assert state.status.value == "completed"
+        assert state.report["totals"]["energy_kcal"] == kcal
+        assert state.budget.model_calls == initial.budget.model_calls == 1
+        assert state.budget.estimated_cost_usd == initial.budget.estimated_cost_usd
+    assert state.report["totals"] == initial.report["totals"]
+    assert state.items[0].original_serving == {**initial.report["totals"], "grams": "150"}
+    assert "original_serving" not in state.report["items"][0]
+
+    renamed = asyncio.run(graph.ainvoke(state, resume={"corrections": {
+        "rice": {"grams": "100", "name": "鸡胸肉"},
+    }}))
+    assert renamed.items[0].original_serving is None
+    assert renamed.report["totals"]["energy_kcal"] == "165.0"
+    assert renamed.budget.model_calls == 2
+    resized = asyncio.run(graph.ainvoke(renamed, resume={"corrections": {"rice": {"grams": "50"}}}))
+    assert resized.report["totals"]["energy_kcal"] == "82.5"
+    assert resized.budget.model_calls == 2
+
+
+@pytest.mark.parametrize("corrections", [
+    {}, {"other": {"grams": 50}}, {"egg": {"name": " "}}, {"egg": {"name": "a" * 201}},
+    {"egg": {"name": 1}}, {"egg": {"grams": 50, "energy_kcal": 0}},
+    {"egg": {"exclude": True, "grams": 50}}, {"egg": {"exclude": 1}},
+])
+def test_invalid_corrections_fail_before_starting_a_new_run(corrections):
+    _, state = analyze("水煮蛋 50g", {**EGG, "grams": 50, "nutrition": SERVING})
+
+    class Reader:
+        async def aget_state(self, thread_id):
+            return state
+
+    with pytest.raises(InvalidMealCorrection):
+        asyncio.run(AgentService(repository=object()).resume_payload_for_text(
+            graph=Reader(), thread_id=state.thread_id, text=json.dumps({"corrections": corrections})
+        ))
 
 
 @pytest.mark.parametrize("text", ["水煮蛋一个", "一个水煮蛋", "水煮蛋1个"])

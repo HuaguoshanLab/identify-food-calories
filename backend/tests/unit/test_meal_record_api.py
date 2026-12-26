@@ -79,6 +79,7 @@ class StubMealRecordService:
         consumed_at: datetime | None,
         time_zone: str,
         meal_slot: str | None = None,
+        analysis_revision: int | None = None,
         update_meal_slot: bool = False,
     ) -> MealRecord:
         if time_zone in {"/invalid-timezone", "../Etc/UTC"}:

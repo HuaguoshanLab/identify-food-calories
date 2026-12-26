@@ -587,7 +587,10 @@ def test_graph_partial_and_correction_recalculate_only_dirty_item() -> None:
     corrected = asyncio.run(graph.ainvoke(partial, resume={"corrections": {"rice-1": {"grams": "150"}}}))
     assert corrected.status.value == "completed"
     assert corrected.items[1] == full.items[1]
-    assert tools.calls[len(calls_before):] == [("米饭", 150)]
+    assert tools.calls == calls_before
+    assert corrected.items[0].grams == Decimal("150")
+    assert corrected.items[0].nutrients.energy_kcal == Decimal("195.0")
+    assert corrected.budget.tool_calls == partial.budget.tool_calls + 2
 
 
 def test_health_endpoint_has_versioned_stable_contract() -> None:
@@ -623,6 +626,11 @@ class _FakeAgentRepository:
     def add_thread(self, thread: object) -> object:
         self.thread = thread
         return thread
+
+    def get_analysis_record_link(
+        self, *, thread_id: uuid.UUID, user_id: uuid.UUID, run_id: uuid.UUID | None = None
+    ) -> tuple[uuid.UUID, bool] | None:
+        return None
 
     def get_thread_for_user(
         self, *, thread_id: uuid.UUID, user_id: uuid.UUID, for_update: bool = False
