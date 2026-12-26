@@ -1,22 +1,7 @@
-# Backend Develop Guideline
+# 饮食健康 Agent 后端
 
-以下是[项目规则](../AGENTS.md)在本应用的补充。
-
-## 架构
-
-- 使用 Python 3.12+、FastAPI、Pydantic v2、SQLAlchemy 2 同步 Session 与 PostgreSQL。
-- 路由只处理 HTTP 语义和响应映射。
-- Repository 不决定密码规则、权限或 HTTP 状态码；Service 负责业务规则与多步骤事务边界。
-- 不得创建无所有者的全局 `services/`、`repositories/`、`models/`、`schemas/` 或 `utils/` 目录。
-- 业务 API 默认隔离；受保护资源路由只从 `auth.api` 获取 `AuthenticatedPrincipal`，不得导入其他业务模块的 `api.py`。Agent 图只能通过 `agent/tools.py` 调用领域能力。
-
-## 安全
-
-- 配置必须 fail closed；禁止测试自动回退到开发库或 SQLite。
-- 密钥、密码、令牌、原图/base64、完整模型思维链不得写入代码、日志或响应。
-- 生产环境必须使用强随机密钥、Secure Cookie、显式 CORS 源和真实邮件 Provider。
-
-## 测试
-
-- Service 使用 fake repository 单测，Repository 使用独立真实 PostgreSQL，API 使用 HTTPX 合约测试。
-- Agent 图使用 Fake Provider 测试路由、interrupt/resume 与循环终止。
+- 跨模块变更先核对[架构边界](ARCHITECTURE.md)。路由负责 HTTP 语义，服务负责业务规则与事务，仓储负责持久化。业务路由不互相导入，受保护资源通过 `auth.api` 的 `AuthenticatedPrincipal` 获取身份。
+- Agent 图只能通过 `agent/tools.py` 调用领域能力，不直接查库。模型、图状态和工具入参在边界校验。为图设置循环、调用次数、超时、费用上限与终止条件。
+- 测试使用独立 PostgreSQL。配置缺失或目标库不安全时立即停止，不回退到开发库或 SQLite。模型相关测试使用 Fake Provider，覆盖中断、恢复和终止。
+- 生产配置要求强随机密钥、Secure Cookie、明确的 CORS 来源和真实邮件服务。验证图片类型、大小、像素与实际解码结果，剥离元数据并按策略清理。
+- 隔离用户的记录、检查点和长期偏好。日志与错误响应不得泄露密码、令牌、原图、base64、模型思维链或不必要的健康数据。

@@ -1,23 +1,7 @@
-# Admin Frontend Development Guidelines
+# 饮食管理后台
 
-以下是[项目规则](../AGENTS.md)在本应用的补充。
-
-## 架构
-
-- `admin-frontend/` 是独立 React + TypeScript + Vite SPA，不是用户 H5 子项目；禁止导入 `../frontend/src`、后端模块或数据库客户端。
-- 代码位置和跨 feature 依赖遵守[后台架构](ARCHITECTURE.md)。
-- 后台只能调用公开 `/api/v1/admin/*`；前端路由守卫、菜单隐藏和按钮禁用不构成授权，后端数据库 RBAC 才是唯一授权真相。
-- 访问令牌仅保留在内存；不得写入 localStorage、sessionStorage、IndexedDB 或可读 Cookie。刷新凭据只由 HttpOnly Cookie 管理。
-- 每个功能的 HTTP 请求与 Zod DTO 都归入自身 `features/<feature>/api/`；页面不得直接 `fetch` 或相信未经运行时校验的响应。
-
-## 安全与数据最小化
-
-- 不展示、缓存或记录密钥、Provider 原文、用户邮箱、原图、用户原文、完整 Graph State 或模型思维链。
-- 运行详情只能使用后端提供的工具名、耗时、费用、调用数、失败码和安全摘要。
-- 所有会改变目录、Provider 启停或配置版本的动作都必须显示原因和后端返回的可审计结果；前端不能伪造成功状态。
-- 生产构建必须显式提供受验证的 `VITE_ADMIN_API_BASE_URL`，且它只能落在公开 `/api/v1/admin` 边界；禁止回退到用户 H5 API base、HTTP URL 或任意第三方地址。
-- 依赖只允许本项目已审查并锁定的包。使用 `npm ci` 安装；不得以 `npx` 临时下载组件、脚手架或依赖。
-
-## 测试
-
-- 组件行为使用 Vitest、Testing Library 与 MSW，跨栈路径使用 Playwright。敏感字段、令牌存储和权限体验变动遵守[后台架构](ARCHITECTURE.md)的专项验证要求。
+- 后台与用户 H5 各自独立，不导入用户端源码、后端模块或数据库客户端。业务请求使用公开的 `/api/v1/admin/*`，登录、刷新、退出和身份查询沿用独立的认证接口。
+- 身份有效不代表拥有管理权限。后端对每个受保护操作执行 RBAC。路由守卫、隐藏菜单或禁用按钮只控制界面。访问令牌只留内存，刷新凭据只由 HttpOnly Cookie 管理。
+- 生产构建显式校验 `VITE_ADMIN_API_BASE_URL`，不回退到用户端地址，不允许明文 HTTP 或任意第三方来源。功能请求与响应校验集中在相应 API 模块。
+- 排障只展示必要的工具名、耗时、费用、调用数、失败码和安全摘要。不展示、缓存或记录密钥、用户邮箱、原图、用户原文、模型原始响应或完整图状态。
+- 目录、Provider 启停及配置变更显示原因和服务端返回的可审计结果，不能提前显示成功。权限与敏感信息变动按[后台架构](ARCHITECTURE.md)验证。
