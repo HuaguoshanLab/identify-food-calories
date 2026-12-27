@@ -160,6 +160,12 @@ return AdminRunDetailResponse(
 | 活动策略仍为旧型号 | 准入拒绝，历史可读 | 迁移后由管理员追加当前型号及价格 |
 | 查看失败详情 | 只选安全字段 | 不泄露原始用户内容 |
 
+### 数据库恢复后，为什么能读资料却生成不了餐单？
+
+个人资料走业务库连接。生成餐单还要经过 [AgentService.execute_run](../../backend/app/agent/service.py)，先读取 LangGraph 保存的短期状态。若失败阶段是 `checkpoint_load`，先核对检查点连接和模型调用次数，避免把连接故障误判为资料错误或预算不足。
+
+[PersistedAgentRuntimeFactory.create](../../backend/app/main.py) 为检查点单独维护连接池。数据库重启后，借出前的探活会淘汰失效连接。`GET /api/v1/ready` 同时检查业务库结构和检查点连接。若在执行中途断线，当前请求仍可能失败。系统不会为重连自动重放生成操作，避免重复计费。餐单页收到可重试的失败快照后，保留当前复核状态，由用户点击「重新尝试」再次提交。
+
 ## 6. 自己验证一次
 
 在仓库根目录使用已安装的后端测试环境运行以下用例。
@@ -170,6 +176,12 @@ cd backend
 ```
 
 观察版本不可变、准入阻止与响应允许字段；测试不等于真实供应商账单核对。后面的锁等待说明保留了已有修复背景，不能把它当成本轮新执行的集成验收。
+
+按[后端测试说明](../../backend/README.md)启动隔离测试库，再在 `backend/` 运行断线回归用例。它只断开测试应用自己的检查点连接，验证下一次读取可以恢复，关闭连接池后就绪探针返回 503。该用例不调用外部模型。
+
+```bash
+.venv/bin/python tests/run_pg.py --env-file .env.test.example -- .venv/bin/python -m pytest -q tests/integration/test_deployment_readiness.py -k checkpoint_recovers
+```
 
 2026-10-23 型号迁移验证：后端含真实 PostgreSQL 的全量测试 1111 项通过，新增覆盖历史配置可读、旧策略准入拒绝、正式型号请求与价格计算，以及未审核文字采集在构造 Provider 前终止。Ruff 与后端 mypy 通过；这不证明真实模型效果，真实样本仍待审核。
 

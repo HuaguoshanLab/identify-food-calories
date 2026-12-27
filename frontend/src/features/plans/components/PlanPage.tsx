@@ -87,7 +87,7 @@ export function PlanPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: planArchiveKeys.all }),
   })
   const [mealAdjustment, setMealAdjustment] = useState<Record<PlanMeal['slot'], PlanMealAdjustment | undefined>>({ breakfast: undefined, lunch: undefined, dinner: undefined, snack: undefined })
-  const [statusKind, setStatusKind] = useState<'idle' | 'working' | 'error' | 'refusal'>('idle')
+  const [statusKind, setStatusKind] = useState<'idle' | 'working' | 'error' | 'retryable' | 'refusal'>('idle')
   const [statusMessage, setStatusMessage] = useState<string>()
   const [progressStage, setProgressStage] = useState<SafePlanningStage>()
   const [inputChoices, setInputChoices] = useState<PlanMeal['slot'][]>()
@@ -181,7 +181,11 @@ export function PlanPage() {
       setReport(undefined); setInputChoices(undefined); setFoodClarification(undefined); setSelectedFoodId(undefined); setLimitReached(false); setStatusKind('refusal'); setStatusMessage(undefined)
       return
     }
-    setInputChoices(undefined); setFoodClarification(undefined); setSelectedFoodId(undefined); setStatusKind('error'); setStatusMessage(needsInput.success ? needsInput.data.message : undefined); setProgressStage(snapshot.status === 'terminal' ? 'terminal' : 'retryable')
+    setInputChoices(undefined); setFoodClarification(undefined); setSelectedFoodId(undefined)
+    // 只有快照明确失败后才允许用原表单重试，单次进度事件异常不能证明上次生成已经结束。
+    setStatusKind(snapshot.status === 'retryable' ? 'retryable' : 'error')
+    setStatusMessage(needsInput.success ? needsInput.data.message : undefined)
+    setProgressStage(snapshot.status === 'terminal' ? 'terminal' : 'retryable')
   }, [report, queryClient, savedPlan?.current_version, swapSlot])
 
   useAgentEventStream({ threadId: creating ? activeThreadId : threadId, request, onEvent: (event) => {
@@ -269,6 +273,9 @@ export function PlanPage() {
   const isTerminalCandidateExhausted = statusKind === 'error' && progressStage === 'terminal'
   const canSwap = Boolean(threadId && !limitReached && !isTerminalCandidateExhausted && !foodClarification && !recipeClarification && !inputChoices)
   const generating = statusKind === 'working' && !adjusting && !inputChoices && !foodClarification && !recipeClarification
+  const retryMessage = statusKind === 'retryable' && (!report || creating)
+    ? statusMessage ?? '餐单未能生成，请稍后重试。'
+    : undefined
   return <section className="mx-auto w-full max-w-xl space-y-4 pb-4">
     {isTerminalCandidateExhausted && (
       report && !creating ? (
@@ -280,7 +287,7 @@ export function PlanPage() {
         <FocusedPlanningAlert title="暂时无法生成计划">{statusMessage ?? '当前餐单暂时无法满足已确认约束，请稍后重试或修改饮食偏好。'}</FocusedPlanningAlert>
       )
     )}
-    {statusMessage && !isTerminalCandidateExhausted ? <Alert variant="destructive"><AlertTitle>{statusMessage}</AlertTitle></Alert> : null}
+    {statusMessage && !isTerminalCandidateExhausted && !retryMessage ? <Alert variant="destructive"><AlertTitle>{statusMessage}</AlertTitle></Alert> : null}
 
     {profileQuery.isError && report && !creating ? <Alert variant="destructive"><AlertTitle>无法读取个人资料</AlertTitle><AlertDescription>请先到“我的”检查身体资料，读取成功后才能生成餐单。</AlertDescription></Alert> : null}
     {todayQuery.isPending ? <p role="status">正在读取今日计划…</p> : null}
@@ -309,9 +316,9 @@ export function PlanPage() {
           <p className="text-sm leading-6 text-pretty text-muted-foreground">三餐都会换新，并参考近 7 天的搭配。原餐单会保留在历史中。</p>
         </section>
       )}
-      <ProfileGoalForm generating={generating} submitLabel={savedPlan && creating ? '确认重新生成' : undefined} initialValues={profileQuery.data ?? null} isLoading={profileQuery.isLoading || memoriesQuery.isLoading} profileLoadError={profileQuery.isError} preferenceLoadError={memoriesQuery.isError} preferenceSummaries={preferenceSummaries} onStarted={onStarted} />
+      <ProfileGoalForm generating={generating} retryMessage={retryMessage} submitLabel={savedPlan && creating ? '确认重新生成' : undefined} initialValues={profileQuery.data ?? null} isLoading={profileQuery.isLoading || memoriesQuery.isLoading} profileLoadError={profileQuery.isError} preferenceLoadError={memoriesQuery.isError} preferenceSummaries={preferenceSummaries} onStarted={onStarted} />
     </div> : null}
-    {statusKind !== 'refusal' && !isTerminalCandidateExhausted && (!report || creating) && progressStage && (
+    {statusKind !== 'refusal' && !isTerminalCandidateExhausted && !retryMessage && (!report || creating) && progressStage && (
       <div ref={scrollToPageContent}><SafePlanningProgress onRetry={startNewPlan} stage={progressStage} /></div>
     )}
     {inputChoices ? <section ref={scrollToPageContent} aria-labelledby="adjustment-choice-title" className="space-y-3"><h2 className="text-base font-semibold leading-6" id="adjustment-choice-title">请确认要调整哪一餐</h2><p className="text-[15px] leading-6 text-muted-foreground">你的要求可能影响多餐，请选择要替换的餐次。</p><div className="grid grid-cols-3 gap-2">{inputChoices.map((slot) => <Button className="h-11" disabled={adjusting} key={slot} onClick={() => void submitAdjustment(slot)} type="button" variant="outline">{slotLabels[slot]}</Button>)}</div><Button className="h-11" disabled={adjusting} onClick={() => setInputChoices(undefined)} type="button" variant="ghost">返回修改描述</Button></section> : null}

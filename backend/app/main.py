@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Callable
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 import uuid
@@ -13,6 +13,9 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from psycopg import AsyncConnection
+from psycopg.rows import DictRow, dict_row
+from psycopg_pool import AsyncConnectionPool
 
 from app.planning.selection import MealSelectionPolicy
 from app.core.logging import configure_logging, current_request_id, RequestLoggingMiddleware
@@ -58,7 +61,7 @@ class PersistedAgentRuntimeFactory:
         self._settings = settings
         self._retention_now = retention_now or (lambda: datetime.now(UTC))
         self._vision_provider = vision_provider
-        self._saver_context: AbstractAsyncContextManager[Any] | None = None
+        self._checkpoint_pool: AsyncConnectionPool[AsyncConnection[DictRow]] | None = None
         self._tracing_runtime: TracingRuntime | None = None
 
     async def create(self) -> AgentRuntime:
@@ -92,8 +95,6 @@ class PersistedAgentRuntimeFactory:
             tracing=tracing_runtime,
         )
         await supervisor.start()
-        # Checkpointer schema setup is intentionally performed by the explicit bootstrap CLI.
-        # Lifespan only opens the already-initialized saver and gives its handle to the runtime.
         from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
         from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
         from sqlalchemy.engine import make_url
@@ -101,14 +102,29 @@ class PersistedAgentRuntimeFactory:
         conninfo = make_url(database_url).set(drivername="postgresql").render_as_string(
             hide_password=False
         )
-        context = AsyncPostgresSaver.from_conn_string(
+        # Saver 内部串行使用游标。借出前检查唯一的连接，断线时只换连接，不重放图或写操作。
+        pool = AsyncConnectionPool[AsyncConnection[DictRow]](
             conninfo,
+            kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row, "connect_timeout": 5},
+            min_size=1,
+            max_size=1,
+            open=False,
+            timeout=5,
+            check=AsyncConnectionPool.check_connection,
+        )
+        await pool.open(wait=True, timeout=5)
+        self._checkpoint_pool = pool
+        saver = AsyncPostgresSaver(
+            pool,
             serde=JsonPlusSerializer(pickle_fallback=False, allowed_msgpack_modules=None),
         )
-        self._saver_context = context
-        checkpointer = TracedCheckpointSaver(await context.__aenter__(), tracing_runtime)
-        # Both durable workflows share the lifespan-owned saver connection pool. Each graph is
-        # compiled independently so LangGraph owns checkpoint creation and resume semantics.
+        checkpointer = TracedCheckpointSaver(saver, tracing_runtime)
+
+        async def check_checkpoint_connection() -> None:
+            # 业务库和检查点使用不同连接。借出时已探活，无需读取任何用户的会话。
+            async with asyncio.timeout(2), pool.connection():
+                pass
+
         meal_graph = MealAnalysisGraph(
             provider=provider,
             vision_provider=vision_provider,
@@ -152,6 +168,7 @@ class PersistedAgentRuntimeFactory:
             graph=graph,
             tools=tools,
             checkpointer=checkpointer,
+            check_checkpoint_connection=check_checkpoint_connection,
             supervisor=supervisor,
             session_factory=session_factory,
             image_safety=image_safety,
@@ -162,10 +179,10 @@ class PersistedAgentRuntimeFactory:
         try:
             if runtime is not None:
                 await cast(PostgresLeaseSupervisor, runtime.supervisor).stop()
-            if self._saver_context is not None:
-                await self._saver_context.__aexit__(None, None, None)
-                self._saver_context = None
         finally:
+            if self._checkpoint_pool is not None:
+                await self._checkpoint_pool.close()
+                self._checkpoint_pool = None
             if self._tracing_runtime is not None:
                 try:
                     self._tracing_runtime.flush()
@@ -273,6 +290,7 @@ def create_app(
 
         try:
             await asyncio.to_thread(probe_database)
+            await runtime.check_checkpoint_connection()
         except Exception:
             return JSONResponse(status_code=503, content={"status": "unavailable"})
         return {"status": "ready", "version": "v1"}

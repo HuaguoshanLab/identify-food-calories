@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form'
 import { useAuth } from '@/auth/useAuth'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { ChevronRight, Pencil, Sparkles, Utensils } from 'lucide-react'
+import { ChevronRight, Pencil, RefreshCw, Sparkles, Utensils } from 'lucide-react'
 import harvest from './plan-harvest.svg'
 
 import { getMemoryPreferenceSummary } from '@/features/memory/api/client'
@@ -26,6 +26,7 @@ export type PreferenceSummaries = { exclusions: string[]; tastePreferences: stri
 
 type ProfileGoalFormProps = {
   submitLabel?: string
+  retryMessage?: string
   generating?: boolean
   initialValues?: PlanningProfile | null
   preferenceSummaries?: PreferenceSummaries
@@ -35,10 +36,9 @@ type ProfileGoalFormProps = {
   onStarted?: (snapshot: DietPlanningStartResponse) => void
 }
 
-export function ProfileGoalForm({ generating = false, submitLabel = '生成今日餐单', initialValues, preferenceSummaries, isLoading = false, preferenceLoadError = false, profileLoadError = false, onStarted }: ProfileGoalFormProps) {
+export function ProfileGoalForm({ generating = false, submitLabel = '生成今日餐单', retryMessage, initialValues, preferenceSummaries, isLoading = false, preferenceLoadError = false, profileLoadError = false, onStarted }: ProfileGoalFormProps) {
   const { request } = useAuth()
   const [pageError, setPageError] = useState('')
-  const [statusMessage, setStatusMessage] = useState('')
   const profileQuery = useQuery({ queryKey: ['planning-profile'], queryFn: () => getPlanningProfile(request), enabled: initialValues === undefined })
   const memoriesQuery = useQuery({ queryKey: ['planning-preference-summary'], queryFn: () => getMemoryPreferenceSummary(request), enabled: preferenceSummaries === undefined })
   const form = useForm<ProfileGoalFormValues>({ defaultValues: emptyValues, resolver: zodResolver(profileGoalFormSchema) })
@@ -63,7 +63,6 @@ export function ProfileGoalForm({ generating = false, submitLabel = '生成今�
   const submit = form.handleSubmit(async (values) => {
     if (generating || !profile || profileLoadError || profileQuery.isError || preferenceLoadError || memoriesQuery.isError) return
     setPageError('')
-    setStatusMessage('')
     try {
       const snapshot = await startDietPlanning(request, {
         profile: {
@@ -75,7 +74,6 @@ export function ProfileGoalForm({ generating = false, submitLabel = '生成今�
         preferences: { confirmed: values.preference_reviewed, exclusions: preferences.exclusions, taste_preferences: preferences.tastePreferences },
         save_profile: values.save_profile,
       })
-      setStatusMessage('计划请求已提交。')
       onStarted?.(snapshot)
     } catch (error) {
       if (error instanceof PlanningApiError) {
@@ -100,6 +98,9 @@ export function ProfileGoalForm({ generating = false, submitLabel = '生成今�
   const profileReady = Boolean(profile && !loading && !profileLoadError && !profileQuery.isError)
 
   const busy = generating || form.formState.isSubmitting
+  const errorMessage = pageError || (!busy && retryMessage)
+  const actionLabel = retryMessage ? '重新尝试' : submitLabel
+  const ActionIcon = retryMessage && !busy ? RefreshCw : Sparkles
   return (
     <form className="space-y-4" noValidate onSubmit={event => { if (busy) event.preventDefault(); else void submit(event) }}>
       {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">正在读取身体资料…</p>
@@ -167,10 +168,9 @@ export function ProfileGoalForm({ generating = false, submitLabel = '生成今�
           {form.formState.errors.preference_reviewed?.message && <p className="text-sm text-destructive" role="alert">{form.formState.errors.preference_reviewed.message}</p>}
         </section>
       )}
-      {pageError && <Alert variant="destructive"><AlertDescription>{pageError}</AlertDescription></Alert>}
-      {statusMessage && !generating && <p aria-live="polite" className="text-sm text-muted-foreground">{statusMessage}</p>}
-      {profileReady && <Button className="h-12 w-full text-base font-semibold" aria-disabled={busy} disabled={showPreferenceLoadError} aria-label={submitLabel} type="submit">
-        <Sparkles aria-hidden="true" className="size-5" />{busy ? '正在生成餐单…' : submitLabel}
+      {errorMessage && <Alert variant="destructive"><AlertDescription>{errorMessage}</AlertDescription></Alert>}
+      {profileReady && <Button className="h-12 w-full text-base font-semibold" aria-disabled={busy} disabled={showPreferenceLoadError} aria-label={actionLabel} type="submit">
+        <ActionIcon aria-hidden="true" className="size-5" />{busy ? '正在生成餐单…' : actionLabel}
       </Button>}
     </form>
   )

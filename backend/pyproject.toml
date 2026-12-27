@@ -19,6 +19,7 @@ dependencies = [
   "Pillow==12.3.0",
   "PyJWT==2.13.0",
   "psycopg[binary]==3.2.13",
+  "psycopg-pool==3.3.1",
   "pydantic-settings==2.11.0",
   "python-multipart==0.0.32",
   "pwdlib[argon2]==0.3.1",

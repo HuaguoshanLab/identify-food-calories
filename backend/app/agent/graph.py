@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Any, Protocol, TypedDict, cast
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
 from app.agent.weight import is_household_portion
 from app.agent.state import (
@@ -125,6 +125,7 @@ class AgentRuntime:
     graph: RoutedAgentGraph
     tools: NutritionToolAdapter
     checkpointer: object
+    check_checkpoint_connection: Callable[[], Awaitable[None]]
     supervisor: object
     session_factory: Callable[[], object]
     image_safety: object

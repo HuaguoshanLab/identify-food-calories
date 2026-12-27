@@ -67,6 +67,37 @@ function requestWithSnapshot() {
 }
 
 describe('PlanPage', () => {
+  it('生成失败后只保留一个可提交的重试入口，不自动重发请求', async () => {
+    const user = userEvent.setup()
+    const fallback = requestWithSnapshot()
+    const failedThread = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    let submissions = 0
+    const request = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path === '/agent/threads/diet-planning' && ++submissions === 1) {
+        return Response.json({ thread_id: failedThread, status: 'partial', revision: 0 }, { status: 202 })
+      }
+      if (path === `/agent/threads/${failedThread}`) {
+        return Response.json({ thread_id: failedThread, status: 'retryable', revision: 1, recovery_code: 'RUNTIME_FAILURE' })
+      }
+      return fallback(path, init)
+    })
+    renderPage(request)
+    await user.click(await screen.findByLabelText('我已复核以上饮食偏好'))
+    await user.click(screen.getByRole('button', { name: '生成今日餐单' }))
+
+    const retry = await screen.findByRole('button', { name: '重新尝试' })
+    expect(screen.queryByText('计划请求已提交。')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '生成今日餐单' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '计划进度' })).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('餐单未能生成，请稍后重试。')
+    expect(screen.getByLabelText('我已复核以上饮食偏好')).toBeChecked()
+    expect(submissions).toBe(1)
+    await user.click(retry)
+    expect(await screen.findByText('燕麦鸡蛋早餐')).toBeInTheDocument()
+    expect(submissions).toBe(2)
+    expect(screen.queryByText('餐单未能生成，请稍后重试。')).not.toBeInTheDocument()
+  })
+
   it('accepts sequenced progress during regeneration and reconciles the final snapshot', async () => {
     const user = userEvent.setup()
     const fallback = requestWithSnapshot()

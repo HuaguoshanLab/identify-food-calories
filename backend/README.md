@@ -56,7 +56,7 @@ uv run python -m app.admin.cli runtime-config --actor-email admin@admin.com \
 | 现象 | 核查顺序 |
 |---|---|
 | 进程启动失败 | 检查端口、环境、模型名称和必需凭据，确认数据库可连接 |
-| `GET /api/v1/health` 正常，`GET /api/v1/ready` 返回 503 | 检查运行时、Alembic 版本和检查点表。就绪探针只读，不会建表或调用模型 |
+| `GET /api/v1/health` 正常，`GET /api/v1/ready` 返回 503 | 检查运行时、业务库连接、Alembic 版本、检查点表和独立的检查点连接池。就绪探针只读，不会建表或调用模型 |
 | 业务请求失败 | 用响应头 `X-Request-ID` 在终端查找同一请求，结合后台运行审计查看失败分类。[日志字段与隐私边界](../docs/learning/feature-operational-logging.md) |
 | 收不到重置码 | 核对 SMTP 指向本地 1025，打开 [Mailpit](http://127.0.0.1:8025/)。普通注册无需验证码 |
 
