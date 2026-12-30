@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
-from typing import Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from app.planning.schemas import DailyTarget
+
+if TYPE_CHECKING:
+    from app.dashboard.weekly_review_dto import WeeklyReviewCacheEntry, WeeklyReviewCacheKey
 
 
 @dataclass(frozen=True)
@@ -78,3 +82,17 @@ class PlanningCompletionTargetPort(Protocol):
     """The dashboard learns nothing except current target eligibility and safe ranges."""
 
     def get_dashboard_target_eligibility(self, *, user_id: uuid.UUID) -> PlanningTargetEligibility: ...
+
+
+class WeeklyReviewCache(Protocol):
+    """Claim before model work and finalize only the running row for this user."""
+
+    def claim_weekly_review(
+        self, *, key: WeeklyReviewCacheKey, now: datetime, refresh: bool
+    ) -> tuple[WeeklyReviewCacheEntry, bool]: ...
+
+    def finalize_weekly_review(
+        self, *, user_id: uuid.UUID, result_id: uuid.UUID, now: datetime,
+        status: Literal["completed", "abstained", "outcome_unknown"],
+        result_digest: str, advice: str | None, abstention_code: str | None,
+    ) -> None: ...

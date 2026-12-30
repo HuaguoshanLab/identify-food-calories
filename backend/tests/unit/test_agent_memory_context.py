@@ -4,8 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from unittest.mock import Mock
+
+import pytest
 
 from app.agent.graph import MealAnalysisGraph
+from app.agent.runtime_errors import AgentRuntimeStageError
 from app.agent.state import AgentNextAction, AgentRuntimeStatus, MealAgentState
 from app.agent.tools import CapturedPreferenceSummary
 from app.providers.reasoning.fake import RiceOnlyFakeReasoningModelProvider
@@ -26,7 +30,7 @@ class MemoryTools:
 
 
 class FakeContextService:
-    def retrieve(self, *, user_id: uuid.UUID, query: str, catalog_version: str | None = None) -> list[RetrievedContextItem]:
+    def retrieve(self, *, user_id: uuid.UUID, query: str) -> list[RetrievedContextItem]:
         assert query in {"米饭 100 克", "米饭", "米饭 100 克，我不吃辣"}
         return [RetrievedContextItem(source="preference", summary="已参考你的忌口：不吃花生")]
 
@@ -42,6 +46,24 @@ class FakeExplicitPreferenceCaptureService:
         if statement == "米饭 100 克，我不吃辣":
             return (CapturedPreferenceSummary(category="avoidance", canonical_text="不吃辣"),)
         return ()
+
+
+@pytest.mark.parametrize("tool,stage", [
+    ("retrieve_personal_context", "context_retrieval"),
+    ("capture_explicit_preferences", "preference_capture"),
+])
+def test_graph_preserves_safe_failure_metadata_across_async_boundaries(tool, stage):
+    tools = MemoryTools()
+    setattr(tools, tool, Mock(side_effect=RuntimeError("private user content")))
+    graph = MealAnalysisGraph(provider=RiceOnlyFakeReasoningModelProvider(), tools=tools)
+    state = MealAgentState(
+        user_id=uuid.uuid4(), thread_id=uuid.uuid4(), run_id=uuid.uuid4(), messages=("米饭 100 克",),
+        graph_version="v1", prompt_version="v1", tool_version="v1",
+    )
+    with pytest.raises(AgentRuntimeStageError) as failed:
+        asyncio.run(graph.ainvoke(state))
+    assert (failed.value.stage, failed.value.error_class) == (stage, "RuntimeError")
+    assert "private user content" not in repr(failed.value)
 
 
 def test_context_is_safe_report_metadata_and_does_not_change_nutrition_calculation() -> None:

@@ -121,6 +121,7 @@ export function AnalyzePage() {
   const [fieldError, setFieldError] = useState<string>()
   const [imageError, setImageError] = useState<string>()
   const [status, setStatus] = useState<AnalysisStatus>('idle')
+  const [pendingText, setPendingText] = useState<{ threadId: string; text: string }>()
   const [snapshot, setSnapshot] = useState<AgentThreadSnapshot>()
   const [retainedReport, setRetainedReport] = useState<AnalysisReport>()
   const [correctionPending, setCorrectionPending] = useState(false)
@@ -142,12 +143,12 @@ export function AnalyzePage() {
   const [streamGeneration, setStreamGeneration] = useState(0)
   const activeThreadRef = useRef<string | undefined>(undefined)
 
-  const applySnapshot = useCallback(async (response: Response, waitForResume = false) => {
+  const applySnapshot = useCallback(async (response: Response, options: { waitForResume?: boolean; submittedText?: string } = {}) => {
     if (!response.ok) throw new Error('agent snapshot request failed')
     let next = agentThreadSnapshotSchema.parse(await response.json())
     // A 202 can precede the worker leaving "waiting". Opening SSE then would
     // replay the previous question and close before the new result arrives.
-    if (waitForResume) {
+    if (options.waitForResume) {
       for (const delay of [100, 200, 400, 800]) {
         if (next.status !== 'waiting') break
         await new Promise((resolve) => setTimeout(resolve, delay))
@@ -177,6 +178,11 @@ export function AnalyzePage() {
       setCorrectionPending(false)
     }
     if (next.status === 'waiting' || next.status === 'retryable' || next.status === 'terminal') setCorrectionPending(false)
+    if (next.status === 'partial' && options.submittedText) {
+      setPendingText({ threadId: next.thread_id, text: options.submittedText })
+    } else if (next.status !== 'partial' || activeThreadRef.current !== next.thread_id) {
+      setPendingText(undefined)
+    }
     setSnapshot(next)
     setStatus(next.status === 'completed' ? 'completed' : next.status === 'retryable' || next.status === 'terminal' ? 'error' : 'idle')
     if (next.status === 'completed') { setProgress('分析报告已生成。'); setProgressStage('completed') }
@@ -215,6 +221,8 @@ export function AnalyzePage() {
   }, onInvalidEvent: () => { setStatus('error'); setProgressStage('retryable'); setProgress('分析进度暂时不可用，请重新尝试。') }, onSnapshot: applySnapshot })
 
   const isBusy = savingRecord || correctionPending || ['validating-image', 'uploading-image', 'submitting', 'deleting'].includes(status)
+  const sameTextPending = snapshot?.status === 'partial' && pendingText?.threadId === snapshot.thread_id
+    && pendingText.text === description.trim()
   const report = (snapshot?.report as AnalysisReport | undefined) ?? (correctionPending ? retainedReport : undefined)
   const editableFoods = report?.items?.flatMap((item) => item.item_id
     ? [{ id: item.item_id, name: item.name, label: displayFoodName(item.name), grams: item.grams }]
@@ -304,6 +312,13 @@ export function AnalyzePage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isBusy) return
+    // A 201 can acknowledge a run before its result exists. Reconnect the
+    // existing thread for unchanged input, including after a dropped stream.
+    if (sameTextPending) {
+      setStreamGeneration((generation) => generation + 1)
+      return
+    }
     const inputText = description.trim()
     if (!inputText) { setFieldError('请先描述这餐吃了什么。'); return }
     if (description.length > MAX_DESCRIPTION_LENGTH) { setFieldError(`描述最多可输入 ${MAX_DESCRIPTION_LENGTH} 个字符。`); return }
@@ -311,7 +326,12 @@ export function AnalyzePage() {
     setProgress('正在提交描述')
     setProgressStage('perception')
     setStatus('submitting')
-    try { await applySnapshot(await createAgentThread(request, { input_text: inputText })) } catch { setStatus('error'); setProgressStage('retryable'); setProgress('暂时无法完成分析，请检查描述后重试。') }
+    try {
+      const response = await createAgentThread(request, { input_text: inputText })
+      await applySnapshot(response, { submittedText: inputText })
+    } catch {
+      setStatus('error'); setProgressStage('retryable'); setProgress('暂时无法完成分析，请检查描述后重试。')
+    }
   }
 
   function retryAnalysis() {
@@ -347,7 +367,7 @@ export function AnalyzePage() {
       }
       setEditingFood(false)
       if ('corrections' in payload) setCorrectionPending(true)
-      await applySnapshot(await getAgentThread(request, snapshot.thread_id), snapshot.status === 'waiting')
+      await applySnapshot(await getAgentThread(request, snapshot.thread_id), { waitForResume: snapshot.status === 'waiting' })
       setStreamGeneration((generation) => generation + 1)
     } catch { setCorrectionPending(false); setStatus(snapshot.status === 'completed' ? 'completed' : 'idle'); setProgressStage(snapshot.status === 'completed' ? 'completed' : undefined); setFollowupError('这次补充没有生效，请检查后重试。') }
   }
@@ -359,7 +379,7 @@ export function AnalyzePage() {
     try {
       const response = await deleteAgentThread(request, snapshot.thread_id)
       if (!response.ok) throw new Error('agent deletion request failed')
-      setSnapshot(undefined); setDescription(''); setEditingFood(false)
+      setSnapshot(undefined); setPendingText(undefined); setDescription(''); setEditingFood(false)
       setProgressStage(undefined)
       setProgress('删除请求已提交：分析、事件流和本地缓存已关闭，数据将在 24 小时内清理。')
       setStatus('idle'); setDeleteOpen(false)
@@ -369,7 +389,7 @@ export function AnalyzePage() {
   }
 
   function startNewImageAnalysis() {
-    setSnapshot(undefined); clearSelectedImage(); setProgress(''); setProgressStage(undefined); setStatus('idle')
+    setSnapshot(undefined); setPendingText(undefined); clearSelectedImage(); setProgress(''); setProgressStage(undefined); setStatus('idle')
     setEditingFood(false)
     setFollowupError('')
     if (inputMode === 'text') focusTextFallback()
@@ -486,8 +506,8 @@ export function AnalyzePage() {
             </div>
             {fieldError && <p id="meal-description-error" className="mt-1 text-sm text-destructive">{fieldError}</p>}
           </div>
-          <Button className="h-12 w-full text-base font-semibold" disabled={isBusy} type="submit">
-            <Sparkles aria-hidden="true" className="size-[18px]" />{status === 'submitting' ? '正在分析…' : '开始分析'}
+          <Button className="h-12 w-full text-base font-semibold aria-disabled:opacity-50" disabled={isBusy} focusableWhenDisabled={status === 'submitting'} type="submit">
+            <Sparkles aria-hidden="true" className="size-[18px]" />{status === 'submitting' ? '正在分析…' : sameTextPending ? '刷新分析进度' : '开始分析'}
           </Button>
         </form>
       )}

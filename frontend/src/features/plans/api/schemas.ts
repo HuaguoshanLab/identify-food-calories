@@ -46,11 +46,6 @@ export const dietPlanningStartCommandSchema = z.object({
   save_profile: z.boolean().default(false),
 }).strict()
 
-export const dietPlanningSafeEventSchema = z.object({
-  type: z.enum(['reading_context', 'calculating_targets', 'composing_plan', 'validating_plan', 'complete', 'needs_input']),
-  summary: z.string().min(1).max(500),
-}).strict()
-
 /** The existing public input endpoint owns planning-thread authorization and replay handling. */
 export const dietPlanningAdjustmentSchema = z.object({
   kind: z.literal('description'),
@@ -86,6 +81,5 @@ export const profileGoalFormSchema = z.object({
 
 export type DietPlanningStartCommand = z.infer<typeof dietPlanningStartCommandSchema>
 export type DietPlanningStartResponse = z.infer<typeof dietPlanningStartResponseSchema>
-export type DietPlanningAdjustment = z.infer<typeof dietPlanningAdjustmentSchema>
 export type PlanningProfile = z.infer<typeof planningProfileSchema>
 export type ProfileGoalFormValues = z.infer<typeof profileGoalFormSchema>

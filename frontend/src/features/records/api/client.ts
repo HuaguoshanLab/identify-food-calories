@@ -28,7 +28,6 @@ export class DashboardTimezoneConflictError extends Error {
 }
 
 async function parsed(response: Response): Promise<MealRecord> { return mealRecordSchema.parse(await response.json()) }
-export async function listMealRecords(request: ApiRequest): Promise<MealRecord[]> { const response = await request('/meal-records'); if (!response.ok) throw new Error('records unavailable'); return mealRecordSchema.array().parse(await response.json()) }
 export async function getMealRecord(request: ApiRequest, id: string): Promise<MealRecord> { const response = await request(`/meal-records/${id}`); if (!response.ok) throw new Error('record unavailable'); return parsed(response) }
 export class PlanRecordChangedError extends Error {}
 

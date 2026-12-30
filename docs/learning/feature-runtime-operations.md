@@ -112,6 +112,12 @@ return RuntimeConfigAdmission(
 
 管理员请求运行详情，前面的 get_agent_run 已重新检查角色。
 
+`invocations` 只读取已有的 `AgentInvocation` 明细。当前运行的模型调用次数看 `AgentRun.model_calls`，图片调用的防重复记录保存在 `AgentVisionInvocation`。明细列表为空时，不能据此推断本次没有调用模型。
+
+“失败阶段或节点”沿用 `failure_node` 参数。输入完整名称（例如 `context_retrieval`）会同时匹配失败运行的 `failure_stage` 和历史调用中带失败码的节点名。列表和统计使用同一个筛选条件，两处都命中也只算一次。
+
+检索上下文或写入偏好失败时，图节点用 [AgentRuntimeStageError](../../backend/app/agent/runtime_errors.py) 传递阶段与异常类名，`_fail_run` 只保存这些诊断字段。Python 在退出追踪上下文时需要恢复异常的回溯信息，冻结该异常会让真实阶段被 `graph_execution` 和 `TypeError` 覆盖。历史上只记录了通用类型的运行无法据此还原具体原因。
+
 **代码在哪里**
 
 [backend/app/admin/service_reporting.py](../../backend/app/admin/service_reporting.py) 的 `_run_response`。

@@ -202,7 +202,7 @@ def list_audit(
         return _forbidden()
     except AdminAuditCursorInvalid as error:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="invalid audit cursor",
         ) from error
 
@@ -236,7 +236,7 @@ def list_runs(
         return _forbidden()
     except AdminRunCursorInvalid as error:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="invalid run cursor",
         ) from error
 

@@ -9,22 +9,20 @@ import { scrollToPageContent } from '@/layouts/scrollToPageContent'
 import { useAuth } from '@/auth/useAuth'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
 import { useAgentEventStream } from '@/features/agent/stream/useAgentEventStream'
 import { getMemoryPreferenceSummary } from '@/features/memory/api/client'
 import { routePaths } from '@/routePaths'
 import { confirmDashboardTimeZone } from '@/features/records/api/client'
 import { getTodayPlan, planArchiveKeys, type TodayPlan } from '../api/archive'
-import { recipeClarificationReportSchema, type RecipeClarificationReport, foodClarificationReportSchema, planReportSchema, needsInputReportSchema, safeSnapshotSchema, type FoodClarificationReport, type PlanMeal, type PlanReport, type PlanRangeStatus, type PlanRelaxation } from '../api/report'
+import { expiredPlanOfferSchema, planReportSchema, needsInputReportSchema, safeSnapshotSchema, type PlanMeal, type PlanReport, type PlanRangeStatus, type PlanRelaxation } from '../api/report'
 export type { PlanMeal, PlanReport } from '../api/report'
-import { getPlanningSnapshot, submitDietPlanningAdjustment } from '../api/client'
+import { ExpiredPlanChoiceError, getPlanningSnapshot, submitDietPlanningAdjustment } from '../api/client'
 import { getPlanningProfile, planningProfileQueryKey } from '../api/profile'
 import type { DietPlanningStartResponse } from '../api/schemas'
 import { parseSafePlanningStageEvent, type SafePlanningStage } from '../api/stream'
 import { formatPlanNumber, formatPlanRange, slotLabels } from '../format'
 import { PlanMealRecordAction } from './PlanMealRecordAction'
 import { MealCard, MealMenu } from './MealCard'
-import { RecipeCandidateChoice } from './RecipeCandidateChoice'
 import { PlanAdjustment } from './PlanAdjustment'
 import { PlanOverview } from './PlanOverview'
 import { MealSwapForm } from './MealSwapForm'
@@ -67,10 +65,6 @@ function RelaxationAlert({ relaxation }: { relaxation: PlanRelaxation }) {
   )
 }
 
-function PendingAdjustmentForm({ text }: { text: string }) {
-  return <section aria-labelledby="pending-adjustment-title" className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm"><h2 className="text-base font-semibold leading-6" id="pending-adjustment-title">调整这份计划</h2><Label htmlFor="pending-plan-adjustment">告诉我们想换什么</Label><textarea className="min-h-20 w-full resize-y rounded-lg border border-input bg-muted px-3 py-2 text-base leading-6 text-muted-foreground" disabled id="pending-plan-adjustment" value={text} /><p className="text-[13px] leading-5 text-muted-foreground">调整要求已提交，请在下方确认菜品或具体菜谱。</p><Button className="h-11 w-full" disabled type="button">提交调整</Button></section>
-}
-
 export function PlanPage() {
   const { request } = useAuth()
   const [activeThreadId, setThreadId] = useState<string>()
@@ -91,13 +85,7 @@ export function PlanPage() {
   const [statusMessage, setStatusMessage] = useState<string>()
   const [progressStage, setProgressStage] = useState<SafePlanningStage>()
   const [inputChoices, setInputChoices] = useState<PlanMeal['slot'][]>()
-  const [foodClarification, setFoodClarification] = useState<FoodClarificationReport>()
-  const [selectedFoodId, setSelectedFoodId] = useState<string>()
-  const [recipeClarification, setRecipeClarification] = useState<RecipeClarificationReport>()
-  const [selectedRecipeId, setSelectedRecipeId] = useState<string>()
-  const recipeOfferKey = useRef('')
   const [adjustmentText, setAdjustmentText] = useState('')
-  const [submittedText, setSubmittedText] = useState('')
   const [adjustmentError, setAdjustmentError] = useState('')
   const [swapSlot, setSwapSlot] = useState<PlanMeal['slot']>()
   const [adjusting, setAdjusting] = useState(false)
@@ -110,26 +98,27 @@ export function PlanPage() {
   const memoriesQuery = useQuery({ queryKey: ['planning-preference-summary'], queryFn: () => getMemoryPreferenceSummary(request) })
   const preferenceSummaries = memoriesQuery.data ?? { exclusions: [], tastePreferences: [] }
 
+  const showExpiredChoice = useCallback(() => {
+    setSwapSlot(undefined)
+    setInputChoices(undefined)
+    setStatusKind('error')
+    setStatusMessage('旧版换餐选项已失效。')
+    setProgressStage('terminal')
+  }, [])
+
   const applySnapshot = useCallback(async (response: Response, clearSubmittedDraft = false) => {
     if (!response.ok) throw new Error('planning snapshot request failed')
     const snapshot = safeSnapshotSchema.parse(await response.json())
     const parsedReport = planReportSchema.safeParse(snapshot.report)
     const needsInput = needsInputReportSchema.safeParse(snapshot.report)
-    const foodInput = foodClarificationReportSchema.safeParse(snapshot.report)
-    const recipeInput = recipeClarificationReportSchema.safeParse(snapshot.report)
     if (snapshot.status === 'partial') {
       setStatusKind('working'); setStatusMessage(undefined); setProgressStage((current) => current ?? 'perception')
       return
     }
-    if (snapshot.status === 'waiting' && recipeInput.success) {
-      const key = JSON.stringify(recipeInput.data.candidates)
-      if (recipeOfferKey.current !== key) setSelectedRecipeId(undefined)
-      recipeOfferKey.current = key
-      setRecipeClarification(recipeInput.data); setFoodClarification(undefined); setSelectedFoodId(undefined); setInputChoices(undefined); setStatusKind('working'); setStatusMessage(undefined); setProgressStage('awaiting_input')
+    if (snapshot.status === 'waiting' && expiredPlanOfferSchema.safeParse(snapshot.report).success) {
+      showExpiredChoice()
       return
     }
-    recipeOfferKey.current = ''
-    setRecipeClarification(undefined); setSelectedRecipeId(undefined)
     if (snapshot.status === 'completed' && parsedReport.success) {
       setReport(parsedReport.data); setCreating(false);
       await Promise.all([queryClient.invalidateQueries({ queryKey: planArchiveKeys.all }), queryClient.invalidateQueries({ queryKey: ['dashboard'] })]);
@@ -159,34 +148,31 @@ export function PlanPage() {
         if (!swapSlot) setAdjustmentText('')
         setSwapSlot(undefined)
       }
-      setInputChoices(undefined); setFoodClarification(undefined); setSelectedFoodId(undefined); setLimitReached(false); setStatusKind('idle'); setStatusMessage(undefined); setProgressStage('completed')
+      setInputChoices(undefined); setLimitReached(false); setStatusKind('idle'); setStatusMessage(undefined); setProgressStage('completed')
       return
     }
     if (snapshot.status === 'terminal' && needsInput.success && needsInput.data.code === 'LIMIT_REACHED') {
-      setLimitReached(true); setInputChoices(undefined); setFoodClarification(undefined); setSelectedFoodId(undefined); setStatusKind('idle'); setStatusMessage(undefined)
-      return
-    }
-    if (snapshot.status === 'waiting' && foodInput.success) {
-      setFoodClarification(foodInput.data); setSelectedFoodId(undefined); setInputChoices(undefined); setStatusKind('working'); setStatusMessage(undefined); setProgressStage('awaiting_input')
+      setLimitReached(true); setInputChoices(undefined); setStatusKind('idle'); setStatusMessage(undefined)
       return
     }
     if (snapshot.status === 'waiting' && needsInput.success && needsInput.data.input_choices) {
-      setInputChoices(needsInput.data.input_choices); setFoodClarification(undefined); setSelectedFoodId(undefined); setStatusKind('working'); setStatusMessage(undefined); setProgressStage('awaiting_input')
+      setInputChoices(needsInput.data.input_choices); setStatusKind('working'); setStatusMessage(undefined); setProgressStage('awaiting_input')
       return
     }
     // `terminal` also represents bounded candidate exhaustion. Only the explicit safe
     // health-scope result may use the medical-referral presentation; conflating the two
     // falsely tells eligible adults that they triggered a high-risk health boundary.
     if (snapshot.status === 'retryable' && needsInput.success && needsInput.data.message === healthScopeCopy) {
-      setReport(undefined); setInputChoices(undefined); setFoodClarification(undefined); setSelectedFoodId(undefined); setLimitReached(false); setStatusKind('refusal'); setStatusMessage(undefined)
+      setReport(undefined); setInputChoices(undefined); setLimitReached(false); setStatusKind('refusal'); setStatusMessage(undefined)
       return
     }
-    setInputChoices(undefined); setFoodClarification(undefined); setSelectedFoodId(undefined)
+    setInputChoices(undefined)
     // 只有快照明确失败后才允许用原表单重试，单次进度事件异常不能证明上次生成已经结束。
     setStatusKind(snapshot.status === 'retryable' ? 'retryable' : 'error')
     setStatusMessage(needsInput.success ? needsInput.data.message : undefined)
+    if (snapshot.status === 'terminal') setSwapSlot(undefined)
     setProgressStage(snapshot.status === 'terminal' ? 'terminal' : 'retryable')
-  }, [report, queryClient, savedPlan?.current_version, swapSlot])
+  }, [report, queryClient, savedPlan?.current_version, swapSlot, showExpiredChoice])
 
   useAgentEventStream({ threadId: creating ? activeThreadId : threadId, request, onEvent: (event) => {
     try {
@@ -201,7 +187,7 @@ export function PlanPage() {
   }, onInvalidEvent: () => { setStatusKind('error'); setStatusMessage(undefined); setProgressStage('retryable') }, onSnapshot: applySnapshot })
 
   function onStarted(snapshot: DietPlanningStartResponse) {
-    setSwapSlot(undefined); setAdjustmentError(''); setThreadId(snapshot.thread_id); setReport(undefined); setMealAdjustment({ breakfast: undefined, lunch: undefined, dinner: undefined, snack: undefined }); setInputChoices(undefined); setFoodClarification(undefined); setSelectedFoodId(undefined); setLimitReached(false); setUpdatedSlot(undefined); setStatusKind('working'); setStatusMessage(undefined); setProgressStage('perception')
+    setSwapSlot(undefined); setAdjustmentError(''); setThreadId(snapshot.thread_id); setReport(undefined); setMealAdjustment({ breakfast: undefined, lunch: undefined, dinner: undefined, snack: undefined }); setInputChoices(undefined); setLimitReached(false); setUpdatedSlot(undefined); setStatusKind('working'); setStatusMessage(undefined); setProgressStage('perception')
   }
 
   async function submitAdjustment(text: string) {
@@ -211,7 +197,6 @@ export function PlanPage() {
     if (pendingSubmission.current?.threadId !== threadId || pendingSubmission.current.text !== normalized) {
       pendingSubmission.current = { threadId, text: normalized, key: `diet-plan-adjustment-${crypto.randomUUID()}` }
     }
-    if (!foodClarification && !recipeClarification && !inputChoices) setSubmittedText(normalized)
     adjustmentInFlight.current = true
     setAdjusting(true); setAdjustmentError(''); setStatusKind('working'); setStatusMessage(undefined); setProgressStage('tool_calculation')
     try {
@@ -241,19 +226,19 @@ export function PlanPage() {
         remainingWait -= delay
         delay = Math.min(delay + 100, 1000)
       }
-    } catch { setStatusKind('error'); setProgressStage('retryable'); setAdjustmentError('暂时无法提交调整。请检查网络后重试。') } finally { adjustmentInFlight.current = false; setAdjusting(false) }
-  }
-
-  async function submitFoodCandidate() {
-    const candidate = foodClarification?.candidates.find((entry) => entry.food_id === selectedFoodId)
-    if (!candidate) return
-    await submitAdjustment(JSON.stringify({ candidate_id: candidate.food_id, catalog_version: candidate.catalog_version }))
-  }
-
-  async function submitRecipeCandidate() {
-    const candidate = recipeClarification?.candidates.find((entry) => entry.recipe_id === selectedRecipeId)
-    if (!candidate) return
-    await submitAdjustment(JSON.stringify({ recipe_id: candidate.recipe_id, recipe_revision: candidate.revision }))
+    } catch (error) {
+      if (error instanceof ExpiredPlanChoiceError) {
+        pendingSubmission.current = undefined
+        showExpiredChoice()
+      } else {
+        setStatusKind('error')
+        setProgressStage('retryable')
+        setAdjustmentError('暂时无法提交调整。请检查网络后重试。')
+      }
+    } finally {
+      adjustmentInFlight.current = false
+      setAdjusting(false)
+    }
   }
 
   function focusPlanSection(id: 'plan-overview-title' | 'daily-plan-title') {
@@ -263,21 +248,20 @@ export function PlanPage() {
   }
 
   function startNewPlan() {
-    setRecipeClarification(undefined); setSelectedRecipeId(undefined)
     setSwapSlot(undefined); setAdjustmentError('')
     setCreating(true)
-    setThreadId(undefined); setReport(undefined); setMealAdjustment({ breakfast: undefined, lunch: undefined, dinner: undefined, snack: undefined }); setInputChoices(undefined); setFoodClarification(undefined); setSelectedFoodId(undefined); setLimitReached(false); setUpdatedSlot(undefined); setStatusKind('idle'); setStatusMessage(undefined); setProgressStage(undefined); setAdjustmentText('')
+    setThreadId(undefined); setReport(undefined); setMealAdjustment({ breakfast: undefined, lunch: undefined, dinner: undefined, snack: undefined }); setInputChoices(undefined); setLimitReached(false); setUpdatedSlot(undefined); setStatusKind('idle'); setStatusMessage(undefined); setProgressStage(undefined); setAdjustmentText('')
   }
 
   const relaxation = report?.adjustment?.relaxation ?? report?.relaxation
-  const isTerminalCandidateExhausted = statusKind === 'error' && progressStage === 'terminal'
-  const canSwap = Boolean(threadId && !limitReached && !isTerminalCandidateExhausted && !foodClarification && !recipeClarification && !inputChoices)
-  const generating = statusKind === 'working' && !adjusting && !inputChoices && !foodClarification && !recipeClarification
+  const isTerminalFailure = statusKind === 'error' && progressStage === 'terminal'
+  const canSwap = Boolean(threadId && !limitReached && !isTerminalFailure && !inputChoices)
+  const generating = statusKind === 'working' && !adjusting && !inputChoices
   const retryMessage = statusKind === 'retryable' && (!report || creating)
     ? statusMessage ?? '餐单未能生成，请稍后重试。'
     : undefined
   return <section className="mx-auto w-full max-w-xl space-y-4 pb-4">
-    {isTerminalCandidateExhausted && (
+    {isTerminalFailure && (
       report && !creating ? (
         <FocusedPlanningAlert title="这次换餐未完成">
           <p>原餐单已保留。{statusMessage}</p>
@@ -287,7 +271,7 @@ export function PlanPage() {
         <FocusedPlanningAlert title="暂时无法生成计划">{statusMessage ?? '当前餐单暂时无法满足已确认约束，请稍后重试或修改饮食偏好。'}</FocusedPlanningAlert>
       )
     )}
-    {statusMessage && !isTerminalCandidateExhausted && !retryMessage ? <Alert variant="destructive"><AlertTitle>{statusMessage}</AlertTitle></Alert> : null}
+    {statusMessage && !isTerminalFailure && !retryMessage ? <Alert variant="destructive"><AlertTitle>{statusMessage}</AlertTitle></Alert> : null}
 
     {profileQuery.isError && report && !creating ? <Alert variant="destructive"><AlertTitle>无法读取个人资料</AlertTitle><AlertDescription>请先到“我的”检查身体资料，读取成功后才能生成餐单。</AlertDescription></Alert> : null}
     {todayQuery.isPending ? <p role="status">正在读取今日计划…</p> : null}
@@ -318,7 +302,7 @@ export function PlanPage() {
       )}
       <ProfileGoalForm generating={generating} retryMessage={retryMessage} submitLabel={savedPlan && creating ? '确认重新生成' : undefined} initialValues={profileQuery.data ?? null} isLoading={profileQuery.isLoading || memoriesQuery.isLoading} profileLoadError={profileQuery.isError} preferenceLoadError={memoriesQuery.isError} preferenceSummaries={preferenceSummaries} onStarted={onStarted} />
     </div> : null}
-    {statusKind !== 'refusal' && !isTerminalCandidateExhausted && !retryMessage && (!report || creating) && progressStage && (
+    {statusKind !== 'refusal' && !isTerminalFailure && !retryMessage && (!report || creating) && progressStage && (
       <div ref={scrollToPageContent}><SafePlanningProgress onRetry={startNewPlan} stage={progressStage} /></div>
     )}
     {inputChoices ? <section ref={scrollToPageContent} aria-labelledby="adjustment-choice-title" className="space-y-3"><h2 className="text-base font-semibold leading-6" id="adjustment-choice-title">请确认要调整哪一餐</h2><p className="text-[15px] leading-6 text-muted-foreground">你的要求可能影响多餐，请选择要替换的餐次。</p><div className="grid grid-cols-3 gap-2">{inputChoices.map((slot) => <Button className="h-11" disabled={adjusting} key={slot} onClick={() => void submitAdjustment(slot)} type="button" variant="outline">{slotLabels[slot]}</Button>)}</div><Button className="h-11" disabled={adjusting} onClick={() => setInputChoices(undefined)} type="button" variant="ghost">返回修改描述</Button></section> : null}
@@ -359,16 +343,13 @@ export function PlanPage() {
             <Link className="flex h-11 items-center justify-center rounded-lg border border-input px-4 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50" to={routePaths.profile}>修改个人资料</Link>
           </div>
         </FocusedPlanningAlert>
-      ) : isTerminalCandidateExhausted || foodClarification || recipeClarification ? null : threadId ? (
+      ) : isTerminalFailure ? null : threadId ? (
         <PlanAdjustment text={adjustmentText} busy={adjusting} updatedSlot={updatedSlot}
           hidden={Boolean(swapSlot || inputChoices)} error={adjustmentError || statusMessage || ''}
           onTextChange={value => { setAdjustmentText(value); setAdjustmentError('') }}
           onSubmit={() => void submitAdjustment(adjustmentText)} />
       ) : <p className="text-sm text-muted-foreground">餐单已保存；调整会话已过期，可重新生成今日计划。</p>}
     </section> : null}
-    {foodClarification || recipeClarification ? <div ref={scrollToPageContent}><PendingAdjustmentForm text={submittedText || adjustmentText} /></div> : null}
-    {recipeClarification ? <RecipeCandidateChoice report={recipeClarification} selectedId={selectedRecipeId} busy={adjusting} onSelect={setSelectedRecipeId} onSubmit={() => void submitRecipeCandidate()} /> : null}
-    {foodClarification ? <><section aria-labelledby="food-candidate-title" className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm"><h2 className="text-base font-semibold leading-6" id="food-candidate-title">请选择要替换的菜品</h2><p className="text-[15px] leading-6 text-muted-foreground">{foodClarification.message}</p><div className="space-y-2" role="radiogroup" aria-labelledby="food-candidate-title">{foodClarification.candidates.map((candidate) => <button aria-checked={selectedFoodId === candidate.food_id} className="flex min-h-14 w-full items-center justify-between rounded-lg border border-input px-4 py-3 text-left text-sm transition-colors hover:bg-accent aria-checked:border-primary aria-checked:bg-accent" key={`${candidate.food_id}:${candidate.catalog_version}`} onClick={() => setSelectedFoodId(candidate.food_id)} role="radio" type="button"><span className="font-medium">{candidate.label}</span>{candidate.source_name ? <span className="text-xs text-muted-foreground">{candidate.source_name}</span> : null}</button>)}</div><p className="text-[13px] leading-5 text-muted-foreground">请选择后再提交；系统不会自动替你选中。</p><Button className="h-11 w-full" disabled={!selectedFoodId || adjusting} onClick={() => void submitFoodCandidate()} type="button">{adjusting ? '正在提交…' : '提交选择'}</Button></section></> : null}
     <footer className="pb-10 text-center text-xs leading-5 text-balance text-muted-foreground">餐单营养为 AI 估算，仅供普通饮食参考，不替代医疗建议。</footer>
   </section>
 }

@@ -56,7 +56,7 @@ class NutritionToolAdapter(Protocol):
     """The graph's complete nutrition authority; it never receives a Repository."""
 
     def retrieve_personal_context(
-        self, *, user_id: uuid.UUID, query: str, catalog_version: str | None = None
+        self, *, user_id: uuid.UUID, query: str
     ) -> list[RetrievedContextItem]: ...
 
     def capture_explicit_preferences(
@@ -184,7 +184,7 @@ class SessionNutritionToolAdapter:
         self._memory_provider = memory_provider
         self._tracing = tracing or DisabledTracingRuntime()
 
-    def retrieve_personal_context(self, *, user_id: uuid.UUID, query: str, catalog_version: str | None = None) -> list[RetrievedContextItem]:
+    def retrieve_personal_context(self, *, user_id: uuid.UUID, query: str) -> list[RetrievedContextItem]:
         from app.memory.providers import FakeMemoryProvider
         from app.memory.repository import SqlAlchemyMemoryLedgerRepository
         from app.memory.service import MemoryService
@@ -197,7 +197,10 @@ class SessionNutritionToolAdapter:
                 repository=SqlAlchemyMemoryLedgerRepository(session),
                 provider=self._memory_provider if self._memory_provider is not None else FakeMemoryProvider(),
             )
-            return PersonalContextService(memory_service=memory_service, repository=SqlAlchemyRetrievalRepository(session)).retrieve(user_id=user_id, query=query, catalog_version=catalog_version)
+            context = PersonalContextService(
+                memory_service=memory_service, repository=SqlAlchemyRetrievalRepository(session)
+            )
+            return context.retrieve(user_id=user_id, query=query)
         finally:
             session.close()
 

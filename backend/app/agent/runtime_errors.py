@@ -9,7 +9,9 @@ from typing import Literal
 RuntimeFailureStage = Literal["checkpoint_load", "context_retrieval", "preference_capture", "graph_execution"]
 
 
-@dataclass(frozen=True, slots=True)
+# contextlib restores __traceback__ when an exception crosses a tracing span.
+# Freezing this exception would replace the original stage with a TypeError.
+@dataclass(slots=True, eq=False)
 class AgentRuntimeStageError(Exception):
     """Expose only a controlled stage and exception class, never exception text."""
 

@@ -1,0 +1,4 @@
+/* Hide only live server times during capture. A rectangular mask would cover the dialog above them. */
+[data-testid="session-dates"] dd {
+  visibility: hidden;
+}

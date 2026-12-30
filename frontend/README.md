@@ -32,9 +32,11 @@ npm run verify:production-bundle
 单独构建用 `npm run build`。浏览器测试还需要后端和管理端依赖、Docker 及 Playwright Chromium。首次安装浏览器可用 `npm exec -- playwright install chromium`。下列示例给测试服务分配独立端口，避免占用日常开发进程。
 
 ```bash
-E2E_FRONTEND_PORT=5182 E2E_BACKEND_PORT=8002 E2E_RECORDS_ADMIN_FRONTEND_PORT=5185 \
-  npm run test:e2e -- agent.spec.ts plans.spec.ts records-dashboard.spec.ts
+export E2E_FRONTEND_PORT=5182 E2E_BACKEND_PORT=8002 E2E_RECORDS_ADMIN_FRONTEND_PORT=5185
+npm run test:e2e -- agent.spec.ts safe-stream-progress.spec.ts
+npm run test:e2e -- plans.spec.ts error-recovery.spec.ts
+npm run test:e2e -- records-dashboard.spec.ts
 npm run test:e2e -- --config playwright.clarification.config.ts
 ```
 
-[常规浏览器测试](playwright.config.ts)与[追问专项](playwright.clarification.config.ts)分别准备隔离环境。不要与共用测试库的其他任务并行。涉及真实模型准确度时另看[评测边界](../backend/evals/README.md)。视觉基线有独立的[审批记录](tests/e2e/h5-visual.spec.ts-snapshots/README.md)。
+分析、计划和记录看板用例各自初始化首位管理员，按上面的分组逐条运行。[常规浏览器测试](playwright.config.ts)与[追问专项](playwright.clarification.config.ts)分别准备隔离环境。不要与共用测试库的其他任务并行。涉及真实模型准确度时另看[评测边界](../backend/evals/README.md)。视觉基线有独立的[审批记录](tests/e2e/h5-visual.spec.ts-snapshots/README.md)。

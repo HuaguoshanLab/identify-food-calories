@@ -37,6 +37,5 @@ export const resetPasswordSchema = verificationCodeSchema
 
 export type LoginValues = z.infer<typeof loginSchema>
 export type RegisterValues = z.infer<typeof registerSchema>
-export type VerificationCodeValues = z.infer<typeof verificationCodeSchema>
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>
 export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>

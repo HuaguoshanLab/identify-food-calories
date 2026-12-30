@@ -16,7 +16,6 @@ from app.agent.models import (
     AgentDeletionIntent,
     AgentEvent,
     AgentImage,
-    AgentInvocation,
     AgentLease,
     AgentRun,
     AgentThread,
@@ -30,6 +29,7 @@ from app.agent.state import (
     AgentRuntimeStatus,
     DietPlanningAction,
     DietPlanningState,
+    is_retired_plan_offer,
     MealAgentState,
     StateImageReference,
 )
@@ -49,6 +49,10 @@ class AgentThreadUnavailable(LookupError):
 
 class MealAlreadySaved(ValueError):
     """A confirmed meal must be edited through its record."""
+
+
+class ExpiredPlanChoice(ValueError):
+    """An old client or checkpoint references an offer the catalog no longer supports."""
 
 
 class InvalidMealCorrection(ValueError):
@@ -103,7 +107,6 @@ class PersistedAgentGraph(Protocol):
 GRAPH_VERSION = "meal-agent-graph.v4"
 PROMPT_VERSION = "reasoning-parse.v4"
 TOOL_VERSION = "nutrition-tools-v1"
-VISION_OPERATION_VERSION = "vision-meal.v1"
 DIET_PLANNING_GRAPH_VERSION = "diet-planning-graph.v2"
 DIET_PLANNING_PROMPT_VERSION = "diet-planning-command.v1"
 DIET_PLANNING_TOOL_VERSION = "planning-tools.v2"
@@ -694,35 +697,19 @@ class AgentService:
             if isinstance(state, DietPlanningState) and state.status in {
                 AgentRuntimeStatus.COMPLETED, AgentRuntimeStatus.WAITING_INPUT
             }:
+                if is_retired_plan_offer(state.report):
+                    raise ExpiredPlanChoice
+                # A stale browser can submit an old identity after another tab has moved on.
+                # Do not pass that JSON to preference capture or treat it as fresh feedback.
+                if text.lstrip().startswith("{"):
+                    try:
+                        selection = json.loads(text)
+                    except json.JSONDecodeError:
+                        selection = None
+                    if isinstance(selection, dict) and ("recipe_id" in selection or "candidate_id" in selection):
+                        raise ExpiredPlanChoice
                 if state.status is AgentRuntimeStatus.COMPLETED:
                     return {"feedback": text}
-                if state.pending_recipe_candidates:
-                    try:
-                        candidate = json.loads(text)
-                    except json.JSONDecodeError:
-                        return None
-                    if (
-                        isinstance(candidate, dict)
-                        and set(candidate) == {"recipe_id", "recipe_revision"}
-                        and isinstance(candidate.get("recipe_id"), str)
-                        and type(candidate.get("recipe_revision")) is int
-                        and candidate["recipe_revision"] >= 1
-                    ):
-                        return candidate
-                    return None
-                if state.pending_food_candidates:
-                    try:
-                        candidate = json.loads(text)
-                    except json.JSONDecodeError:
-                        return None
-                    if (
-                        isinstance(candidate, dict)
-                        and set(candidate) == {"candidate_id", "catalog_version"}
-                        and isinstance(candidate.get("candidate_id"), str)
-                        and isinstance(candidate.get("catalog_version"), str)
-                    ):
-                        return candidate
-                    return None
                 if state.report and state.report.get("input_choices"):
                     return {"slot": text.casefold()}
                 return {"feedback": text}
@@ -813,57 +800,6 @@ class AgentService:
             ),
         )
 
-    def prepare_invocation(
-        self,
-        *,
-        run_id: uuid.UUID,
-        user_id: uuid.UUID,
-        node_name: str,
-        item_key: str,
-        input_version: str,
-        operation_version: str,
-        request_hash: str,
-    ) -> AgentInvocation:
-        run = self._repository.get_run_for_user(run_id=run_id, user_id=user_id, for_update=True)
-        if run is None:
-            raise AgentThreadUnavailable("agent run is unavailable")
-        existing = self._repository.get_invocation_for_user_for_update(
-            run_id=run_id,
-            user_id=user_id,
-            node_name=node_name,
-            item_key=item_key,
-            input_version=input_version,
-            operation_version=operation_version,
-            request_hash=request_hash,
-        )
-        if existing is not None:
-            return existing
-        now = self._now()
-        invocation = self._repository.add_invocation(
-            AgentInvocation(
-                id=uuid.uuid4(),
-                thread_id=run.thread_id,
-                run_id=run.id,
-                user_id=user_id,
-                node_name=node_name,
-                item_key=item_key,
-                input_version=input_version,
-                operation_version=operation_version,
-                request_hash=request_hash,
-                runtime_config_version_id=run.runtime_config_version_id,
-                price_cap_snapshot=self._price_cap_snapshot(run.runtime_config_snapshot),
-                status="prepared",
-                attempt=0,
-                cost_usd=Decimal("0"),
-                safe_result_digest=None,
-                failure_code=None,
-                created_at=now,
-                updated_at=now,
-            )
-        )
-        self._commit_or_rollback()
-        return invocation
-
     @staticmethod
     def _validate_runtime_config_snapshot(
         *, version_id: uuid.UUID | None, snapshot: dict[str, object] | None
@@ -880,15 +816,6 @@ class AgentService:
         }
         if set(snapshot) != allowed or any("key" in key or "endpoint" in key for key in snapshot):
             raise ValueError("runtime config snapshot contains unsupported or sensitive fields")
-
-    @staticmethod
-    def _price_cap_snapshot(snapshot: dict[str, object] | None) -> dict[str, object] | None:
-        if snapshot is None:
-            return None
-        return {
-            key: snapshot[key]
-            for key in ("single_call_cap_usd", "period_cap_usd", "input_usd_per_m", "output_usd_per_m")
-        }
 
     def record_validated_image(
         self,
@@ -928,25 +855,6 @@ class AgentService:
         )
         self._commit_or_rollback()
         return image
-
-    def get_image_reference(
-        self, *, thread_id: uuid.UUID, image_id: uuid.UUID, user_id: uuid.UUID
-    ) -> tuple[AgentImage, ValidatedImageReference]:
-        image = self._repository.get_image_for_thread_for_user(
-            thread_id=thread_id, image_id=image_id, user_id=user_id
-        )
-        if image is None or image.deleted_at is not None or image.status not in {"ready", "processing"}:
-            raise AgentThreadUnavailable("agent image is unavailable")
-        return image, ValidatedImageReference(
-            digest_sha256=image.digest_sha256,
-            mime_type=image.mime_type,  # type: ignore[arg-type]
-            width=image.width,
-            height=image.height,
-            byte_size=image.byte_size,
-            locator=image.locator,
-            created_at=image.created_at,
-            expires_at=image.expires_at,
-        )
 
     def get_image_for_run(self, *, run_id: uuid.UUID, user_id: uuid.UUID) -> AgentImage | None:
         """Expose an existing opaque image record only after the run's tenant check."""

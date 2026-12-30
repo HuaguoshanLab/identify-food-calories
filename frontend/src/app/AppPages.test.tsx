@@ -4,13 +4,13 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
+import { App } from '@/App'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { TabHeader } from '@/layouts/TabHeader'
 import { routePaths } from '@/routePaths'
 
 import { AccountDetailsPage } from './AccountDetailsPage'
 import { MePage } from './MePage'
-import { PlaceholderTabPage } from './PlaceholderTabPage'
 import { SessionsDetailsPage } from './SessionsDetailsPage'
 
 function createAuthValue(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
@@ -31,22 +31,39 @@ function createAuthValue(overrides: Partial<AuthContextValue> = {}): AuthContext
   }
 }
 
-describe('honest placeholder tab pages', () => {
-  it.each(['分析', '记录', '计划'] as const)('renders only the locked %s status', (title) => {
+describe('authenticated tabs without meal data', () => {
+  it.each([
+    [routePaths.analyze, '分析这餐', '改为文字描述这餐'],
+    [routePaths.records, '饮食记录', '重新尝试'],
+    [routePaths.plans, '饮食计划', '重新读取'],
+  ] as const)('opens the real %s page without fabricating results', async (path, title, action) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const request = vi.fn(async () => new Response(null, { status: 503 }))
     render(
-      <MemoryRouter>
-        <PlaceholderTabPage title={title} />
+      <MemoryRouter initialEntries={[path]}>
+        <QueryClientProvider client={queryClient}>
+          <AuthContext.Provider value={createAuthValue({ request })}>
+            <App />
+          </AuthContext.Provider>
+        </QueryClientProvider>
       </MemoryRouter>,
     )
 
+    expect(await screen.findByRole('button', { name: action })).toBeEnabled()
     const heading = screen.getByRole('heading', { level: 1, name: title })
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-    expect(screen.getByText('功能即将开放')).toBeInTheDocument()
     expect(heading).toHaveFocus()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByText('功能即将开放')).not.toBeInTheDocument()
+    expect(screen.queryByText(/今日饮食计划|营养分析报告|\d+\s*kcal/)).not.toBeInTheDocument()
     expect(screen.queryByRole('form')).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText(/上传|加载|骨架/i)).not.toBeInTheDocument()
+    if (path === routePaths.analyze) {
+      expect(screen.getByLabelText('拍照上传')).toHaveAttribute('type', 'file')
+      expect(screen.getByLabelText('从相册选择上传')).toHaveAttribute('type', 'file')
+    } else {
+      expect(screen.queryByLabelText(/上传/)).not.toBeInTheDocument()
+    }
+    expect(screen.queryByLabelText(/加载|骨架/i)).not.toBeInTheDocument()
   })
 })
 

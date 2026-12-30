@@ -14,7 +14,6 @@ export type RecordedPlanMeal = z.infer<typeof recordedMealSchema>
 const todaySchema = z.object({ recorded_meals: recordedMealSchema.array().default([]), time_zone: z.string().nullable(), today: z.string().date().nullable(), plan: savedPlanSchema.nullable() }).strict()
 const historySchema = z.object({ items: z.array(summary), next_before: z.string().date().nullable() }).strict()
 export type TodayPlan = z.infer<typeof todaySchema>
-export type SavedPlan = z.infer<typeof savedPlanSchema>
 export const planArchiveKeys = { all: ['saved-plans'] as const, today: ['saved-plans', 'today'] as const, history: ['saved-plans', 'history'] as const, detail: (id: string, version: string | null) => ['saved-plans', id, version] as const }
 
 async function json(response: Response): Promise<unknown> {

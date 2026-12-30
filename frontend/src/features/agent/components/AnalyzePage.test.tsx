@@ -16,6 +16,36 @@ async function useTextInput(user: ReturnType<typeof userEvent.setup>) {
 
 describe('AnalyzePage', () => {
   afterEach(() => window.history.replaceState({}, '', '/'))
+
+  it('处理中断线时原描述只重新读取当前分析，改过的描述仍可单独发起', async () => {
+    const user = userEvent.setup()
+    const id = '11111111-1111-4111-8111-111111111111'
+    const posted: string[] = []
+    let reads = 0
+    const request = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path === '/agent/threads' && init?.method === 'POST') {
+        posted.push(JSON.parse(String(init.body)).input_text)
+        return Response.json({ thread_id: id, revision: 1, status: 'partial' }, { status: 201 })
+      }
+      if (path === '/agent/threads/' + id) reads++
+      return new Response(null, { status: 503 })
+    })
+    renderPage(request)
+    await useTextInput(user)
+    const description = screen.getByLabelText('餐食描述')
+    await user.type(description, '米饭 100 克')
+    await user.click(screen.getByRole('button', { name: '开始分析' }))
+    await waitFor(() => expect(reads).toBe(1))
+    await user.type(description, ' ')
+    await user.click(screen.getByRole('button', { name: '刷新分析进度' }))
+    await waitFor(() => expect(reads).toBe(2))
+    expect(posted).toEqual(['米饭 100 克'])
+    await user.clear(description)
+    await user.type(description, '水煮蛋 50 克')
+    await user.click(screen.getByRole('button', { name: '开始分析' }))
+    expect(posted).toEqual(['米饭 100 克', '水煮蛋 50 克'])
+  })
+
   it('points out only the suggested estimate and allows a report without a clarification', async () => {
     const user = userEvent.setup()
     const threadId = '11111111-1111-4111-8111-111111111111'

@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Literal, Protocol
 
 
-ContextSource = Literal["preference", "meal_history", "nutrition_knowledge"]
+ContextSource = Literal["preference", "meal_history"]
 
 
 @dataclass(frozen=True, slots=True)

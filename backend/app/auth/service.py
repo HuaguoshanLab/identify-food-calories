@@ -32,9 +32,6 @@ from app.auth.security import (
 )
 
 
-VERIFICATION_EXPIRY = timedelta(minutes=10)
-RESEND_COOLDOWN = timedelta(seconds=60)
-MAX_VERIFICATION_ATTEMPTS = 5
 SESSION_EXPIRY = timedelta(days=30)
 LOGIN_FAILURE_THRESHOLD = 5
 LOGIN_ATTEMPT_WINDOW = timedelta(minutes=5)

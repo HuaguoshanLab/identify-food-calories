@@ -92,3 +92,16 @@ def test_weekly_review_uses_distinct_compiled_state_graph_nodes() -> None:
     assert ("prepare_retry", "call_provider") in {
         (edge.source, edge.target) for edge in drawable.edges
     }
+
+
+@pytest.mark.parametrize("kind,code,expected", [
+    ("TRANSIENT", "PROVIDER_TRANSIENT_FAILURE", "PROVIDER_TRANSIENT_FAILURE"),
+    ("PERMANENT", "PROVIDER_REQUEST_REJECTED", "PROVIDER_FAILURE"),
+])
+def test_only_known_transient_provider_errors_are_refreshable(kind, code, expected) -> None:
+    case = next(case for case in _cases() if case["id"] == "case-01-sufficient-variety")
+    graph, provider = _graph(case)
+    provider.queue_weekly_review_error(kind=kind, code=code)
+    result = asyncio.run(graph.ainvoke_fixture(case))
+    assert result.code == expected and result.suggestions == ()
+    assert result.model_calls == len(provider.calls) == 1

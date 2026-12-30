@@ -68,7 +68,7 @@ export function RunsPage({ accessToken, initialFilters, onSessionExpired }: Runs
       more={<>
         <FilterText label="图版本" placeholder="输入完整版本" value={filters.graph_version} change={graph_version => change({ graph_version })} />
         <FilterText label="模型（provider:model）" model maxLength={201} placeholder="服务商:模型版本" value={filters.model} change={model => change({ model })} />
-        <FilterText label="失败节点" placeholder="节点名称" value={filters.failure_node} change={failure_node => change({ failure_node })} />
+        <FilterText label="失败阶段或节点" placeholder="输入完整阶段或节点名称" value={filters.failure_node} change={failure_node => change({ failure_node })} />
         <FilterText label="失败码" placeholder="完整失败码" value={filters.failure_code} change={failure_code => change({ failure_code })} />
       </>}>
       <DateFields range={filters} change={change} required />

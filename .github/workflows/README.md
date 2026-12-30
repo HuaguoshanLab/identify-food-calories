@@ -4,9 +4,9 @@
 
 | 范围 | 执行内容 |
 |---|---|
-| [后端](../../backend/README.md) | Ruff、mypy、通过 `tests/run_pg.py` 运行 pytest 和[整份估算离线回归](../../backend/evals/README.md) |
+| [后端](../../backend/README.md) | 核验审批记录、当前依赖和 uv 锁文件，运行 Ruff、mypy、通过 `tests/run_pg.py` 运行 pytest 和[整份估算离线回归](../../backend/evals/README.md) |
 | [用户端](../../frontend/README.md)与[管理后台](../../admin-frontend/README.md) | 安装锁定依赖、类型检查、单测、生产包校验，用户端另跑 ESLint |
-| 浏览器 | 用户端的记录看板、计划与错误恢复、追问专项和餐食分析，以及后台模型策略和管理员操作 |
+| 浏览器 | 用户端的记录看板、计划与错误恢复、追问专项、餐食分析和进度防重，以及后台模型策略和管理员操作 |
 
 [历史食物检索检查](food-search-evaluation.yml)独立运行 `test_food_search_eval_contract.py`，验证已归档的[检索证据](../../backend/evals/food_search/README.md)。它不构建线上索引，也不评价当前整份估算的准确度。
 

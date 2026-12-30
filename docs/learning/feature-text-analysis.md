@@ -16,6 +16,14 @@
 2. [MealAnalysisGraph._meal_parse_node](../../backend/app/agent/graph.py) 把可用数据放入图状态。`_prepared_food_name` 连接做法和食物，例如“水煮”和“煮蛋”合为“水煮蛋”。`_resolve` 只将仍需估算且有重量或份量线索的项目批量发给 `estimate_foods`，要求响应标识与请求一一对应。
 3. [validate_serving](../../backend/app/nutrition/estimates.py) 校验实际份量，`_build_report` 汇总并标记 AI 估算。分析阶段不写正式餐食。
 
+## 已提交但还没显示报告
+
+[AnalyzePage.handleSubmit](../../frontend/src/features/agent/components/AnalyzePage.tsx) 提交描述后保留按钮焦点，请求仍在发送时不接受第二次提交。接口返回 `201` 和 `partial` 说明任务已创建，报告还未生成。此时再次提交原描述（忽略首尾空格）会显示“刷新分析进度”并让 [useAgentEventStream](../../frontend/src/features/agent/stream/useAgentEventStream.ts) 重新读取同一会话，避免重复创建分析、再次调用模型。
+
+这个判断只使用当前页面内存里的文字和会话标识。改写描述可主动创建另一条分析。收到追问、完成或失败状态后，页面退出这次等待。它不能保证不同设备、多个页面或首次请求未收到响应时的全局去重。
+
+[进度测试](../../frontend/tests/e2e/safe-stream-progress.spec.ts) 延迟真实请求，分别在请求发出前、服务端已接收而报告未显示时按回车，核对只创建一次分析、读取同一会话、焦点保留且最终出现报告。[页面测试](../../frontend/src/features/agent/components/AnalyzePage.test.tsx) 还覆盖读取中断与主动修改描述。
+
 ## 换一种输入
 
 输入“水煮蛋一个，米饭120克，牛奶一杯”时，模型按常见大小估算鸡蛋和牛奶的可食重量。页面将这两项标为估算重量，米饭使用明确写出的 120 克。不同杯型、碗型和做法会影响结果，保存前可修正克重。

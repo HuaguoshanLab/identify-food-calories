@@ -49,7 +49,6 @@ export const runPageSchema = z.object({
 }).strict()
 
 export type AdminRun = z.infer<typeof runSchema>
-export type AdminRunMetrics = z.infer<typeof runMetricsSchema>
 export type RunFilterValues = Readonly<{
   occurred_after?: string
   occurred_before?: string

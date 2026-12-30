@@ -499,3 +499,110 @@ def test_menu_variety_blocks_cosmetic_changes_and_same_day_copies():
     assert repeated_slots((MealHint("dinner", "番茄滑虾配馒头", "炒"),), history) == ["dinner"]
     assert repeated_slots((MealHint("lunch", "香菇豆腐面", "煮"),), history) == []
     assert repeated_slots((history.previous[1],), history, specific_request=True) == ["lunch"]
+
+
+@pytest.mark.parametrize("stage", ["food_clarification", "recipe_clarification"])
+def test_retired_catalog_offer_is_not_resumed_or_replaced_silently(stage):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+    import json
+
+    from starlette.requests import Request
+    from app.agent import api
+    from app.agent.schemas import AgentInputRequest
+    from app.agent.service import AgentService, DIET_PLANNING_GRAPH_VERSION
+
+    food_id = str(uuid.uuid4())
+    food = {
+        "item_id": "planning-substitution", "food_id": food_id,
+        "catalog_version": "catalog-v1", "label": "旧版菜品",
+    }
+    recipe = {
+        "recipe_id": str(uuid.uuid4()), "revision": 2, "food_id": food_id,
+        "catalog_version": "catalog-v1", "display_name": "历史菜谱", "meal_slot": "lunch",
+        "portion_grams": "200", "portion_description": "一份", "method_tags": [], "flavour_tags": [],
+    }
+    is_recipe = stage == "recipe_clarification"
+    offer = {"stage": stage, "message": "请选择", "candidates": [recipe if is_recipe else food]}
+    legacy = _state().model_dump(mode="json") | {
+        "status": "waiting_input", "next_action": "needs_input", "report": offer,
+        "graph_version": DIET_PLANNING_GRAPH_VERSION, "pending_adjustment_intent": "replace",
+        "pending_adjustment_slot": "lunch", "pending_food_candidates": [] if is_recipe else [food],
+        "pending_recipe_candidates": [recipe] if is_recipe else [],
+    }
+    state = DietPlanningState.model_validate(legacy)
+    run = SimpleNamespace(id=state.run_id, status="waiting_input", graph_version=state.graph_version, failure_code=None)
+    thread = SimpleNamespace(id=state.thread_id, revision=3)
+    event = SimpleNamespace(event_type="waiting_input", run_id=run.id, payload={"report": offer})
+    service = AgentService(repository=Mock())
+    service.latest_run_and_events = Mock(return_value=(thread, run, [event]))
+    service.find_reusable_run = Mock(return_value=None)
+    service.create_or_reuse_run = Mock(return_value=run)
+    graph = SimpleNamespace(aget_state=AsyncMock(return_value=state))
+    runtime = SimpleNamespace(graph=SimpleNamespace(for_kind=Mock(return_value=graph)))
+    request = Request({"type": "http", "app": SimpleNamespace(state=SimpleNamespace(agent_runtime=runtime))})
+    snapshot = api._snapshot(service, thread_id=thread.id, user_id=state.user_id)
+    assert snapshot.status.value == "terminal"
+    assert snapshot.report == {"stage": "needs_input", "message": "旧版换餐选项已失效。"}
+    assert food_id not in snapshot.model_dump_json()
+    assert event.payload["report"] == offer
+    selection = ({"recipe_id": recipe["recipe_id"], "recipe_revision": 2} if is_recipe
+                 else {"candidate_id": food_id, "catalog_version": "catalog-v1"})
+    response = asyncio.run(api.submit_agent_input(
+        thread_id=thread.id, payload=AgentInputRequest(kind="description", text=json.dumps(selection)),
+        request=request, principal=state.user_id, service=service,
+    ))
+    assert response.status_code == 409
+    assert json.loads(response.body)["error"]["code"] == "PLAN_CHOICE_EXPIRED"
+    service.create_or_reuse_run.assert_not_called()
+    assert "pending_recipe_candidates" not in state.model_dump()
+    assert "pending_food_candidates" not in state.model_dump()
+
+
+def test_v1_offer_expires_before_loading_an_incompatible_checkpoint_and_only_for_its_run():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from starlette.requests import Request
+    from app.agent import api
+    from app.agent.schemas import AgentInputRequest
+    from app.agent.service import AgentService
+
+    user_id = uuid.uuid4()
+    thread = SimpleNamespace(id=uuid.uuid4(), revision=2)
+    run = SimpleNamespace(id=uuid.uuid4(), status="waiting_input", graph_version="diet-planning-graph.v1", failure_code=None)
+    event = SimpleNamespace(
+        event_type="needs_input", run_id=run.id,
+        payload={"report": {"stage": "food_clarification", "candidates": [{"label": "历史选项"}]}},
+    )
+    service = AgentService(repository=Mock())
+    service.latest_run_and_events = Mock(return_value=(thread, run, [event]))
+    graph = Mock()
+    graph.for_kind.side_effect = AssertionError("must not open the meal graph for a retired plan")
+    app = SimpleNamespace(state=SimpleNamespace(agent_runtime=SimpleNamespace(graph=graph)))
+    response = asyncio.run(api.submit_agent_input(
+        thread_id=thread.id, payload=AgentInputRequest(kind="description", text="旧选项"),
+        request=Request({"type": "http", "app": app}), principal=user_id, service=service,
+    ))
+    assert response.status_code == 409 and b"PLAN_CHOICE_EXPIRED" in response.body
+    graph.for_kind.assert_not_called()
+
+    # A newer run has started, but its report event has not been persisted yet.
+    run.id = uuid.uuid4()
+    snapshot = api._snapshot(service, thread_id=thread.id, user_id=user_id)
+    assert snapshot.status.value == "waiting" and snapshot.report is None
+
+
+def test_v1_empty_candidates_decode_without_writing_retired_fields_or_accepting_unknown_keys():
+    from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+
+    codec = JsonPlusSerializer(pickle_fallback=False, allowed_msgpack_modules=None)
+    original = _state()
+    old = original.model_dump() | {"pending_food_candidates": (), "pending_recipe_candidates": ()}
+    loaded = DietPlanningState.model_validate(codec.loads_typed(codec.dumps_typed(old)))
+    assert loaded == original
+    assert not {"pending_food_candidates", "pending_recipe_candidates"} & loaded.model_dump().keys()
+    with pytest.raises(ValidationError):
+        DietPlanningState.model_validate(old | {"unrecognized_field": True})
+    with pytest.raises(ValidationError):
+        DietPlanningState.model_validate(old | {"pending_recipe_candidates": [{"untrusted": True}]})

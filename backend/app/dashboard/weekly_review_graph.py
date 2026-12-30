@@ -186,6 +186,8 @@ class WeeklyReviewGraph:
             update: dict[str, object] = {"model_calls": calls + 1}
             if error.kind is ProviderFailureKind.OUTCOME_UNKNOWN:
                 update["failure_code"] = "PROVIDER_OUTCOME_UNKNOWN"
+            elif error.kind is ProviderFailureKind.TRANSIENT:
+                update["failure_code"] = "PROVIDER_TRANSIENT_FAILURE"
             elif error.code == "PROVIDER_SCHEMA_INVALID" and state["attempt"] == 0:
                 update["failure_code"] = "RETRY_SCHEMA"
             else:

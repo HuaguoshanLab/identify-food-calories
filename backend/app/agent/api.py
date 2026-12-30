@@ -23,7 +23,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.exc import OperationalError
 
 from app.agent.graph import AgentRuntime
-from app.agent.models import AgentRun
+from app.agent.models import AgentEvent, AgentRun
 from app.agent.repository import SqlAlchemyAgentRepository
 from app.agent.schemas import (
     AgentCommandAcceptedResponse,
@@ -38,10 +38,14 @@ from app.agent.schemas import (
     SafeStreamStage,
     SafeStreamStageEvent,
 )
-from app.agent.service import InvalidMealCorrection, MealAlreadySaved, AgentRuntimeAdmissionDenied, DIET_PLANNING_GRAPH_VERSION, AgentCommandConflict, AgentLeaseUnavailable, AgentService, AgentThreadUnavailable, PersistedAgentGraph, RetentionPolicy, safe_meal_stream_stage
+from app.agent.service import (
+    DIET_PLANNING_GRAPH_VERSION, AgentCommandConflict, AgentLeaseUnavailable,
+    AgentRuntimeAdmissionDenied, AgentService, AgentThreadUnavailable, ExpiredPlanChoice,
+    InvalidMealCorrection, MealAlreadySaved, PersistedAgentGraph, RetentionPolicy, safe_meal_stream_stage,
+)
 from app.admin.repository import SqlAlchemyAdminRepository
 from app.admin.service import AdminService
-from app.agent.state import AgentGraphKind, StateImageReference
+from app.agent.state import AgentGraphKind, StateImageReference, is_retired_plan_offer
 from app.agent.supervisor import PostgresLeaseSupervisor
 from app.agent.weight import InvalidWeightInput
 from app.core.tracing import DisabledTracingRuntime, TraceOperation, trace_operation
@@ -140,12 +144,13 @@ def _status(run_status: str | None) -> AgentThreadStatus:
     }.get(run_status or "", AgentThreadStatus.PARTIAL)
 
 
-def _snapshot(service: AgentService, *, thread_id: uuid.UUID, user_id: uuid.UUID) -> AgentThreadSnapshot:
-    thread, run, events = service.latest_run_and_events(thread_id=thread_id, user_id=user_id)
-    report: dict[str, object] | None = None
+_EXPIRED_CHOICE_MESSAGE = "旧版换餐选项已失效。"
+
+
+def _latest_report(run: AgentRun | None, events: list[AgentEvent]) -> dict[str, object] | None:
     for event in reversed(events):
         # Another tab can start a correction between the run and event reads.
-        if run is not None and run.status == "completed" and event.run_id != run.id:
+        if run is not None and run.status in {"completed", "waiting_input"} and event.run_id != run.id:
             continue
         candidate = event.payload.get("report")
         if event.event_type in {
@@ -157,8 +162,22 @@ def _snapshot(service: AgentService, *, thread_id: uuid.UUID, user_id: uuid.UUID
             "retryable",
             "terminal",
         } and isinstance(candidate, dict):
-            report = candidate
-            break
+            return candidate
+    return None
+
+
+def _expired_choice_error() -> JSONResponse:
+    return _error(status.HTTP_409_CONFLICT, "PLAN_CHOICE_EXPIRED", _EXPIRED_CHOICE_MESSAGE + "请重新生成今日计划。")
+
+
+def _snapshot(service: AgentService, *, thread_id: uuid.UUID, user_id: uuid.UUID) -> AgentThreadSnapshot:
+    thread, run, events = service.latest_run_and_events(thread_id=thread_id, user_id=user_id)
+    report = _latest_report(run, events)
+    if run is not None and run.status == "waiting_input" and is_retired_plan_offer(report):
+        return AgentThreadSnapshot(
+            thread_id=thread.id, revision=thread.revision, status=AgentThreadStatus.TERMINAL,
+            report={"stage": "needs_input", "message": _EXPIRED_CHOICE_MESSAGE},
+        )
     if report is not None and run is not None and run.status == "completed" and run.graph_version != DIET_PLANNING_GRAPH_VERSION:
         report = service.meal_report_with_record(run=run, report=report)
     return AgentThreadSnapshot(
@@ -481,7 +500,7 @@ async def upload_agent_meal_image(
         safety = cast(ImageSafetyService, runtime.image_safety)
         reference = await safety.validate_and_store_async(content=content, declared_mime=image.content_type)
     except ImageValidationError as error:
-        return _error(status.HTTP_422_UNPROCESSABLE_ENTITY, error.code, error.safe_message)
+        return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, error.code, error.safe_message)
     finally:
         await image.close()
 
@@ -562,9 +581,13 @@ async def submit_agent_input(
     service: AgentService = Depends(get_agent_service),
 ) -> AgentCommandAcceptedResponse | JSONResponse:
     try:
-        _thread, latest, _events = await service.run_sync(partial(service.latest_run_and_events, thread_id=thread_id, user_id=principal))
+        _thread, latest, events = await service.run_sync(partial(service.latest_run_and_events, thread_id=thread_id, user_id=principal))
     except AgentThreadUnavailable:
         raise _unavailable() from None
+    # The earliest catalog offers predate the current planning graph version.
+    # Reject them from the tenant-scoped ledger before selecting a checkpoint decoder.
+    if latest is not None and latest.status == "waiting_input" and is_retired_plan_offer(_latest_report(latest, events)):
+        return _expired_choice_error()
     runtime = _runtime(request)
     planning_thread = latest is not None and latest.graph_version == DIET_PLANNING_GRAPH_VERSION
     # Existing clients without a key retain legacy replay behaviour. New clients
@@ -619,6 +642,9 @@ async def submit_agent_input(
         except InvalidWeightInput as error:
             operation_trace.update(output={"status": "invalid_input"})
             return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "INVALID_WEIGHT", str(error))
+        except ExpiredPlanChoice:
+            operation_trace.update(output={"status": "invalid_input"})
+            return _expired_choice_error()
         except InvalidMealCorrection:
             operation_trace.update(output={"status": "invalid_input"})
             return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "INVALID_CORRECTION", "请检查要修改的食物和名称，刷新分析结果后重试。")

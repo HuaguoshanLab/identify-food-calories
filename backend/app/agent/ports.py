@@ -11,7 +11,6 @@ from app.agent.models import (
     AgentDeletionIntent,
     AgentEvent,
     AgentImage,
-    AgentInvocation,
     AgentLease,
     AgentRun,
     AgentThread,
@@ -69,28 +68,10 @@ class AgentRepository(Protocol):
         self, *, thread_id: uuid.UUID, user_id: uuid.UUID
     ) -> AgentRun | None: ...
 
-    def get_invocation_for_user_for_update(
-        self,
-        *,
-        run_id: uuid.UUID,
-        user_id: uuid.UUID,
-        node_name: str,
-        item_key: str,
-        input_version: str,
-        operation_version: str,
-        request_hash: str,
-    ) -> AgentInvocation | None: ...
-
-    def add_invocation(self, invocation: AgentInvocation) -> AgentInvocation: ...
-
     def add_image(self, image: AgentImage) -> AgentImage: ...
 
     def get_image_for_user(
         self, *, image_id: uuid.UUID, user_id: uuid.UUID, for_update: bool = False
-    ) -> AgentImage | None: ...
-
-    def get_image_for_thread_for_user(
-        self, *, thread_id: uuid.UUID, image_id: uuid.UUID, user_id: uuid.UUID, for_update: bool = False
     ) -> AgentImage | None: ...
 
     def get_image_for_run_for_user(

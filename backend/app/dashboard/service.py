@@ -13,10 +13,10 @@ from collections import defaultdict
 from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from typing import Any, Protocol
+from typing import Literal, Protocol
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from app.dashboard.ports import DashboardTimezoneReadPort, PlanningCompletionTargetPort
+from app.dashboard.ports import DashboardTimezoneReadPort, PlanningCompletionTargetPort, WeeklyReviewCache
 from app.dashboard.schemas import (
     DashboardDaySummary,
     DashboardHistoryCursor,
@@ -28,7 +28,9 @@ from app.dashboard.schemas import (
     DashboardOverview,
     WeeklyReviewPublicResponse,
 )
-from app.dashboard.weekly_review_dto import WeeklyReviewCacheKey, WeeklyReviewFacts, WeeklyReviewResponse
+from app.dashboard.weekly_review import WeeklyReviewRuntime
+from app.dashboard.weekly_review_dto import WeeklyReviewCacheKey, WeeklyReviewFacts
+from app.dashboard.weekly_review_graph import GRAPH_VERSION, PROMPT_VERSION, SCHEMA_VERSION
 
 
 class DashboardAggregate(Protocol):
@@ -156,40 +158,23 @@ class DashboardService:
 class WeeklyReviewService:
     """Facts-first cache orchestration; model work begins only after deterministic coverage gates."""
 
-    def __init__(self, *, repository: DashboardRepository, cache_repository: Any, provider, public_runner: Callable[[WeeklyReviewFacts, date], object] | None = None, now: Callable[[], datetime] | None = None, graph_version: str = "weekly-review-graph-v1", prompt_version: str = "weekly-review-prompt-v1", schema_version: str = "weekly-review-schema-v1", runtime_config_version: str = "weekly-review-runtime-v1") -> None:
-        self._repository, self._cache_repository, self._provider = repository, cache_repository, provider
-        self._public_runner = public_runner
+    def __init__(
+        self, *, repository: DashboardRepository, cache_repository: WeeklyReviewCache,
+        admit: Callable[[], WeeklyReviewRuntime | None],
+        commit: Callable[[], None], rollback: Callable[[], None],
+        now: Callable[[], datetime] | None = None,
+        graph_version: str = GRAPH_VERSION, prompt_version: str = PROMPT_VERSION,
+        schema_version: str = SCHEMA_VERSION,
+    ) -> None:
+        self._repository = repository
+        self._cache_repository = cache_repository
+        self._admit = admit
+        self._commit = commit
+        self._rollback = rollback
         self._now = now or (lambda: datetime.now(UTC))
-        self._versions = (graph_version, prompt_version, schema_version, runtime_config_version)
-
-    def get_weekly_review(self, *, user_id: uuid.UUID, week_start: date | None = None) -> WeeklyReviewResponse:
-        _today, start = self._review_window(user_id=user_id, week_start=week_start)
-        facts = self._facts(user_id=user_id, week_start=start)
-        if facts.coverage_days < 4 or facts.meal_count < 8:
-            return WeeklyReviewResponse(facts=facts, abstention_code="INSUFFICIENT_COVERAGE")
-        key = WeeklyReviewCacheKey(user_id=user_id, week_start=start, facts_digest=_facts_digest(facts), graph_version=self._versions[0], prompt_version=self._versions[1], schema_version=self._versions[2], runtime_config_version=self._versions[3])
-        cached = self._get_cached(key)
-        if cached is not None:
-            return WeeklyReviewResponse(facts=facts, cache_key=key, advice=cached)
-        claimer = getattr(self._cache_repository, "claim_weekly_review", None)
-        if claimer is not None:
-            result, owns_claim = claimer(key=key, now=self._now())
-            if not owns_claim:
-                if result.status == "completed":
-                    return WeeklyReviewResponse(facts=facts, cache_key=key, advice=result.advice)
-                return WeeklyReviewResponse(facts=facts, cache_key=key, abstention_code="OUTCOME_UNKNOWN")
-            try:
-                advice = _safe_advice(self._provider(facts))
-            except Exception:
-                self._cache_repository.mark_weekly_review_outcome_unknown(result=result, now=self._now())
-                return WeeklyReviewResponse(facts=facts, cache_key=key, abstention_code="OUTCOME_UNKNOWN")
-            finalized = self._cache_repository.finalize_weekly_review(result=result, advice=advice, result_digest=_digest(advice), now=self._now())
-            return WeeklyReviewResponse(facts=facts, cache_key=key, advice=finalized.advice)
-        try:
-            advice = _safe_advice(self._provider(facts))
-        except Exception:
-            return WeeklyReviewResponse(facts=facts, cache_key=key, abstention_code="OUTCOME_UNKNOWN")
-        return WeeklyReviewResponse(facts=facts, cache_key=key, advice=self._save_cached(key=key, advice=advice))
+        self._graph_version = graph_version
+        self._prompt_version = prompt_version
+        self._schema_version = schema_version
 
     @traced("weekly.run")
     def get_public_weekly_review(
@@ -200,9 +185,9 @@ class WeeklyReviewService:
         Refresh deliberately keeps the same cache key. It can only re-attempt a transient
         service failure; it never turns insufficient coverage into a Provider request.
         """
-        del refresh
         today, start = self._review_window(user_id=user_id, week_start=week_start)
-        facts = self._facts(user_id=user_id, week_start=start)
+        facts = self._facts(user_id=user_id, week_start=start, today=today)
+
         def response(status: str, suggestions: tuple[str, ...] = ()) -> WeeklyReviewPublicResponse:
             return WeeklyReviewPublicResponse.model_validate(
                 {
@@ -218,40 +203,87 @@ class WeeklyReviewService:
         if facts.coverage_days < 4 or facts.meal_count < 8:
             return response("insufficient_coverage")
 
-        key = WeeklyReviewCacheKey(
-            user_id=user_id, week_start=start, facts_digest=_facts_digest(facts),
-            graph_version=self._versions[0], prompt_version=self._versions[1],
-            schema_version=self._versions[2], runtime_config_version=self._versions[3],
-        )
-        cached = self._get_cached(key)
-        if cached is not None:
-            suggestions = _decode_suggestions(cached)
-            if suggestions is not None:
-                return response("success", suggestions)
-
-        if self._public_runner is None:
-            return response("retryable_error")
+        # Freeze admission and the matching claim, then release both locks before model work.
         try:
-            result = self._public_runner(facts, today)
+            runtime = self._admit()
+            if runtime is None:
+                self._rollback()
+                return response("safety_abstain")
+            key = WeeklyReviewCacheKey(
+                user_id=user_id, week_start=start, facts_digest=_facts_digest(facts),
+                graph_version=self._graph_version, prompt_version=self._prompt_version,
+                schema_version=self._schema_version, runtime_config_version=runtime.version,
+            )
+            entry, owns_claim = self._cache_repository.claim_weekly_review(
+                key=key, now=self._now(), refresh=refresh
+            )
+            self._commit()
         except Exception:
-            return response("retryable_error")
+            self._rollback()
+            raise
+        if not owns_claim:
+            if entry.status == "completed" and entry.advice and _digest(entry.advice) == entry.result_digest:
+                cached = _decode_suggestions(entry.advice)
+                if cached is not None:
+                    return response("success", cached)
+            if entry.status == "abstained" and entry.abstention_code == "PROVIDER_TRANSIENT_FAILURE":
+                return response("retryable_error")
+            if entry.status == "running" and self._now() - entry.updated_at < timedelta(minutes=1):
+                return response("retryable_error")
+            # A process can die after submitting a request. Age alone never authorizes replay.
+            return response("safety_abstain")
 
-        code = getattr(result, "code", "")
-        suggestions = tuple(item for item in getattr(result, "suggestions", ()) if isinstance(item, str))
-        if code == "COMPLETED" and 1 <= len(suggestions) <= 3:
-            serialized = json.dumps(suggestions, ensure_ascii=False, separators=(",", ":"))
-            saved = self._save_cached(key=key, advice=serialized)
-            decoded = _decode_suggestions(saved)
-            if decoded is not None:
-                return response("success", decoded)
-        if code in {"PROVIDER_FAILURE", "WEEKLY_REVIEW_TIMEOUT"}:
-            return response("retryable_error")
-        return response("safety_abstain")
+        status: Literal["completed", "abstained", "outcome_unknown"] = "outcome_unknown"
+        advice = None
+        abstention_code = None
+        public_result = response("safety_abstain")
+        try:
+            result = runtime.run(facts, key.facts_digest)
+        except Exception:
+            # An exception may follow a charge. Keep the claim and suppress raw errors.
+            result = None
+        if result is not None and result.code not in {"PROVIDER_OUTCOME_UNKNOWN", "WEEKLY_REVIEW_TIMEOUT"}:
+            status = "abstained"
+            abstention_code = "SAFETY_ABSTAIN"
+            if result.code == "PROVIDER_TRANSIENT_FAILURE":
+                abstention_code = result.code
+                public_result = response("retryable_error")
+            elif result.code == "COMPLETED":
+                serialized = json.dumps(result.suggestions, ensure_ascii=False, separators=(",", ":"))
+                decoded = _decode_suggestions(serialized)
+                if decoded is not None:
+                    status = "completed"
+                    advice = serialized
+                    abstention_code = None
+                    public_result = response("success", decoded)
+        try:
+            self._cache_repository.finalize_weekly_review(
+                user_id=user_id, result_id=entry.id, now=self._now(), status=status,
+                advice=advice, abstention_code=abstention_code,
+                result_digest=_digest(advice) if advice else key.facts_digest,
+            )
+            self._commit()
+        except Exception:
+            self._rollback()
+            raise
+        return public_result
 
-    def _facts(self, *, user_id: uuid.UUID, week_start: date) -> WeeklyReviewFacts:
+    def _facts(self, *, user_id: uuid.UUID, week_start: date, today: date) -> WeeklyReviewFacts:
         rows = self._repository.get_daily_aggregates(user_id=user_id, start_date=week_start, end_date=week_start + timedelta(days=6))
-        totals = DashboardNutritionTotals(energy_kcal=sum((row.totals.energy_kcal for row in rows), start=Decimal("0")), protein_g=sum((row.totals.protein_g for row in rows), start=Decimal("0")), fat_g=sum((row.totals.fat_g for row in rows), start=Decimal("0")), carbohydrate_g=sum((row.totals.carbohydrate_g for row in rows), start=Decimal("0")))
-        return WeeklyReviewFacts(week_start=week_start, coverage_days=len(rows), meal_count=sum(row.meal_count for row in rows), totals=totals, approved_patterns=tuple(f"MEALS_LOGGED_{row.consumed_local_date.isoformat()}" for row in rows if row.meal_count > 0))
+        totals = DashboardNutritionTotals(
+            energy_kcal=sum((row.totals.energy_kcal for row in rows), start=Decimal("0")),
+            protein_g=sum((row.totals.protein_g for row in rows), start=Decimal("0")),
+            fat_g=sum((row.totals.fat_g for row in rows), start=Decimal("0")),
+            carbohydrate_g=sum((row.totals.carbohydrate_g for row in rows), start=Decimal("0")),
+        )
+        return WeeklyReviewFacts(
+            week_start=week_start,
+            week_kind="current_to_date" if week_start + timedelta(days=6) >= today else "completed",
+            coverage_days=len(rows), meal_count=sum(row.meal_count for row in rows), totals=totals,
+            approved_patterns=tuple(
+                f"MEALS_LOGGED_{row.consumed_local_date.isoformat()}" for row in rows if row.meal_count > 0
+            ),
+        )
 
     def _review_window(self, *, user_id: uuid.UUID, week_start: date | None) -> tuple[date, date]:
         today = _local_dashboard_today(repository=self._repository, user_id=user_id, now=self._now)
@@ -260,21 +292,6 @@ class WeeklyReviewService:
         if week_start is not None and (start.weekday() != 0 or start >= current_start):
             raise WeeklyReviewWeekStartInvalid("weekly review must use a completed local Monday")
         return today, start
-
-    def _get_cached(self, key: WeeklyReviewCacheKey) -> str | None:
-        getter = getattr(self._cache_repository, "get_completed", None) or getattr(self._cache_repository, "get_completed_weekly_review", None)
-        if getter is None:
-            return None
-        value = getter(key=key)
-        return value if isinstance(value, str) else (value.advice if value is not None else None)
-
-    def _save_cached(self, *, key: WeeklyReviewCacheKey, advice: str) -> str:
-        saver = getattr(self._cache_repository, "save_completed", None)
-        if saver is not None:
-            value = saver(key=key, advice=advice, agent_run_id=None)
-            return value if isinstance(value, str) else value.advice
-        value = self._cache_repository.save_completed_weekly_review(key=key, advice=advice, result_digest=_digest(advice), now=self._now(), agent_run_id=None)
-        return value.advice
 
 
 def _days(start: date, end: date) -> tuple[date, ...]:
@@ -313,13 +330,9 @@ def _digest(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
-def _safe_advice(value: object) -> str:
-    if not isinstance(value, str) or not value.strip() or len(value.strip()) > 500:
-        raise ValueError("weekly review provider response is not a safe advice string")
-    return value.strip()
-
-
 def _decode_suggestions(value: str) -> tuple[str, ...] | None:
+    if len(value) > 500:
+        return None
     try:
         decoded = json.loads(value)
     except (TypeError, ValueError):

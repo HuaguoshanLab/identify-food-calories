@@ -1,7 +1,7 @@
 """Validate pinned supply-chain evidence without executing a scanner from PATH.
 
-This gate intentionally accepts evidence only.  It never downloads packages or
-executes ``slopcheck``: a visible executable is not proof of its provenance.
+Validate the original evidence as a whole, then check its active pins against
+the repository manifests. No scanner, package manager or network is invoked.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 
 
 SCHEMA_VERSION = "supply-chain-evidence/v1"
-APPROVED_PACKAGES: tuple[tuple[str, str, str], ...] = (
+EVIDENCE_PACKAGES: tuple[tuple[str, str, str], ...] = (
     ("fastapi", "pypi", "0.137.0"),
     ("langgraph", "pypi", "1.2.11"),
     ("langgraph-checkpoint-postgres", "pypi", "3.1.2"),
@@ -41,7 +41,9 @@ SCANNER_IDENTITY: dict[str, str] = {
 }
 
 SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
-EXPECTED_PACKAGE_SET = set(APPROVED_PACKAGES)
+# Removing records from the original reviewed manifest would invalidate its hash.
+RETIRED_PACKAGES = {("pgvector", "pypi", "0.5.0"), ("promptfoo", "npm", "0.122.0")}
+ACTIVE_PACKAGES = set(EVIDENCE_PACKAGES) - RETIRED_PACKAGES
 PACKAGE_FIELDS = {
     "name",
     "ecosystem",
@@ -61,90 +63,116 @@ class ValidationError(ValueError):
     """The evidence cannot authorize an install."""
 
 
-LOCK_HEADER = "# food-agent direct dependency lock v1"
+class LockValidationError(ValidationError):
+    """A lock no longer represents the project's exact direct dependency pins."""
 
 
-class LockValidationError(ValueError):
-    """The direct-dependency lock no longer represents the approved manifest."""
-
-
-def _direct_dependencies(pyproject: Path) -> set[str]:
+def _read_toml(path: Path) -> dict[str, Any]:
     try:
-        document = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+        return tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as error:
-        raise LockValidationError(f"cannot read {pyproject}: {error}") from error
-
-    project = _as_object(document.get("project"), "pyproject.project")
-    dependencies = project.get("dependencies", [])
-    optional = project.get("optional-dependencies", {})
-    if not isinstance(dependencies, list) or not isinstance(optional, dict):
-        raise LockValidationError("pyproject dependencies must use the pinned list shape")
-    values = [*dependencies]
-    for group in optional.values():
-        if not isinstance(group, list):
-            raise LockValidationError("optional dependency groups must be lists")
-        values.extend(group)
-    if any(not isinstance(value, str) or "==" not in value for value in values):
-        raise LockValidationError("direct dependencies must be exact pins")
-    return set(values)
+        raise LockValidationError(f"cannot read {path}: {error}") from error
 
 
-def check_lock(pyproject: Path, lock: Path) -> None:
-    """Reject lock metadata that drifts from direct, exact dependency pins."""
+def _direct_pins(values: object, marker: str | None = None) -> list[dict[str, object]]:
+    if not isinstance(values, list):
+        raise LockValidationError("dependency groups must be lists")
+    pins = []
+    for dependency in values:
+        match = re.fullmatch(r"([\w.-]+)(?:\[([\w.,-]+)\])?==([\w.+!-]+)", str(dependency))
+        if not match:
+            raise LockValidationError("direct dependencies must be exact pins")
+        name, extras, version = match.groups()
+        pin: dict[str, object] = {"name": re.sub(r"[-_.]+", "-", name.lower()), "specifier": "==" + version}
+        if extras:
+            pin["extras"] = sorted(extras.split(","))
+        if marker:
+            pin["marker"] = marker
+        pins.append(pin)
+    return sorted(pins, key=lambda entry: str(entry["name"]))
 
-    try:
-        lines = lock.read_text(encoding="utf-8").splitlines()
-    except OSError as error:
-        raise LockValidationError(f"cannot read {lock}: {error}") from error
-    if not lines or lines[0] != LOCK_HEADER:
-        raise LockValidationError("lock header is not the pinned supply-chain contract")
 
-    expected = _direct_dependencies(pyproject)
-    for dependency in expected:
-        if dependency in lines:
-            raise LockValidationError(f"{dependency} is missing a SHA-256 lock hash")
-    declared = {
-        line.removeprefix("# direct-dependency: ")
-        for line in lines
-        if line.startswith("# direct-dependency: ")
-    }
-    if declared != expected:
+def _locked_packages(packages: list[dict[str, Any]]) -> set[tuple[str, str]]:
+    """Check every remote artifact, including transitive and platform-specific wheels."""
+    versions = set()
+    for package in packages:
+        name = _as_string(package.get("name"), "package.name")
+        version = _as_string(package.get("version"), "package.version")
+        source = _as_object(package.get("source"), "package.source")
+        _validate_https_url(source.get("registry"), f"{name}.registry")
+        wheels = package.get("wheels", [])
+        if not isinstance(wheels, list):
+            raise LockValidationError(f"{name} wheels must be a list")
+        artifacts = ([package["sdist"]] if "sdist" in package else []) + wheels
+        if not artifacts:
+            raise LockValidationError(f"{name} has no SHA-256 locked artifacts")
+        for artifact in artifacts:
+            item = _as_object(artifact, f"{name}.artifact")
+            _validate_https_url(item.get("url"), f"{name}.url")
+            if not re.fullmatch(r"sha256:[a-f0-9]{64}", str(item.get("hash"))):
+                raise LockValidationError(f"{name} is missing a valid SHA-256 lock hash")
+        versions.add((name, version))
+    return versions
+
+
+def check_lock(pyproject: Path, lock: Path) -> set[tuple[str, str]]:
+    """Match direct pins, extras and dependency groups to uv's editable project metadata."""
+    manifest = _read_toml(pyproject)
+    project = _as_object(manifest.get("project"), "pyproject.project")
+    required = _direct_pins(project.get("dependencies", []))
+    optional = _as_object(project.get("optional-dependencies", {}), "optional-dependencies")
+    for group, entries in optional.items():
+        required.extend(_direct_pins(entries, f"extra == '{group}'"))
+    groups = _as_object(manifest.get("dependency-groups", {}), "dependency-groups")
+    development = {group: _direct_pins(entries) for group, entries in groups.items()}
+
+    packages = _read_toml(lock).get("package")
+    if not isinstance(packages, list) or not all(isinstance(item, dict) for item in packages):
+        raise LockValidationError("uv.lock must contain a package list")
+    roots = [item for item in packages if item.get("source") == {"editable": "."}]
+    if len(roots) != 1 or roots[0].get("name") != project.get("name") or roots[0].get("version") != project.get("version"):
+        raise LockValidationError("pyproject drift in editable project")
+    root = roots[0]
+    metadata = _as_object(root.get("metadata"), "uv.lock project metadata")
+    required.sort(key=lambda entry: str(entry["name"]))
+    if metadata.get("requires-dist", []) != required or metadata.get("requires-dev", {}) != development:
         raise LockValidationError("pyproject drift in direct dependency lock")
-    for dependency in expected:
-        escaped = re.escape(dependency)
-        if not any(
-            re.fullmatch(rf"{escaped} --hash=sha256:[a-f0-9]{{64}}", line)
-            for line in lines
-        ):
-            raise LockValidationError(f"{dependency} is missing a SHA-256 lock hash")
+    resolved = _locked_packages([item for item in packages if item is not root])
+    direct = required + [pin for group in development.values() for pin in group]
+    pins = {(str(pin["name"]), str(pin["specifier"])[2:]) for pin in direct}
+    if not pins <= resolved:
+        raise LockValidationError("pyproject drift in resolved versions")
+    return pins
 
 
-def _report_packages(report: object) -> dict[str, tuple[str, str, str]]:
-    """Extract only remote artifacts with validated hashes from a pip-style report."""
-
-    document = _as_object(report, "report")
-    installs = document.get("install")
-    if not isinstance(installs, list):
-        raise LockValidationError("report.install must be a list")
-    packages: dict[str, tuple[str, str, str]] = {}
-    for index, install in enumerate(installs):
-        item = _as_object(install, f"report.install[{index}]")
-        metadata = _as_object(item.get("metadata"), f"report.install[{index}].metadata")
-        name = _as_string(metadata.get("name"), f"report.install[{index}].metadata.name")
-        version = _as_string(metadata.get("version"), f"report.install[{index}].metadata.version")
-        download = _as_object(item.get("download_info"), f"report.install[{index}].download_info")
-        url = _as_string(download.get("url"), f"report.install[{index}].download_info.url")
-        if url.startswith("file:"):
-            continue
-        archive = _as_object(download.get("archive_info"), f"report.install[{index}].archive_info")
-        digest = _as_string(archive.get("hash"), f"report.install[{index}].archive_info.hash")
-        if not (digest.startswith("sha256:") or digest.startswith("sha256=")):
-            raise LockValidationError(f"{name} must use a SHA-256 artifact hash")
-        value = digest.removeprefix("sha256:").removeprefix("sha256=")
-        if not SHA256_RE.fullmatch(value):
-            raise LockValidationError(f"{name} has an invalid SHA-256 artifact hash")
-        packages[name] = (name, version, value)
-    return packages
+def check_active_packages(backend: Path, frontend: Path) -> None:
+    """Bind the reviewed subset to current pins without extending approval to other packages."""
+    python_pins = check_lock(backend / "pyproject.toml", backend / "uv.lock")
+    manifest = _as_object(_load_json(frontend / "package.json"), "package.json")
+    packages = _as_object(_load_json(frontend / "package-lock.json"), "package-lock.json")
+    npm = _as_object(packages.get("packages"), "packages")
+    root = _as_object(npm.get(""), "npm root")
+    for name, ecosystem, version in ACTIVE_PACKAGES:
+        if ecosystem == "pypi":
+            if (name, version) not in python_pins:
+                raise LockValidationError(f"{name} does not match the reviewed Python pin")
+        else:
+            installed = _as_object(npm.get(f"node_modules/{name}"), name)
+            if installed.get("version") != version or any(
+                _as_object(doc.get("dependencies"), "dependencies").get(name) != version
+                for doc in (manifest, root)
+            ):
+                raise LockValidationError(f"{name} does not match the reviewed npm pin")
+    for name, ecosystem, _version in RETIRED_PACKAGES:
+        if ecosystem == "pypi":
+            present = any(package == name for package, _ in python_pins)
+        else:
+            present = f"node_modules/{name}" in npm or any(
+                name in _as_object(doc.get(section, {}), section)
+                for doc in (manifest, root) for section in ("dependencies", "devDependencies")
+            )
+        if present:
+            raise LockValidationError(f"{name} is archived and has no current approval")
 
 
 def _as_object(value: object, path: str) -> dict[str, Any]:
@@ -251,9 +279,9 @@ def _validate_exact_package_set(
     }
     if len(actual) != len(records):
         raise ValidationError(f"{path} contains duplicate package records")
-    if actual != EXPECTED_PACKAGE_SET:
+    if actual != set(EVIDENCE_PACKAGES):
         raise ValidationError(
-            f"{path} package set mismatch; expected={sorted(EXPECTED_PACKAGE_SET)}, actual={sorted(actual)}"
+            f"{path} package set mismatch; expected={sorted(EVIDENCE_PACKAGES)}, actual={sorted(actual)}"
         )
 
 
@@ -289,7 +317,7 @@ def _validate_scanner(value: object, evidence_generated_at: datetime) -> None:
 
 
 def validate_evidence(evidence: object) -> None:
-    """Raise ValidationError unless evidence authorizes only the seven exact packages."""
+    """Validate all original records, including retired dependencies."""
 
     document = _as_object(evidence, "evidence")
     for field in ("schema_version", "generated_at", "status"):
@@ -346,7 +374,7 @@ def _self_test() -> None:
             "reviewer": "security-reviewer",
             "registry_response_sha256": "a" * 64,
         }
-        for name, ecosystem, version in APPROVED_PACKAGES
+        for name, ecosystem, version in EVIDENCE_PACKAGES
     ]
     manifest: dict[str, object] = {"packages": package_records, "manifest_sha256": ""}
     manifest["manifest_sha256"] = build_manifest_hash(manifest)
@@ -397,6 +425,8 @@ def main(argv: list[str] | None = None) -> int:
             if schema.get("$id") != "https://food-agent.local/schemas/supply-chain-evidence/v1":
                 raise ValidationError("schema is not the pinned supply-chain evidence v1 contract")
             validate_evidence(_load_json(args.evidence))
+            backend = Path(__file__).resolve().parent
+            check_active_packages(backend, backend.parent / "frontend")
     except (AssertionError, ValidationError) as error:
         print(f"SUPPLY-CHAIN GATE: FAIL: {error}", file=sys.stderr)
         return 1

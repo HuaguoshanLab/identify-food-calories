@@ -1,5 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { join } from 'node:path'
 
+import { expect, test, type Page } from '@playwright/test'
+
+import { prepareAgentRuntime } from './agent-runtime'
 import {
   clearMailbox,
   createSecondDeviceSession,
@@ -13,59 +16,89 @@ const visualAccount: E2eAccount = {
   password: 'h5-visual-password',
 }
 
-const screenshotOptions = {
-  animations: 'disabled' as const,
-  fullPage: true,
+const visualContext = {
+  colorScheme: 'light',
+  reducedMotion: 'reduce',
+  viewport: { width: 430, height: 932 },
+} as const
+
+async function expectScreen(page: Page, name: string, stylePath?: string) {
+  // A click on the previous screen can leave a new control hovered.
+  await page.mouse.move(0, 0)
+  // Keep the approved historical images and their recorded paths immutable.
+  await expect(page).toHaveScreenshot(['serving-v1', `${name}-430.png`], {
+    animations: 'disabled',
+    fullPage: true,
+    maxDiffPixels: 0,
+    stylePath,
+  })
+}
+
+async function expectCompletedReport(page: Page) {
+  await expect(page.getByRole('region', { name: '分析进度' }).getByRole('status')).toHaveText('分析已完成')
+  const total = page.getByLabel('估算总热量', { exact: true })
+  await expect(total).toBeVisible()
+  await expect(total).toBeInViewport()
+  await expect(page.getByRole('heading', { name: '食物明细', exact: true })).toBeVisible()
+  await expect(page.getByLabel('营养素构成', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '确认并保存' })).toBeEnabled()
+  await expect(page.getByLabel('保存餐食记录')).toContainText('今天 12:30')
 }
 
 test.describe('H5 visual and interaction contract', () => {
-  test.describe.configure({ mode: 'serial' })
-  test.use({ colorScheme: 'light', reducedMotion: 'reduce', viewport: { width: 430, height: 932 } })
+  test.use(visualContext)
 
   test('captures eight deterministic 430px baselines from a real account lifecycle', async ({ browser, page, request }) => {
     await clearMailbox(request)
 
     await page.goto('/')
     await expect(page.getByRole('heading', { name: '好好吃饭，轻松记录' })).toBeVisible()
-    await expect(page).toHaveScreenshot('landing-430.png', screenshotOptions)
+    await expectScreen(page, 'landing')
 
     await page.getByRole('link', { name: '登录' }).click()
     await expect(page.getByRole('heading', { name: '欢迎回来' })).toBeVisible()
-    await expect(page).toHaveScreenshot('login-430.png', screenshotOptions)
+    await expectScreen(page, 'login')
 
     await page.getByRole('link', { name: '创建账号' }).click()
     await expect(page.getByRole('heading', { name: '创建账号' })).toBeVisible()
-    await expect(page).toHaveScreenshot('register-430.png', screenshotOptions)
+    await expectScreen(page, 'register')
     await registerAndActivate(page, request, visualAccount)
 
     await login(page, visualAccount, '/app/analyze')
     await expect(page.getByRole('heading', { name: '分析这餐' })).toBeVisible()
-    await expect(page).toHaveScreenshot('analyze-430.png', screenshotOptions)
+    await expect(page.getByRole('button', { name: '餐食照片' })).toHaveAttribute('aria-pressed', 'true')
+    await expectScreen(page, 'analyze')
 
     await page.getByRole('link', { name: '我的' }).click()
-    await expect(page.getByRole('heading', { name: '我的' })).toBeVisible()
-    await expect(page).toHaveScreenshot('me-430.png', screenshotOptions)
+    await expect(page.getByRole('heading', { name: '我的', exact: true })).toBeVisible()
+    await expect(page.getByText(visualAccount.email, { exact: true })).toBeVisible()
+    await expectScreen(page, 'me')
 
     await page.getByRole('link', { name: '账号资料' }).click()
     await expect(page.locator('h1', { hasText: '账号资料' })).toBeVisible()
-    await expect(page).toHaveScreenshot('account-430.png', screenshotOptions)
+    await expect(page.getByText(visualAccount.email, { exact: true })).toBeVisible()
+    await expectScreen(page, 'account')
 
     await page.getByRole('button', { name: '返回上一页' }).click()
     const secondDevice = await createSecondDeviceSession(browser, visualAccount)
-    await page.getByRole('link', { name: '登录会话' }).click()
-    await expect(page.locator('h1', { hasText: '登录会话' })).toBeVisible()
-    await expect(page).toHaveScreenshot('sessions-430.png', {
-      ...screenshotOptions,
-      mask: [page.getByTestId('session-dates')],
-    })
+    try {
+      await page.getByRole('link', { name: '登录会话' }).click()
+      await expect(page.locator('h1', { hasText: '登录会话' })).toBeVisible()
+      const dates = page.getByTestId('session-dates')
+      const revoke = page.getByRole('button', { name: '撤销会话' })
+      await expect(dates).toHaveCount(2)
+      const timestamp = /^\d{4}年\d{1,2}月\d{1,2}日\s+\d{1,2}:\d{2}$/
+      await expect(dates.locator('dd:visible')).toHaveText([timestamp, timestamp, timestamp, timestamp])
+      await expect(revoke).toBeVisible()
+      const sessionStyle = join(import.meta.dirname, 'h5-visual-sessions.css')
+      await expectScreen(page, 'sessions', sessionStyle)
 
-    await page.getByRole('button', { name: '撤销会话' }).click()
-    await expect(page.getByRole('alertdialog')).toBeVisible()
-    await expect(page).toHaveScreenshot('revoke-dialog-430.png', {
-      ...screenshotOptions,
-      mask: [page.getByTestId('session-dates')],
-    })
-    await secondDevice.context.close()
+      await revoke.click()
+      await expect(page.getByRole('alertdialog', { name: '撤销这个登录会话？' })).toBeVisible()
+      await expectScreen(page, 'revoke-dialog', sessionStyle)
+    } finally {
+      await secondDevice.context.close()
+    }
   })
 
   test('keeps responsive geometry, one scrolling owner, keyboard operations, and tab history observable', async ({ browser, page, request }) => {
@@ -221,6 +254,15 @@ test.describe('H5 visual and interaction contract', () => {
     await expect(page).toHaveURL(/\/app\/me\/sessions$/)
     await expect(nav).toHaveCount(0)
   })
+})
+
+test.describe('H5 analysis report screenshots', () => {
+  test.use({ ...visualContext, timezoneId: 'Asia/Shanghai' })
+  test.beforeAll(prepareAgentRuntime)
+  test.beforeEach(async ({ page }) => {
+    // Keep the suggested meal slot and time visible and stable. Timers and SSE still run.
+    await page.clock.setFixedTime(new Date('2026-12-27T12:30:00+08:00'))
+  })
 
   test('meal analysis visual candidate captures the real completed analysis without changing official baseline', async ({ page, request }) => {
     const candidateAccount: E2eAccount = {
@@ -231,11 +273,16 @@ test.describe('H5 visual and interaction contract', () => {
     await page.goto('/register')
     await registerAndActivate(page, request, candidateAccount)
     await login(page, candidateAccount, '/app/analyze')
+    await page.getByRole('button', { name: '改为文字描述这餐' }).click()
     await page.getByLabel('餐食描述').fill('米饭 100 克')
+    const created = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/api/v1/agent/threads'))
     await page.getByRole('button', { name: '开始分析' }).click()
-    await expect(page.getByRole('heading', { name: '营养分析报告' })).toBeVisible()
+    expect((await created).status()).toBe(201)
+    await expectCompletedReport(page)
+    await expect(page.getByRole('heading', { name: '米饭', exact: true })).toBeVisible()
     await expect(page.getByText('100g · 130.0 kcal')).toBeVisible()
-    await expect(page).toHaveScreenshot('analyze-meal-candidate-430.png', screenshotOptions)
+    await expect(page.getByLabel('估算总热量', { exact: true })).toContainText(/130\.0\s*kcal/)
+    await expectScreen(page, 'analyze-meal-candidate')
   })
 
   test('image analysis visual candidate captures the real estimated image-analysis report without changing official baseline', async ({ page, request }) => {
@@ -247,16 +294,18 @@ test.describe('H5 visual and interaction contract', () => {
     await page.goto('/register')
     await registerAndActivate(page, request, candidateAccount)
     await login(page, candidateAccount, '/app/analyze')
+    const accepted = page.waitForResponse(r => r.request().method() === 'POST' && /\/api\/v1\/agent\/threads\/[^/]+\/images$/.test(r.url()))
     await page.getByLabel('从相册选择上传').setInputFiles({
       name: 'meal.png',
       mimeType: 'image/png',
       buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP8zwACTGCSAQANHQEDgslx/wAAAABJRU5ErkJggg==', 'base64'),
     })
-    await expect(page.getByRole('heading', { name: '营养分析报告' })).toBeVisible()
+    expect((await accepted).status()).toBe(202)
+    await expectCompletedReport(page)
     const estimatedWeight = page.getByText('估算重量', { exact: true })
     await expect(estimatedWeight).toBeVisible()
     await estimatedWeight.scrollIntoViewIfNeeded()
-    await expect(page).toHaveScreenshot('analyze-image-candidate-430.png', screenshotOptions)
+    await expectScreen(page, 'analyze-image-candidate')
   })
 })
 

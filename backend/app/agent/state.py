@@ -80,7 +80,6 @@ class StateMealItem(BaseModel):
     catalog_version: str | None = Field(default=None, min_length=1, max_length=80)
     input_version: str = Field(min_length=1, max_length=80)
     is_dirty: bool = False
-    search_query: str | None = Field(default=None, min_length=1, max_length=200)
     is_estimated: bool = False
     estimate_confidence: Decimal | None = Field(default=None, ge=Decimal("0"), le=Decimal("1"))
     portion_confidence: Decimal | None = Field(default=None, ge=0, le=1)
@@ -96,6 +95,17 @@ class StateMealItem(BaseModel):
     serving: dict[str, Decimal] | None = None
     # Pinned on the first weight edit. Older checkpoints need no migration.
     original_serving: dict[str, str] | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def read_legacy_search_query(cls, value: object) -> object:
+        """Older meal checkpoints stored a redundant, bounded lookup string."""
+        if isinstance(value, dict) and "search_query" in value:
+            query = value["search_query"]
+            if query is not None and (not isinstance(query, str) or not 1 <= len(query) <= 200):
+                raise ValueError("invalid legacy search query")
+            return {key: item for key, item in value.items() if key != "search_query"}
+        return value
 
     @model_validator(mode="after")
     def valid_visual_measure(self) -> StateMealItem:
@@ -276,20 +286,10 @@ class MealAgentState(BaseModel):
             raise ValueError("completed state requires a report")
         return self
 
-class StateRecipeCandidate(BaseModel):
-    """Version-bound recipe offer, separate from domain and provider DTOs."""
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
-    recipe_id: uuid.UUID
-    revision: int = Field(ge=1)
-    food_id: uuid.UUID
-    catalog_version: str = Field(min_length=1, max_length=80)
-    display_name: str = Field(min_length=1, max_length=200)
-    meal_slot: MealSlot
-    portion_grams: Decimal = Field(gt=0, le=Decimal("2000"))
-    portion_description: str = Field(min_length=1, max_length=120)
-    method_tags: tuple[str, ...]
-    flavour_tags: tuple[str, ...]
+def is_retired_plan_offer(report: object) -> bool:
+    """The catalog removed in 0036 can no longer validate food or recipe identities."""
+    return isinstance(report, dict) and report.get("stage") in ("food_clarification", "recipe_clarification")
 
 
 class DietPlanningState(BaseModel):
@@ -319,8 +319,6 @@ class DietPlanningState(BaseModel):
     pending_adjustment_intent: Literal["lighter", "replace"] | None = None
     pending_adjustment_slot: "MealSlot | None" = None
     pending_food_query: str | None = Field(default=None, min_length=1, max_length=200)
-    pending_food_candidates: tuple[StateCandidate, ...] = Field(default=(), max_length=MAX_STATE_CANDIDATES)
-    pending_recipe_candidates: tuple[StateRecipeCandidate, ...] = Field(default=(), max_length=20)
     tool_summaries: tuple[StateToolSummary, ...] = Field(default=(), max_length=12)
     budget: AgentBudget = Field(default_factory=AgentBudget)
     next_action: DietPlanningAction = DietPlanningAction.READ_CONTEXT
@@ -329,6 +327,29 @@ class DietPlanningState(BaseModel):
     graph_version: str = Field(min_length=1, max_length=80)
     prompt_version: str = Field(min_length=1, max_length=80)
     tool_version: str = Field(min_length=1, max_length=80)
+
+    @model_validator(mode="before")
+    @classmethod
+    def read_legacy_offers(cls, value: object) -> object:
+        """Read v1 checkpoint envelopes without trusting retired choices as new input."""
+        if not isinstance(value, dict) or value.get("state_version") != DIET_PLANNING_STATE_VERSION:
+            return value
+        state = value.copy()
+        for field, stage, limit in (
+            ("pending_food_candidates", "food_clarification", MAX_STATE_CANDIDATES),
+            ("pending_recipe_candidates", "recipe_clarification", 20),
+        ):
+            candidates = state.pop(field, ())
+            if not isinstance(candidates, (list, tuple)) or len(candidates) > limit:
+                raise ValueError("invalid legacy planning candidates")
+            if candidates:
+                report = state.get("report")
+                if (state.get("status") != "waiting_input" or not isinstance(report, dict)
+                        or report.get("stage") != stage):
+                    raise ValueError("unexpected legacy planning candidates")
+                # Keep only the expiry marker. Never emit a stale candidate or its identity.
+                state["report"] = {"stage": stage}
+        return state
 
     @model_validator(mode="after")
     def keeps_three_slots_and_terminal_reports_unambiguous(self) -> "DietPlanningState":

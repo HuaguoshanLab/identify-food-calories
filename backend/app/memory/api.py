@@ -115,4 +115,4 @@ def _unavailable() -> HTTPException:
 
 
 def _validation() -> HTTPException:
-    return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Memory fields are invalid.")
+    return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Memory fields are invalid.")

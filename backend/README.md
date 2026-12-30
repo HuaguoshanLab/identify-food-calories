@@ -8,9 +8,13 @@ FastAPI 提供用户端和管理端的公开接口，LangGraph 编排餐食分�
 
 ```bash
 uv python install 3.12
+uv run --no-project --python 3.12 python validate_supply_chain.py verify
+uv lock --check
 uv sync --extra dev --locked
 [ -f .env ] || cp .env.example .env
 ```
+
+[依赖校验](validate_supply_chain.py)先核对完整的[历史审批记录](supply-chain-evidence.json)，再检查仍在使用的已审依赖及锁文件中的制品哈希格式。历史记录中的 Promptfoo 和 Python 包 pgvector 已退出当前安装清单。PostgreSQL 仍需要 `vector` 扩展以运行历史迁移并读取现有表。锁文件中的其他包不因此获得人工审批。
 
 **先选择运行模式。** [环境模板](.env.example)启用了 DeepSeek、Qwen、Mem0 和 Langfuse。直接复制后有些凭据为空。只在本机验证页面和流程时，可在未提交的 `.env` 中设置以下值，保持 `APP_ENV=local`、本地数据库地址和两个前端的 CORS 来源。
 

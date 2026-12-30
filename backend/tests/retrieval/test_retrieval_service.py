@@ -27,11 +27,8 @@ class FakeMemoryService:
 
 class FakeRetrievalRepository:
     def list_personal_history(self, *, user_id: uuid.UUID, query: str, limit: int) -> list[RetrievedContextItem]:
-        assert query == "花生"
+        assert query == "花生" and limit == 3
         return [RetrievedContextItem(source="meal_history", summary="历史记录：吃过花生", occurred_at=NOW)]
-
-    def list_nutrition_knowledge(self, *, query: str, catalog_version: str | None, limit: int) -> list[RetrievedContextItem]:
-        return [RetrievedContextItem(source="nutrition_knowledge", summary="受控营养知识：花生每百克数据")]
 
 
 def test_current_avoidance_precedes_history_and_retrieval_never_edits_memory() -> None:

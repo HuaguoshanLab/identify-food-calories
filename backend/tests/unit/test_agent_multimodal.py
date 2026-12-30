@@ -186,6 +186,22 @@ def test_checkpoint_projection_is_backward_compatible_and_excludes_retrieval_evi
         assert forbidden not in serialized
 
 
+def test_meal_checkpoint_discards_only_the_retired_search_query() -> None:
+    import pytest
+    from pydantic import ValidationError
+    from app.agent.state import StateMealItem
+
+    identity = {"food_id": uuid.uuid4(), "catalog_version": "catalog-v1"}
+    fields = dict(item_id="rice-1", normalized_name="熟米饭", input_version="v1", **identity)
+    item = StateMealItem.model_validate({**fields, "search_query": "旧检索词"})
+    assert "search_query" not in item.model_dump()
+    assert item.model_dump(include=set(identity)) == identity
+    assert item == StateMealItem.model_validate(fields)
+    for unexpected in ({"search_query": "a" * 201}, {"search_query": 1}, {"other_field": True}):
+        with pytest.raises(ValidationError):
+            StateMealItem.model_validate({**fields, **unexpected})
+
+
 def test_food_resume_requires_the_offered_catalog_version() -> None:
     """An id is not sufficient authority when a publication version changes."""
 

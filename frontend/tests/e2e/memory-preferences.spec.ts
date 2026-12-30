@@ -25,11 +25,11 @@ test('legacy compound preferences are separated for review without rewriting mem
   await registerAndActivate(page, request, account)
   const loginResponse = page.waitForResponse((response) => response.url().endsWith('/api/v1/auth/login') && response.request().method() === 'POST')
   await login(page, account, '/app/me')
+  // Read the real login response before a full navigation discards its body.
+  const { access_token: accessToken } = await (await loginResponse).json()
   await page.goto('/app/me/memories')
   await expect(page.getByText(/还没有长期偏好/)).toBeVisible()
   // Model historical/manual entries through the public, owner-authenticated API.
-  // The token is obtained by the real login above, never fabricated or persisted.
-  const { access_token: accessToken } = await (await loginResponse).json()
   const headers = { Authorization: `Bearer ${accessToken}` }
   for (const canonicalText of ['不吃辣 饮食清淡', '今天不吃牛肉']) {
     const created = await page.request.post('/api/v1/memories', { headers, data: { category: 'avoidance', canonical_text: canonicalText } })

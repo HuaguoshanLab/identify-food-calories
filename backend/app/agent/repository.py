@@ -14,7 +14,6 @@ from app.agent.models import (
     AgentDeletionIntent,
     AgentEvent,
     AgentImage,
-    AgentInvocation,
     AgentLease,
     AgentRun,
     AgentThread,
@@ -133,36 +132,6 @@ class SqlAlchemyAgentRepository:
             .order_by(AgentRun.created_at.desc(), AgentRun.id.desc()).limit(1)
         )
 
-    def get_invocation_for_user_for_update(
-        self,
-        *,
-        run_id: uuid.UUID,
-        user_id: uuid.UUID,
-        node_name: str,
-        item_key: str,
-        input_version: str,
-        operation_version: str,
-        request_hash: str,
-    ) -> AgentInvocation | None:
-        return self._session.scalar(
-            select(AgentInvocation)
-            .where(
-                AgentInvocation.run_id == run_id,
-                AgentInvocation.user_id == user_id,
-                AgentInvocation.node_name == node_name,
-                AgentInvocation.item_key == item_key,
-                AgentInvocation.input_version == input_version,
-                AgentInvocation.operation_version == operation_version,
-                AgentInvocation.request_hash == request_hash,
-            )
-            .with_for_update()
-        )
-
-    def add_invocation(self, invocation: AgentInvocation) -> AgentInvocation:
-        self._session.add(invocation)
-        self._session.flush()
-        return invocation
-
     def add_image(self, image: AgentImage) -> AgentImage:
         self._session.add(image)
         self._session.flush()
@@ -172,18 +141,6 @@ class SqlAlchemyAgentRepository:
         self, *, image_id: uuid.UUID, user_id: uuid.UUID, for_update: bool = False
     ) -> AgentImage | None:
         statement = select(AgentImage).where(AgentImage.id == image_id, AgentImage.user_id == user_id)
-        if for_update:
-            statement = statement.with_for_update()
-        return self._session.scalar(statement)
-
-    def get_image_for_thread_for_user(
-        self, *, thread_id: uuid.UUID, image_id: uuid.UUID, user_id: uuid.UUID, for_update: bool = False
-    ) -> AgentImage | None:
-        statement = select(AgentImage).where(
-            AgentImage.id == image_id,
-            AgentImage.thread_id == thread_id,
-            AgentImage.user_id == user_id,
-        )
         if for_update:
             statement = statement.with_for_update()
         return self._session.scalar(statement)

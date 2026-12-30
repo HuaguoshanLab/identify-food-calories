@@ -16,7 +16,6 @@ import logging
 import re
 from dataclasses import dataclass
 from decimal import Decimal
-from enum import StrEnum
 from typing import Annotated, Any, Protocol, TypedDict, cast
 from collections.abc import Awaitable, Callable
 
@@ -34,6 +33,7 @@ from app.agent.state import (
     StateVisionMetadata,
     DietPlanningAction,
     DietPlanningState,
+    is_retired_plan_offer,
 )
 from app.planning.variety import MenuHistory
 from app.agent.tools import (
@@ -65,28 +65,6 @@ LOGGER = logging.getLogger(__name__)
 _EXPLICIT_GRAMS = re.compile(
     r"(?<![\d.+-])\d+(?:\.\d+)?\s*(?:kg(?![A-Za-z])|g(?![A-Za-z])|千克|公斤|公克|克|市斤|斤|市两|两)", re.IGNORECASE
 )
-
-
-class AgentIntent(StrEnum):
-    MEAL_ANALYSIS = "MEAL_ANALYSIS"
-    DIET_PLANNING = "DIET_PLANNING"
-
-
-class GraphRoute(StrEnum):
-    MEAL_ANALYSIS = "MEAL_ANALYSIS"
-    DIET_PLANNING = "DIET_PLANNING"
-
-
-class AgentGraph(Protocol):
-    """Compiled graph facade used by HTTP/supervisor lifecycles in later plans."""
-
-    async def ainvoke(
-        self, state: MealAgentState | DietPlanningState, *, resume: dict[str, object] | None = None
-    ) -> MealAgentState | DietPlanningState: ...
-
-    async def aget_state(
-        self, thread_id: object
-    ) -> MealAgentState | DietPlanningState | None: ...
 
 
 def _json_state(_current: object, update: object) -> dict[str, object]:
@@ -620,7 +598,7 @@ class MealAnalysisGraph:
                         return state
                     item = _change_weight(item, grams)
                 changed[item_id] = item.model_copy(update={
-                    "normalized_name": name.strip(), "search_query": name.strip(),
+                    "normalized_name": name.strip(),
                     "food_id": None, "catalog_version": None, "nutrients": None, "serving": None,
                     "original_serving": None, "estimate_confidence": None, "visual_review": None,
                     **_CLEAR_VISUAL_MEASURES, "portion_confidence": None,
@@ -695,7 +673,7 @@ class MealAnalysisGraph:
                 item = _change_weight(item, parsed_grams)
             if name is not None and (name.strip() != item.normalized_name or item_id in unaccounted):
                 item = item.model_copy(
-                    update={"normalized_name": name.strip(), "search_query": name.strip(), "food_id": None, "catalog_version": None,
+                    update={"normalized_name": name.strip(), "food_id": None, "catalog_version": None,
                             "is_dirty": True, "serving": None, "original_serving": None, "nutrients": None,
                             "estimate_confidence": None, "visual_review": None,
                             **_CLEAR_VISUAL_MEASURES, "portion_confidence": None}
@@ -1167,7 +1145,6 @@ def _vision_result_state(state: MealAgentState, observed: VisionMealResult) -> M
             grams=grams,
             input_version="vision.v1",
             is_dirty=True,
-            search_query=item.food_name[:200],
             is_estimated=grams is not None,
             estimate_confidence=item.confidence,
             portion_confidence=item.portion_confidence,
@@ -1264,7 +1241,7 @@ def _text_meal_items(message: str, observations: list[ParsedMealItemDTO]) -> tup
             is_estimated=grams is not None and literal is None,
             portion_description=portion[:120] if portion else None,
             serving=serving.model_dump() if serving else None,
-            input_version="v1", is_dirty=True, search_query=item.catalog_query or item.food_name,
+            input_version="v1", is_dirty=True,
         ))
     return tuple(result)
 
@@ -1344,14 +1321,6 @@ def _build_report(state: MealAgentState, *, waiting: bool) -> dict[str, object]:
         "disclaimer": "普通饮食参考，不替代医疗建议。",
         "context_references": [hint.summary for hint in state.context_hints],
     }
-
-
-def route_main_graph(intent: AgentIntent) -> GraphRoute:
-    """Keep the main graph's two supported subgraph routes explicit and closed."""
-
-    if intent is AgentIntent.MEAL_ANALYSIS:
-        return GraphRoute.MEAL_ANALYSIS
-    return GraphRoute.DIET_PLANNING
 
 
 class DietPlanningGraph:
@@ -1593,6 +1562,8 @@ class DietPlanningGraph:
     async def ainvoke(
         self, state: DietPlanningState, *, resume: dict[str, object] | None = None
     ) -> DietPlanningState:
+        if is_retired_plan_offer(state.report):
+            return state
         if resume is None and state.status in {
             AgentRuntimeStatus.WAITING_INPUT,
             AgentRuntimeStatus.COMPLETED,
@@ -1604,8 +1575,6 @@ class DietPlanningGraph:
             resume is not None
             and self._checkpointer is None
             and state.pending_adjustment_intent is not None
-            and not state.pending_food_candidates
-            and not state.pending_recipe_candidates
             and resume.get("slot") not in {meal.slot.value for meal in state.meals}
             and not isinstance(resume.get("feedback"), str)
         ):
@@ -1663,8 +1632,6 @@ class DietPlanningGraph:
                     "pending_adjustment_intent": intent,
                     "pending_adjustment_slot": slot,
                     "pending_food_query": food_query,
-                    "pending_food_candidates": (),
-                    "pending_recipe_candidates": (),
                 }
             )
             if slot is None:
@@ -1723,8 +1690,6 @@ class DietPlanningGraph:
                 "pending_adjustment_intent": None,
                 "pending_adjustment_slot": None,
                 "pending_food_query": None,
-                "pending_food_candidates": (),
-                "pending_recipe_candidates": (),
                 "next_action": DietPlanningAction.COMPLETE,
                 "status": AgentRuntimeStatus.COMPLETED,
                 "report": report,
@@ -1754,7 +1719,14 @@ class DietPlanningGraph:
 
     @staticmethod
     def _adjustment_limit(state: DietPlanningState) -> DietPlanningState:
-        return state.model_copy(update={"status": AgentRuntimeStatus.LIMIT_REACHED, "next_action": DietPlanningAction.NEEDS_INPUT, "pending_adjustment_intent": None, "pending_adjustment_slot": None, "pending_food_query": None, "pending_food_candidates": (), "pending_recipe_candidates": (), "report": {"stage": "needs_input", "code": "LIMIT_REACHED", "message": "本次计划已达到三次调整上限；请新建计划或修改资料与目标。"}})
+        return state.model_copy(update={
+            "status": AgentRuntimeStatus.LIMIT_REACHED, "next_action": DietPlanningAction.NEEDS_INPUT,
+            "pending_adjustment_intent": None, "pending_adjustment_slot": None, "pending_food_query": None,
+            "report": {
+                "stage": "needs_input", "code": "LIMIT_REACHED",
+                "message": "本次计划已达到三次调整上限；请新建计划或修改资料与目标。",
+            },
+        })
 
     def _call_profile_upsert(self, state: DietPlanningState) -> DietPlanningState:
         if state.budget.tool_calls >= 12:
@@ -1830,8 +1802,6 @@ class RoutedAgentGraph:
         if kind is AgentGraphKind.MEAL_ANALYSIS:
             return self._meal_graph
         return self._diet_planning_graph
-
-    graph_for = for_kind
 
     async def ainvoke(
         self, state: MealAgentState | DietPlanningState, *, resume: dict[str, object] | None = None
@@ -1909,15 +1879,6 @@ def _food_query_from_feedback(feedback: str) -> str | None:
         return None
     query = re.sub(r"(?:吧|可以吗|行吗)$", "", match.group(1).strip()).strip()
     return query if 1 <= len(query) <= 200 else None
-
-
-def _slot_label(slot: MealSlot) -> str:
-    return {
-        MealSlot.BREAKFAST: "早餐",
-        MealSlot.LUNCH: "午餐",
-        MealSlot.DINNER: "晚餐",
-        MealSlot.SNACK: "加餐",
-    }[slot]
 
 
 def _range_statuses(*, target: DailyTarget, meals: tuple[PlannedMeal, ...]) -> dict[str, str]:

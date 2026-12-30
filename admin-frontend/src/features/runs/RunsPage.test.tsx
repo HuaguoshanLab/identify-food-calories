@@ -88,6 +88,18 @@ describe('RunsPage', () => {
       expect(callsAfterFilter[0].searchParams.get('occurred_after')).toBe(callsAfterFilter[1].searchParams.get('occurred_after'))
       expect(callsAfterFilter[0].searchParams.get('occurred_before')).toBe(callsAfterFilter[1].searchParams.get('occurred_before'))
     })
+
+    await user.click(screen.getByRole('button', { name: '更多筛选' }))
+    await user.type(screen.getByLabelText('失败阶段或节点'), 'checkpoint_load')
+    await waitFor(() => {
+      const calls = requestedUrls.slice(-2).map((url) => new URL(url))
+      expect(calls.map((url) => url.pathname).sort()).toEqual(['/api/v1/admin/runs', '/api/v1/admin/runs/metrics'])
+      for (const url of calls) {
+        expect(url.searchParams.get('failure_node')).toBe('checkpoint_load')
+        expect(url.searchParams.get('status')).toBe('failed')
+        expect(url.searchParams.has('cursor')).toBe(false)
+      }
+    })
   })
 
   it('用语义表格和安全 Drawer 展示最小 run/invocation 字段，不能将敏感 ledger 数据放入 DOM', async () => {

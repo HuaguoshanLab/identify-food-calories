@@ -254,7 +254,6 @@ class RiceOnlyFakeReasoningModelProvider(FakeReasoningModelProvider):
                         ParsedMealItemDTO(
                             item_id="rice-1",
                             food_name="米饭",
-                            catalog_query="米饭",
                             grams=None if normalized == "米饭" else Decimal("100"),
                         )
                     ]

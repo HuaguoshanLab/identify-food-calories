@@ -41,7 +41,6 @@ ALLOWED_ATTRIBUTE_KEYS = frozenset(
         "cost.usd",
         "cost.cny",
         "cost.currency",
-        "count.inputs",
         "latency.ms",
         "thread.fingerprint",
         "retrieval.version",
@@ -77,17 +76,20 @@ _AGENT_OPERATION_LABELS = {
 _PROVIDER_OPERATION_LABELS = {
     "parse_meal": "模型理解 · 识别食物与份量",
     "apply_correction": "模型理解 · 解析餐食修正",
+    "estimate_foods": "模型估算 · 整份餐食营养",
+    "suggest_meals": "模型生成 · 推荐餐单",
     "generate_weekly_review": "模型生成 · 饮食周复盘",
 }
 
 _STEP_LABELS = {
+    # Keep display names for callers reporting pre-0036 operation identifiers.
     "nutrition.hybrid_search": "营养检索 · 匹配食物目录",
     "nutrition.search_food_catalog": "营养工具 · 查询食物目录",
     "nutrition.calculate_nutrition": "营养计算 · 计算热量与营养素",
+    # Current tool and graph operations.
     "nutrition.validate_nutrition_result": "结果校验 · 校验营养结果",
     "agent.input.prepare": "输入处理 · 解析补充信息与读取检查点",
     "agent.vision": "图片识别 · 理解食物与份量",
-    "agent.embedding": "向量模型 · 生成检索向量",
     "checkpoint.read": "状态存储 · 读取检查点",
     "checkpoint.write": "状态存储 · 保存检查点",
     "checkpoint.writes": "状态存储 · 保存节点写入",
@@ -101,13 +103,8 @@ _STEP_LABELS = {
     "records.delete": "餐食记录 · 删除记录",
     "planning.archive": "计划归档 · 保存餐单版本",
     "planning.target": "饮食规划 · 计算每日目标",
-    "planning.compose": "饮食规划 · 组合餐单与调整份量",
     "planning.validate": "饮食规划 · 校验餐单",
     "planning.profile": "饮食规划 · 保存规划资料",
-    "planning.identities": "饮食规划 · 确认可替换食物",
-    "planning.recipes": "饮食规划 · 查找替换菜谱",
-    "planning.replace": "饮食规划 · 替换指定餐次",
-    "context.retrieve": "个人上下文 · 检索饮食偏好",
     "memory.capture": "长期记忆 · 提取明确偏好",
     "memory.create": "长期记忆 · 创建偏好",
     "memory.update": "长期记忆 · 更新偏好",
@@ -126,7 +123,7 @@ for _prefix, _nodes in {
     "meal": {
         "prepare_input": "准备输入与恢复状态", "personal_context": "读取个人上下文",
         "vision_recognition": "识别餐食图片", "text_parsing": "理解餐食文字",
-        "catalog_and_nutrition": "匹配目录并计算营养", "deterministic_validation": "校验报告完整性",
+        "catalog_and_nutrition": "估算整份营养并校验", "deterministic_validation": "校验报告完整性",
         "prepare_clarification": "准备追问", "clarification": "等待补充并恢复执行", "report": "生成分析报告",
     },
     "plan": {
@@ -160,11 +157,6 @@ def _langfuse_display_name(name: str, metadata: Mapping[str, object]) -> str:
             _PROVIDER_OPERATION_LABELS.get(operation, "模型调用")
             if isinstance(operation, str) else "模型调用"
         )
-    if name == "agent.embedding":
-        if metadata.get("node.name") == "embedding.query":
-            return "向量模型 · 生成查询向量"
-        if metadata.get("node.name") == "embedding.document":
-            return "向量模型 · 生成目录索引向量"
     return _STEP_LABELS.get(name, name)
 
 
@@ -419,7 +411,7 @@ class LangfuseTracingRuntime:
         }
         run_summary = name in {"agent.run", "retention.sweep"}
         display_name = _langfuse_display_name(name, metadata)
-        observation_type = "generation" if name in {"agent.provider", "agent.vision", "agent.embedding"} else "span"
+        observation_type = "generation" if name in {"agent.provider", "agent.vision"} else "span"
         model = metadata.get("provider.model") if observation_type == "generation" else None
         with tracing_scope(self):
             context = None
@@ -575,24 +567,14 @@ def traced(
                 # A failed debug projection must not change inference or its original error.
                 pass
 
-        def begin(instance: object, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
+        def begin(instance: object) -> Any:
             attributes: dict[str, object] = {"node.name": name, "tracing.version": "runtime-tracing.v2"}
             if name.startswith("nutrition."):
                 attributes["tool.version"] = "nutrition-tools-v1"
             if name == "context.retrieve":
-                attributes["node.name"] = (
-                    "context.after_catalog" if kwargs.get("catalog_version") is not None else "context.before_parse"
-                )
+                attributes["node.name"] = "context.before_parse"
             if model_call:
                 attributes["provider.model"] = getattr(instance, "_model", "unknown-model")
-            if name == "agent.embedding":
-                request = args[0] if args else kwargs.get("request")
-                kind = getattr(request, "text_type", None)
-                names = getattr(request, "names", None)
-                if kind in ("query", "document"):
-                    attributes["node.name"] = f"embedding.{kind}"
-                if isinstance(names, tuple):
-                    attributes["count.inputs"] = len(names)
             return current_tracing(instance).span(name, attributes)
 
         def finish(span: TracingSpan | None, result: object, started: float) -> None:
@@ -630,7 +612,7 @@ def traced(
             @functools.wraps(function)
             async def async_call(instance: object, *args: Any, **kwargs: Any) -> Any:
                 started = time.monotonic()
-                with begin(instance, args, kwargs) as span:
+                with begin(instance) as span:
                     summarize(span, input_summary, args[0] if args else kwargs.get("request"), "input")
                     result = await function(instance, *args, **kwargs)
                     safe_finish(span, result, started)
@@ -640,7 +622,7 @@ def traced(
         @functools.wraps(function)
         def sync_call(instance: object, *args: Any, **kwargs: Any) -> Any:
             started = time.monotonic()
-            with begin(instance, args, kwargs) as span:
+            with begin(instance) as span:
                 summarize(span, input_summary, args[0] if args else kwargs.get("request"), "input")
                 result = function(instance, *args, **kwargs)
                 safe_finish(span, result, started)

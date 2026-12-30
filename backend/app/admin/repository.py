@@ -215,14 +215,19 @@ class SqlAlchemyAdminRepository:
                 AgentRun.model_provider == provider, AgentRun.model_version == version
             )
         if (node := filters.get("failure_node")) is not None:
+            # Current runs record the failed stage even without an invocation ledger.
+            failed_invocation = select(AgentInvocation.id).where(
+                AgentInvocation.run_id == AgentRun.id,
+                AgentInvocation.thread_id == AgentRun.thread_id,
+                AgentInvocation.user_id == AgentRun.user_id,
+                AgentInvocation.node_name == node,
+                AgentInvocation.failure_code.is_not(None),
+            ).exists()
             statement = statement.where(
-                select(AgentInvocation.id)
-                .where(
-                    AgentInvocation.run_id == AgentRun.id,
-                    AgentInvocation.node_name == node,
-                    AgentInvocation.failure_code.is_not(None),
+                or_(
+                    and_(AgentRun.status == "failed", AgentRun.failure_stage == node),
+                    failed_invocation,
                 )
-                .exists()
             )
         return statement
 

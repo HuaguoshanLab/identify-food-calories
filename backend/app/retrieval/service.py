@@ -18,7 +18,7 @@ class PersonalContextService:
         self._repository = repository
 
     @traced("context.retrieve")
-    def retrieve(self, *, user_id: uuid.UUID, query: str, catalog_version: str | None = None) -> list[RetrievedContextItem]:
+    def retrieve(self, *, user_id: uuid.UUID, query: str) -> list[RetrievedContextItem]:
         preferences = [
             RetrievedContextItem(source="preference", summary=f"已参考你的{_category_label(memory.category)}：{memory.canonical_text}")
             for memory in self._memory_service.list_memories(user_id=user_id)

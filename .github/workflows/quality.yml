@@ -31,6 +31,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Verify reviewed pins and the current lock
+        working-directory: backend
+        run: |
+          python validate_supply_chain.py verify
+          uv lock --check
       - name: Install locked backend dependencies
         working-directory: backend
         run: uv sync --extra dev --frozen
@@ -113,7 +118,7 @@ jobs:
           - app: admin-frontend
             spec: admin-management.spec.ts
           - app: frontend
-            spec: agent.spec.ts
+            spec: agent.spec.ts safe-stream-progress.spec.ts
     env:
       REASONING_PROVIDER_MODE: fake
       VISION_PROVIDER_MODE: fake

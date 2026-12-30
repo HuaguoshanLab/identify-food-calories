@@ -11,7 +11,6 @@ const roleListSchema = z.object({ items: z.array(roleItemSchema) }).strict()
 const roleChangeSchema = z.object({ audit_id: z.string().uuid(), target_user_id: z.string().uuid(), before_role: roleSchema, after_role: roleSchema, occurred_at: z.string().datetime({ offset: true }) }).strict()
 
 export type AdminUser = z.infer<typeof userSchema>
-export type AdminRole = z.infer<typeof roleItemSchema>
 export type UserFilters = Readonly<{ search?: string, role?: '' | 'user' | 'admin', status?: '' | 'active' | 'inactive' | 'unverified', page?: number, pageSize?: number }>
 
 export class SystemApiError extends Error {

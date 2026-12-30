@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 import {
   dietPlanningStartCommandSchema,
   dietPlanningAdjustmentResponseSchema,
@@ -22,6 +24,10 @@ export async function startDietPlanning(request: PlanningApiRequest, command: Di
   return dietPlanningStartResponseSchema.parse(await response.json())
 }
 
+export class ExpiredPlanChoiceError extends Error {}
+
+const expiredChoice = z.object({ error: z.object({ code: z.literal('PLAN_CHOICE_EXPIRED') }) })
+
 /**
  * Adjustment stays on the server-owned planning thread. The text is intentionally the sole
  * client choice: the graph, not the browser, retains exclusions and decides any safe relaxation.
@@ -38,6 +44,9 @@ export async function submitDietPlanningAdjustment(
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': commandKey, Prefer: 'respond-async' },
     body: JSON.stringify(payload),
   })
+  if (response.status === 409 && expiredChoice.safeParse(await response.clone().json().catch(() => null)).success) {
+    throw new ExpiredPlanChoiceError()
+  }
   if (!response.ok) throw await getPlanningApiError(response, '暂时无法提交调整。请检查网络后重试。')
   return dietPlanningAdjustmentResponseSchema.parse(await response.json())
 }

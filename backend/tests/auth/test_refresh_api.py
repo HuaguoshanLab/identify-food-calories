@@ -24,6 +24,7 @@ from app.main import create_app
 
 
 NOW = datetime(2026, 8, 27, 9, 30, tzinfo=UTC)
+OLD_REFRESH_COOKIE = f"{REFRESH_TOKEN_COOKIE}=old-opaque-value"
 
 
 class StubRefreshService:
@@ -95,8 +96,7 @@ def _client(service: object, *, cookie_secure: bool = False, cors_origins: list[
 
 def test_refresh_rotates_httponly_cookie_without_exposing_refresh_secret() -> None:
     response = _client(StubRefreshService()).post(
-        "/api/v1/auth/refresh", cookies={REFRESH_TOKEN_COOKIE: "old-opaque-value"}
-        , headers={"Origin": "http://localhost:5173"}
+        "/api/v1/auth/refresh", headers={"Cookie": OLD_REFRESH_COOKIE, "Origin": "http://localhost:5173"}
     )
 
     assert response.status_code == 200
@@ -120,8 +120,7 @@ def test_local_example_allows_both_spas_without_relaxing_origin_gate() -> None:
             origin = f"http://{host}:{port}"
             assert origin in origins
             response = _client(StubRefreshService(), cors_origins=origins).post(
-                "/api/v1/auth/refresh", cookies={REFRESH_TOKEN_COOKIE: "old-opaque-value"},
-                headers={"Origin": origin},
+                "/api/v1/auth/refresh", headers={"Cookie": OLD_REFRESH_COOKIE, "Origin": origin},
             )
             assert response.status_code == 200
     rejected = _client(StubRefreshService(), cors_origins=origins).post(
@@ -135,13 +134,11 @@ def test_refresh_requires_origin_or_referer_that_matches_exact_cors_origin() -> 
 
     rejected = client.post(
         "/api/v1/auth/refresh",
-        cookies={REFRESH_TOKEN_COOKIE: "old-opaque-value"},
-        headers={"Origin": "https://attacker.example"},
+        headers={"Cookie": OLD_REFRESH_COOKIE, "Origin": "https://attacker.example"},
     )
     allowed = client.post(
         "/api/v1/auth/refresh",
-        cookies={REFRESH_TOKEN_COOKIE: "old-opaque-value"},
-        headers={"Origin": "http://localhost:5173"},
+        headers={"Cookie": OLD_REFRESH_COOKIE, "Origin": "http://localhost:5173"},
     )
 
     assert rejected.status_code == 403
@@ -159,8 +156,7 @@ def test_refresh_replay_and_missing_cookie_use_stable_errors_and_clear_cookie() 
     )
     replay = _client(ReplayService()).post(
         "/api/v1/auth/refresh",
-        cookies={REFRESH_TOKEN_COOKIE: "old-opaque-value"},
-        headers={"Origin": "http://localhost:5173"},
+        headers={"Cookie": OLD_REFRESH_COOKIE, "Origin": "http://localhost:5173"},
     )
 
     assert missing.status_code == 401
@@ -174,17 +170,15 @@ def test_cookie_mutations_require_exact_origin_or_referer() -> None:
     client = _client(StubRefreshService())
 
     missing = client.post(
-        "/api/v1/auth/refresh", cookies={REFRESH_TOKEN_COOKIE: "old-opaque-value"}
+        "/api/v1/auth/refresh", headers={"Cookie": OLD_REFRESH_COOKIE}
     )
     allowed_referer = client.post(
         "/api/v1/auth/refresh",
-        cookies={REFRESH_TOKEN_COOKIE: "old-opaque-value"},
-        headers={"Referer": "http://localhost:5173/app"},
+        headers={"Cookie": OLD_REFRESH_COOKIE, "Referer": "http://localhost:5173/app"},
     )
     prefix_attack = client.post(
         "/api/v1/auth/refresh",
-        cookies={REFRESH_TOKEN_COOKIE: "old-opaque-value"},
-        headers={"Referer": "http://localhost:5173.attacker.example/app"},
+        headers={"Cookie": OLD_REFRESH_COOKIE, "Referer": "http://localhost:5173.attacker.example/app"},
     )
 
     assert missing.status_code == 403

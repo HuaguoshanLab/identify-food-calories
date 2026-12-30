@@ -10,7 +10,8 @@ import pytest
 from app.agent.api import _execute
 from app.agent.state import AgentGraphKind
 from app.core.config import Settings
-from app.core.tracing import create_tracing_runtime
+from app.core.tracing import create_tracing_runtime, tracing_scope
+from app.retrieval.service import PersonalContextService
 
 
 class RecordingObservation:
@@ -148,6 +149,9 @@ def test_operation_label_never_uses_arbitrary_attribute_text():
     ("name", "attributes", "label", "kind"),
     [
         ("agent.provider", {"node.name": "parse_meal"}, "模型理解 · 识别食物与份量", "generation"),
+        ("agent.provider", {"node.name": "estimate_foods"}, "模型估算 · 整份餐食营养", "generation"),
+        ("agent.provider", {"node.name": "suggest_meals"}, "模型生成 · 推荐餐单", "generation"),
+        ("graph.meal.catalog_and_nutrition", {}, "餐食分析节点 · 估算整份营养并校验", "span"),
         ("agent.provider", {"node.name": "apply_correction"}, "模型理解 · 解析餐食修正", "generation"),
         ("agent.provider", {"node.name": "generate_weekly_review"}, "模型生成 · 饮食周复盘", "generation"),
         ("agent.provider", {"node.name": "arbitrary user text"}, "模型调用", "generation"),
@@ -207,3 +211,21 @@ def test_transferred_langfuse_root_ends_once_with_safe_result(failed):
     if failed:
         assert root.updates[-1] == {"output": {"status": "failed"}, "metadata": {"status.code": "failed"}, "level": "ERROR"}
         assert root.trace_io[-1] == {"output": {"status": "failed"}}
+
+
+def test_context_retrieval_emits_only_a_pre_parse_span_without_input():
+    client = RecordingLangfuse()
+    memories = Mock()
+    history = Mock()
+    memories.list_memories.return_value = []
+    history.list_personal_history.return_value = []
+    context = PersonalContextService(memory_service=memories, repository=history)
+    user_id = uuid.uuid4()
+    with tracing_scope(tracing_runtime(client)):
+        assert context.retrieve(user_id=user_id, query="sensitive food preference") == []
+    history.list_personal_history.assert_called_once_with(user_id=user_id, query="sensitive food preference", limit=3)
+    observation, = client.observations
+    assert observation.payload["name"] == "个人上下文 · 解析前读取偏好与历史"
+    assert observation.payload["metadata"]["node.name"] == "context.before_parse"
+    assert "sensitive food preference" not in str((observation.payload, observation.updates))
+    assert str(user_id) not in str((observation.payload, observation.updates))
